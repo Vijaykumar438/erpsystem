@@ -290,3 +290,11 @@ Fetch orders error: Error: connect ETIMEDOUT
  GET /api/orders/customer-orders?tenantId=TNT-001 500 in 31163ms
  ✓ Compiled /api/setup/test-connection in 48ms (220 modules)
  POST /api/setup/test-connection 200 in 759ms
+ ○ Compiling /login ...
+ ✓ Compiled /login in 3.4s (4801 modules)
+ GET /login 200 in 3703ms
+ ✓ Compiled /api/super-admin/tenants in 474ms (4868 modules)
+ GET /api/super-admin/tenants 200 in 1581ms
+ ○ Compiling /api/users ...
+ ✓ Compiled /api/users in 1193ms (2464 modules)
+ GET /api/users 200 in 1217ms

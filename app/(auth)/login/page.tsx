@@ -255,7 +255,7 @@ export default function LoginPage() {
                 className="text-sm text-blue-600 hover:text-blue-700 disabled:text-gray-400"
                 disabled={otpTimer > 150}
               >
-                Didn't receive? Resend Code
+                Didn&apos;t receive? Resend Code
               </button>
             ) : (
               <p className="text-sm text-red-500">Code has expired. Please request a new code.</p>

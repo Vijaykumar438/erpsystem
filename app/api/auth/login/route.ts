@@ -42,15 +42,16 @@ export async function POST(request: NextRequest) {
 
     // Get tenant info if user has tenantId
     let tenantName = 'Wondersys';
-    if (user.tenantId || user.tenant_id) {
-      const tid = user.tenantId || user.tenant_id;
+    const userTenantId = (user as any).tenant_id || user.tenantId;
+    
+    if (userTenantId) {
       if (useDatabase) {
-        const tenant = await saasDb.getTenant(tid);
+        const tenant = await saasDb.getTenant(userTenantId);
         if (tenant) {
           tenantName = tenant.tenant_name || tenant.tenantName;
         }
       } else {
-        const tenant = tenants.find((t) => t.tenantId === tid);
+        const tenant = tenants.find((t) => t.tenantId === userTenantId);
         if (tenant) {
           tenantName = tenant.tenantName;
         }

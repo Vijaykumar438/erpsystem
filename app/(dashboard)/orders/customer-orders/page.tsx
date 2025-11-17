@@ -43,6 +43,7 @@ export default function CustomerOrdersPage() {
     fetchOrders();
     fetchProducts();
     fetchDeliveryLocations();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
