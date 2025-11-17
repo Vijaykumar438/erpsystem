@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     });
 
     const [oeeData]: any = await connection.execute(
-      'SELECT * FROM oee_monitoring ORDER BY created_at DESC'
+      'SELECT * FROM oee ORDER BY created_at DESC'
     );
 
     // Map snake_case to camelCase
