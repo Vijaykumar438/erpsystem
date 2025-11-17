@@ -88,6 +88,31 @@ export async function DELETE(
       }, { status: 500 });
     }
 
+    // Check if user exists and get their role
+    const userToDelete = await saasDb.getUserById(params.id);
+    if (!userToDelete) {
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    // Prevent deletion of super_admin users
+    if (userToDelete.role === 'super_admin') {
+      return NextResponse.json(
+        { success: false, message: 'Super Admin users cannot be deleted' },
+        { status: 403 }
+      );
+    }
+
+    // Prevent self-deletion
+    if (userToDelete.email === user.email) {
+      return NextResponse.json(
+        { success: false, message: 'You cannot delete your own account' },
+        { status: 403 }
+      );
+    }
+
     await saasDb.deleteUser(params.id);
 
     return NextResponse.json({

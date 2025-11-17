@@ -182,6 +182,11 @@ export const saasDb = {
     return result.rows[0];
   },
 
+  getUserById: async (userId: string) => {
+    const result = await sql`SELECT * FROM users WHERE user_id = ${userId}`;
+    return result.rows[0];
+  },
+
   createUser: async (user: any) => {
     // Don't include user_id - let the trigger generate it automatically
     const result = await sql`
@@ -197,14 +202,48 @@ export const saasDb = {
   },
 
   updateUser: async (userId: string, updates: any) => {
-    const result = await sql`
+    // Build dynamic update query
+    const updateFields: string[] = [];
+    const values: any[] = [];
+    let paramIndex = 1;
+
+    if (updates.fullName !== undefined) {
+      updateFields.push(`full_name = $${paramIndex}`);
+      values.push(updates.fullName);
+      paramIndex++;
+    }
+    if (updates.role !== undefined) {
+      updateFields.push(`role = $${paramIndex}`);
+      values.push(updates.role);
+      paramIndex++;
+    }
+    if (updates.status !== undefined) {
+      updateFields.push(`status = $${paramIndex}`);
+      values.push(updates.status);
+      paramIndex++;
+    }
+    if (updates.password !== undefined) {
+      updateFields.push(`password = $${paramIndex}`);
+      values.push(updates.password);
+      paramIndex++;
+    }
+
+    if (updateFields.length === 0) {
+      // No updates provided, return current user
+      return await saasDb.getUserById(userId);
+    }
+
+    updateFields.push(`last_updated = CURRENT_TIMESTAMP`);
+    values.push(userId);
+
+    const query = `
       UPDATE users SET
-        full_name = COALESCE(${updates.fullName}, full_name),
-        role = COALESCE(${updates.role}, role),
-        status = COALESCE(${updates.status}, status)
-      WHERE user_id = ${userId}
+        ${updateFields.join(', ')}
+      WHERE user_id = $${paramIndex}
       RETURNING *
     `;
+
+    const result = await sql.query(query, values);
     return result.rows[0];
   },
 

@@ -104,6 +104,18 @@ function UserManagementContent() {
   };
 
   const handleDelete = (user: User) => {
+    // Prevent deletion of super admin users
+    if (user.role === 'super_admin') {
+      message.error('Super Admin users cannot be deleted');
+      return;
+    }
+
+    // Prevent self-deletion
+    if (user.email === session?.user?.email) {
+      message.error('You cannot delete your own account');
+      return;
+    }
+
     Modal.confirm({
       title: 'Delete User',
       content: `Are you sure you want to delete user ${user.fullName}?`,
@@ -200,7 +212,7 @@ function UserManagementContent() {
       label: 'Delete User',
       danger: true,
       onClick: () => handleDelete(user),
-      disabled: user.email === session?.user?.email,
+      disabled: user.email === session?.user?.email || user.role === 'super_admin',
     },
   ];
 
