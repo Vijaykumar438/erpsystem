@@ -41,8 +41,7 @@ export async function GET(request: NextRequest) {
     });
 
     const [locations]: any = await connection.execute(
-      'SELECT DISTINCT location FROM delivery_locations WHERE tenant_id = ? ORDER BY location',
-      [tenantId]
+      'SELECT DISTINCT location FROM delivery_locations ORDER BY location'
     );
 
     const locationList = locations.map((row: any) => row.location);
@@ -103,20 +102,25 @@ export async function POST(request: NextRequest) {
 
     // Check if location exists
     const [existing]: any = await connection.execute(
-      'SELECT * FROM delivery_locations WHERE tenant_id = ? AND LOWER(location) = LOWER(?)',
-      [tenantId, location]
+      'SELECT * FROM delivery_locations WHERE LOWER(location) = LOWER(?)',
+      [location]
     );
 
     if (Array.isArray(existing) && existing.length === 0) {
       await connection.execute(
-        'INSERT INTO delivery_locations (tenant_id, location) VALUES (?, ?)',
-        [tenantId, location]
+        'INSERT INTO delivery_locations (location) VALUES (?)',
+        [location]
+      );
+    } else if (Array.isArray(existing) && existing.length > 0) {
+      // Increment usage count if location exists
+      await connection.execute(
+        'UPDATE delivery_locations SET usage_count = usage_count + 1 WHERE LOWER(location) = LOWER(?)',
+        [location]
       );
     }
 
     const [allLocations]: any = await connection.execute(
-      'SELECT DISTINCT location FROM delivery_locations WHERE tenant_id = ? ORDER BY location',
-      [tenantId]
+      'SELECT DISTINCT location FROM delivery_locations ORDER BY location'
     );
 
     return NextResponse.json({
