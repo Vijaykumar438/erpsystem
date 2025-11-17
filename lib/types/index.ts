@@ -172,19 +172,28 @@ export interface Inventory {
 export interface Quality {
   qualityId: string;
   productionOrderId: string;
+  bottleId?: string;
   inspectionDate: string;
   inspector: string;
   inspectedQty: number;
   passed: number;
   failed: number;
   passRate: number;
+  capTightness?: string;
+  ballCount?: number;
+  ballColorMatch?: boolean;
+  leakTest?: string;
   visualDefects: number;
+  visualDefectsText?: string;
   dimensionIssues: number;
   weightDeviation: number;
   capDefects: number;
   labelIssues: number;
   otherDefects: number;
   otherDescription?: string;
+  inspectionResult?: string;
+  rejectionReason?: string;
+  approvedForShipping?: boolean;
   remarks?: string;
   disposition: 'accept' | 'conditional_accept' | 'reject';
   status: string;
