@@ -354,3 +354,11 @@ function UserManagementContent() {
     </div>
   );
 }
+
+export default function UserManagementPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <UserManagementContent />
+    </Suspense>
+  );
+}
