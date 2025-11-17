@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { Table, Button, Modal, Form, Input, Select, message, Tag, Space, Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -17,7 +17,7 @@ import { User } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
 import { api } from '@/lib/utils/api-client';
 
-export default function UserManagementPage() {
+function UserManagementContent() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
