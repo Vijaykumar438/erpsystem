@@ -13,8 +13,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { SalesOrder, Product, CustomerOrder } from '@/lib/types';
-import { useAuthStore } from '@/lib/store/authStore';
-import { useTenantStore } from '@/lib/store/tenantStore';
+import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
@@ -27,32 +26,21 @@ export default function SalesOrdersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<SalesOrder | null>(null);
   const [form] = Form.useForm();
-  const { session } = useAuthStore();
-  const { selectedTenantId } = useTenantStore();
+  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
 
   useEffect(() => {
-    fetchOrders();
-    fetchProducts();
-    fetchCustomerOrders();
+    if (!tenantLoading && tenantId) {
+      fetchOrders();
+      fetchProducts();
+      fetchCustomerOrders();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedTenantId]); // Re-fetch when tenant changes
+  }, [tenantId, tenantLoading]);
 
   const fetchOrders = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) {
-        if (session?.user?.role === 'super_admin') {
-          message.warning('Please select a tenant from the header dropdown');
-        } else {
-          message.error('Tenant ID not found in session');
-        }
-        return;
-      }
-
       const response = await api.get(`/api/orders/sales-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
@@ -68,13 +56,8 @@ export default function SalesOrdersPage() {
   };
 
   const fetchProducts = async () => {
+    if (!tenantId) return;
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) return;
-
       const response = await api.get(`/api/products?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
@@ -86,13 +69,8 @@ export default function SalesOrdersPage() {
   };
 
   const fetchCustomerOrders = async () => {
+    if (!tenantId) return;
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) return;
-
       const response = await api.get(`/api/orders/customer-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
@@ -130,10 +108,6 @@ export default function SalesOrdersPage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const tenantId = session?.user?.role === 'super_admin' 
-            ? selectedTenantId 
-            : session?.user?.tenantId;
-          
           if (!tenantId) {
             message.error('Please select a tenant');
             return;
@@ -155,17 +129,13 @@ export default function SalesOrdersPage() {
   };
 
   const handleSubmit = async (values: any) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
     setLoading(true);
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) {
-        message.error('Please select a tenant');
-        setLoading(false);
-        return;
-      }
 
       const orderData = {
         ...values,
