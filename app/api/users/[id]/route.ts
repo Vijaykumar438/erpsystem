@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { saasDb } from '@/lib/db/saas-db';
+import { authenticate, unauthorizedResponse, forbiddenResponse, requireRole } from '@/lib/utils/auth-middleware';
 
 const useDatabase = process.env.POSTGRES_URL ? true : false;
 
@@ -23,6 +24,17 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    // Only admins can update users
+    if (!requireRole(user, ['super_admin', 'tenant_admin'])) {
+      return forbiddenResponse('Only admins can update users');
+    }
+
     if (!useDatabase) {
       return NextResponse.json({
         success: false,
@@ -58,6 +70,17 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    // Only admins can delete users
+    if (!requireRole(user, ['super_admin', 'tenant_admin'])) {
+      return forbiddenResponse('Only admins can delete users');
+    }
+
     if (!useDatabase) {
       return NextResponse.json({
         success: false,

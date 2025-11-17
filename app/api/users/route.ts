@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { saasDb } from '@/lib/db/saas-db';
+import { authenticate, unauthorizedResponse, forbiddenResponse, requireRole } from '@/lib/utils/auth-middleware';
 
 const useDatabase = process.env.POSTGRES_URL ? true : false;
 
@@ -20,6 +21,17 @@ function mapUserResponse(u: any) {
 
 export async function GET(request: NextRequest) {
   try {
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    // Only admins can list users
+    if (!requireRole(user, ['super_admin', 'tenant_admin'])) {
+      return forbiddenResponse('Only admins can view users');
+    }
+
     if (!useDatabase) {
       return NextResponse.json({
         success: false,
@@ -27,8 +39,12 @@ export async function GET(request: NextRequest) {
       }, { status: 500 });
     }
 
-    const tenantId = request.nextUrl.searchParams.get('tenantId');
-    const dbUsers = await saasDb.getUsers(tenantId || undefined);
+    // Super admin sees all, tenant admin sees only their tenant's users
+    const tenantId = user.role === 'super_admin' 
+      ? request.nextUrl.searchParams.get('tenantId') || undefined
+      : user.tenantId;
+    
+    const dbUsers = await saasDb.getUsers(tenantId);
 
     return NextResponse.json({
       success: true,
@@ -45,6 +61,17 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    // Only admins can create users
+    if (!requireRole(user, ['super_admin', 'tenant_admin'])) {
+      return forbiddenResponse('Only admins can create users');
+    }
+
     if (!useDatabase) {
       return NextResponse.json({
         success: false,

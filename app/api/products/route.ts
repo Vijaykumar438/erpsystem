@@ -1,12 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import productsData from '@/lib/data/products.json';
 import { Product } from '@/lib/types';
+import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware';
 
-// In-memory storage for demo
+// In-memory storage for demo (will use tenant MySQL when connected)
 let products: Product[] = [...productsData] as Product[];
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    // TODO: Filter by tenant when using tenant DB
     return NextResponse.json({
       success: true,
       data: products,
@@ -21,6 +29,12 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
     const body = await request.json();
 
     // Check for duplicate product code
