@@ -11,8 +11,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { Quality, ProductionOrder, Product } from '@/lib/types';
-import { useAuthStore } from '@/lib/store/authStore';
-import { useTenantStore } from '@/lib/store/tenantStore';
+import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
@@ -24,8 +23,7 @@ export default function QualityInspectionPage() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
-  const { session } = useAuthStore();
-  const { selectedTenantId } = useTenantStore();
+  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
 
   // Watch fields for auto-calculation
   const inspectedQty = Form.useWatch('inspectedQty', form) || 0;
@@ -43,11 +41,13 @@ export default function QualityInspectionPage() {
   const totalDefects = visualDefects + dimensionIssues + weightDeviation + capDefects + labelIssues + otherDefects;
 
   useEffect(() => {
-    fetchInspections();
-    fetchProductionOrders();
-    fetchProducts();
+    if (!tenantLoading && tenantId) {
+      fetchInspections();
+      fetchProductionOrders();
+      fetchProducts();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedTenantId]); // Re-fetch when tenant changes
+  }, [tenantId, tenantLoading]);
 
   useEffect(() => {
     form.setFieldsValue({ 
@@ -57,21 +57,9 @@ export default function QualityInspectionPage() {
   }, [failed, passRate, form]);
 
   const fetchInspections = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) {
-        if (session?.user?.role === 'super_admin') {
-          message.warning('Please select a tenant from the header dropdown');
-        } else {
-          message.error('Tenant ID not found in session');
-        }
-        return;
-      }
-
       const response = await api.get(`/api/quality/inspections?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
@@ -87,13 +75,8 @@ export default function QualityInspectionPage() {
   };
 
   const fetchProductionOrders = async () => {
+    if (!tenantId) return;
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) return;
-
       const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
@@ -109,13 +92,8 @@ export default function QualityInspectionPage() {
   };
 
   const fetchProducts = async () => {
+    if (!tenantId) return;
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) return;
-
       const response = await api.get(`/api/products?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
@@ -171,17 +149,13 @@ export default function QualityInspectionPage() {
   };
 
   const submitInspection = async (values: any) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
     setLoading(true);
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) {
-        message.error('Please select a tenant');
-        setLoading(false);
-        return;
-      }
 
       const inspectionData = {
         ...values,
