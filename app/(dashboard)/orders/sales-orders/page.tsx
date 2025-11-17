@@ -74,9 +74,9 @@ export default function SalesOrdersPage() {
       const response = await api.get(`/api/orders/customer-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        // Only show approved or in_production customer orders
+        // Show approved, in_production, or submitted customer orders
         const availableOrders = (data.data || []).filter((co: CustomerOrder) => 
-          ['approved', 'in_production'].includes(co.status)
+          ['approved', 'in_production', 'submitted'].includes(co.status)
         );
         setCustomerOrders(availableOrders);
       }
@@ -170,9 +170,20 @@ export default function SalesOrdersPage() {
   const handleCustomerOrderChange = (customerOrderId: string) => {
     const customerOrder = customerOrders.find(co => co.customerOrderId === customerOrderId);
     if (customerOrder) {
+      const product = products.find(p => p.productCode === customerOrder.productCode);
       form.setFieldsValue({
         productCode: customerOrder.productCode,
+        productDescription: product?.description || product?.productName || '',
         quantity: customerOrder.quantity,
+      });
+    }
+  };
+
+  const handleProductChange = (productCode: string) => {
+    const product = products.find(p => p.productCode === productCode);
+    if (product) {
+      form.setFieldsValue({
+        productDescription: product.description || product.productName || '',
       });
     }
   };
@@ -380,6 +391,7 @@ export default function SalesOrdersPage() {
                 value: p.productCode,
                 label: `${p.productName} (${p.productCode})`,
               }))}
+              onChange={handleProductChange}
             />
           </Form.Item>
 

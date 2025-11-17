@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     });
 
     const [spcData]: any = await connection.execute(
-      'SELECT * FROM spc_monitoring ORDER BY created_at DESC'
+      'SELECT * FROM spc ORDER BY measured_at DESC'
     );
 
     // Map snake_case to camelCase

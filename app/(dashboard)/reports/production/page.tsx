@@ -62,24 +62,66 @@ export default function ProductionReportPage() {
       ).toFixed(1)
     : 0;
 
-  // Daily production trend data
-  const dailyTrendData = [
-    { date: 'Nov 11', planned: 1200, produced: 1150 },
-    { date: 'Nov 12', planned: 1500, produced: 1480 },
-    { date: 'Nov 13', planned: 1300, produced: 1250 },
-    { date: 'Nov 14', planned: 1400, produced: 1390 },
-    { date: 'Nov 15', planned: 1600, produced: 1550 },
-    { date: 'Nov 16', planned: 1800, produced: 1750 },
-    { date: 'Nov 17', planned: 1700, produced: 1450 },
-  ];
+  // Generate daily production trend from actual data
+  const generateDailyTrend = () => {
+    const last7Days = Array.from({ length: 7 }, (_, i) => {
+      const date = dayjs().subtract(6 - i, 'day');
+      return date.format('MMM DD');
+    });
 
-  // Production by product data
-  const productData = [
-    { name: 'Orange 500ml', value: 2450, percentage: 35 },
-    { name: 'Blue 500ml', value: 1890, percentage: 27 },
-    { name: 'Green 500ml', value: 1340, percentage: 19 },
-    { name: 'Others', value: 1320, percentage: 19 },
-  ];
+    return last7Days.map(date => {
+      const dayOrders = productionOrders.filter(po => {
+        const orderDate = dayjs(po.startDate);
+        return orderDate.format('MMM DD') === date;
+      });
+      
+      const planned = dayOrders.reduce((sum, po) => sum + po.plannedQty, 0);
+      const produced = dayOrders.reduce((sum, po) => sum + po.producedQty, 0);
+      
+      return { date, planned, produced };
+    });
+  };
+
+  const dailyTrendData = generateDailyTrend();
+
+  // Production by product from actual data
+  const generateProductData = () => {
+    const productMap = new Map<string, number>();
+    
+    productionOrders.forEach(po => {
+      const current = productMap.get(po.productCode) || 0;
+      productMap.set(po.productCode, current + po.producedQty);
+    });
+
+    const total = Array.from(productMap.values()).reduce((sum, val) => sum + val, 0);
+    
+    const productArray = Array.from(productMap.entries())
+      .map(([code, value]) => ({
+        name: code,
+        value,
+        percentage: total > 0 ? Math.round((value / total) * 100) : 0,
+      }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 4);
+
+    // If more than 4 products, group the rest as "Others"
+    if (productMap.size > 4) {
+      const othersValue = Array.from(productMap.values())
+        .sort((a, b) => b - a)
+        .slice(4)
+        .reduce((sum, val) => sum + val, 0);
+      
+      productArray[3] = {
+        name: 'Others',
+        value: othersValue,
+        percentage: total > 0 ? Math.round((othersValue / total) * 100) : 0,
+      };
+    }
+
+    return productArray;
+  };
+
+  const productData = generateProductData();
 
   const COLORS = ['#ff7300', '#1890ff', '#52c41a', '#bfbfbf'];
 
