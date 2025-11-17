@@ -107,6 +107,24 @@ export async function POST(request: NextRequest) {
     const count = existing[0]?.count || 0;
     const productionOrderId = body.productionOrderId || `PO-${String(count + 1).padStart(3, '0')}`;
 
+    // Convert undefined to null for SQL parameters
+    const salesOrderId = body.salesOrderId !== undefined ? body.salesOrderId : null;
+    const productCode = body.productCode !== undefined ? body.productCode : null;
+    const plannedQty = body.plannedQty !== undefined ? body.plannedQty : null;
+    const producedQty = body.producedQty !== undefined ? (body.producedQty || 0) : 0;
+    const goodCount = body.goodCount !== undefined ? (body.goodCount || 0) : 0;
+    const rejectCount = body.rejectCount !== undefined ? (body.rejectCount || 0) : 0;
+    const startDate = body.startDate !== undefined ? body.startDate : null;
+    const endDate = body.endDate !== undefined ? body.endDate : null;
+    const tactTime = body.tactTime !== undefined ? (body.tactTime || null) : null;
+    const productionLine = body.productionLine !== undefined ? (body.productionLine || null) : null;
+    const priority = body.priority !== undefined ? (body.priority || 'normal') : 'normal';
+    const notes = body.notes !== undefined ? (body.notes || null) : null;
+    const status = body.status !== undefined ? (body.status || 'draft') : 'draft';
+    const shiftId = body.shiftId !== undefined ? (body.shiftId || null) : null;
+    const operatorName = body.operatorName !== undefined ? (body.operatorName || null) : null;
+    const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
+
     await connection.execute(
       `INSERT INTO production_orders (
         production_order_id, sales_order_id, product_code, planned_qty, produced_qty,
@@ -115,22 +133,22 @@ export async function POST(request: NextRequest) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         productionOrderId,
-        body.salesOrderId,
-        body.productCode,
-        body.plannedQty,
-        body.producedQty || 0,
-        body.goodCount || 0,
-        body.rejectCount || 0,
-        body.startDate,
-        body.endDate,
-        body.tactTime || null,
-        body.productionLine || null,
-        body.priority || 'normal',
-        body.notes || null,
-        body.status || 'draft',
-        body.shiftId || null,
-        body.operatorName || null,
-        body.createdBy || user.email,
+        salesOrderId,
+        productCode,
+        plannedQty,
+        producedQty,
+        goodCount,
+        rejectCount,
+        startDate,
+        endDate,
+        tactTime,
+        productionLine,
+        priority,
+        notes,
+        status,
+        shiftId,
+        operatorName,
+        createdBy,
       ]
     );
 

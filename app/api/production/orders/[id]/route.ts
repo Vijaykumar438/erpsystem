@@ -153,21 +153,37 @@ export async function PUT(
       }
     }
 
+    // Convert undefined to null for SQL parameters
+    const producedQty = body.producedQty !== undefined ? body.producedQty : null;
+    const goodCount = body.goodCount !== undefined ? body.goodCount : null;
+    const rejectCount = body.rejectCount !== undefined ? body.rejectCount : null;
+    const status = body.status !== undefined ? body.status : null;
+    const notes = body.notes !== undefined ? (body.notes || null) : null;
+    const shiftId = body.shiftId !== undefined ? (body.shiftId || null) : null;
+    const operatorName = body.operatorName !== undefined ? (body.operatorName || null) : null;
+    const actualCycleTime = body.actualCycleTime !== undefined ? (body.actualCycleTime || null) : null;
+
     const [result]: any = await connection.execute(
       `UPDATE production_orders SET 
-        produced_qty = ?, good_count = ?, reject_count = ?,
-        status = ?, notes = ?, shift_id = ?, operator_name = ?,
-        actual_cycle_time = ?, last_updated = CURRENT_TIMESTAMP
+        produced_qty = COALESCE(?, produced_qty), 
+        good_count = COALESCE(?, good_count), 
+        reject_count = COALESCE(?, reject_count),
+        status = COALESCE(?, status), 
+        notes = COALESCE(?, notes), 
+        shift_id = COALESCE(?, shift_id), 
+        operator_name = COALESCE(?, operator_name),
+        actual_cycle_time = COALESCE(?, actual_cycle_time), 
+        last_updated = CURRENT_TIMESTAMP
        WHERE production_order_id = ?`,
       [
-        body.producedQty,
-        body.goodCount,
-        body.rejectCount,
-        body.status,
-        body.notes || null,
-        body.shiftId || null,
-        body.operatorName || null,
-        body.actualCycleTime || null,
+        producedQty,
+        goodCount,
+        rejectCount,
+        status,
+        notes,
+        shiftId,
+        operatorName,
+        actualCycleTime,
         params.id,
       ]
     );
