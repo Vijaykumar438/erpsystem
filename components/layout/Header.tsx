@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Layout, Dropdown, Badge, Avatar, Modal, Select } from 'antd';
@@ -14,14 +14,45 @@ import {
   ExclamationCircleOutlined,
 } from '@ant-design/icons';
 import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantStore } from '@/lib/store/tenantStore';
+import { api } from '@/lib/utils/api-client';
 import type { MenuProps } from 'antd';
+import type { Tenant } from '@/lib/types';
 
 const { Header: AntHeader } = Layout;
 
 export default function Header() {
   const router = useRouter();
   const { session, logout } = useAuthStore();
-  const [selectedTenant, setSelectedTenant] = useState(session?.user?.tenantId || 'TNT-001');
+  const { selectedTenantId, setSelectedTenantId } = useTenantStore();
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  
+  // Initialize selected tenant from session or store
+  useEffect(() => {
+    if (session?.user?.tenantId) {
+      // Regular user - use their tenantId
+      setSelectedTenantId(session.user.tenantId);
+    } else if (session?.user?.role === 'super_admin' && !selectedTenantId) {
+      // Super admin - fetch tenants and select first one
+      fetchTenants();
+    }
+  }, [session, selectedTenantId, setSelectedTenantId]);
+
+  const fetchTenants = async () => {
+    try {
+      const response = await api.get('/api/super-admin/tenants');
+      const data = await response.json();
+      if (data.success && data.data?.length > 0) {
+        setTenants(data.data);
+        // Auto-select first tenant if none selected
+        if (!selectedTenantId) {
+          setSelectedTenantId(data.data[0].tenantId);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load tenants', error);
+    }
+  };
 
   const notifications = [
     {
@@ -159,33 +190,25 @@ export default function Header() {
         </div>
 
         {/* Tenant Selector for Super Admin */}
-        {session?.user?.role === 'super_admin' && (
+        {session?.user?.role === 'super_admin' && tenants.length > 0 && (
           <div className="ml-8">
             <Select
-              value={selectedTenant}
-              onChange={(value) => setSelectedTenant(value)}
+              value={selectedTenantId || undefined}
+              onChange={(value) => setSelectedTenantId(value)}
               style={{ width: 200 }}
-              options={[
-                {
-                  value: 'TNT-001',
-                  label: (
-                    <div className="flex items-center gap-2">
-                      <ApartmentOutlined />
-                      <span>AcmePlastics</span>
-                      <span className="text-xs text-green-500">Active</span>
-                    </div>
-                  ),
-                },
-                {
-                  value: 'TNT-002',
-                  label: (
-                    <div className="flex items-center gap-2">
-                      <ApartmentOutlined />
-                      <span>GlobalManufacturing</span>
-                    </div>
-                  ),
-                },
-              ]}
+              placeholder="Select Tenant"
+              options={tenants.map((tenant) => ({
+                value: tenant.tenantId,
+                label: (
+                  <div className="flex items-center gap-2">
+                    <ApartmentOutlined />
+                    <span>{tenant.tenantName}</span>
+                    <span className={`text-xs ${tenant.status === 'active' ? 'text-green-500' : 'text-gray-400'}`}>
+                      {tenant.status}
+                    </span>
+                  </div>
+                ),
+              }))}
             />
           </div>
         )}
