@@ -73,6 +73,12 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   let connection;
   try {
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
     const body = await request.json();
     const tenantId = body.tenantId;
 
@@ -81,6 +87,11 @@ export async function POST(request: NextRequest) {
         success: false,
         message: 'Tenant ID is required',
       }, { status: 400 });
+    }
+
+    // Verify user can access this tenant's data
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
     }
 
     if (!process.env.POSTGRES_URL) {

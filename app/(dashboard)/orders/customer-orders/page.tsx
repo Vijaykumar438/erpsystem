@@ -16,8 +16,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { CustomerOrder, Product } from '@/lib/types';
-import { useAuthStore } from '@/lib/store/authStore';
-import { useTenantStore } from '@/lib/store/tenantStore';
+import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
@@ -31,8 +30,7 @@ export default function CustomerOrdersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<CustomerOrder | null>(null);
   const [form] = Form.useForm();
-  const { session } = useAuthStore();
-  const { selectedTenantId } = useTenantStore();
+  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
 
   // Watch price, quantity, and tax to calculate total
   const quantity = Form.useWatch('quantity', form) || 0;
@@ -43,33 +41,22 @@ export default function CustomerOrdersPage() {
   const total = subtotal + tax;
 
   useEffect(() => {
-    fetchOrders();
-    fetchProducts();
-    fetchDeliveryLocations();
+    if (!tenantLoading && tenantId) {
+      fetchOrders();
+      fetchProducts();
+      fetchDeliveryLocations();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedTenantId]); // Re-fetch when tenant changes
+  }, [tenantId, tenantLoading]);
 
   useEffect(() => {
     form.setFieldsValue({ total: total.toFixed(2) });
   }, [total, form]);
 
   const fetchOrders = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      // Use selected tenant for super_admin, or session tenantId for regular users
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) {
-        if (session?.user?.role === 'super_admin') {
-          message.warning('Please select a tenant from the header dropdown');
-        } else {
-          message.error('Tenant ID not found in session');
-        }
-        return;
-      }
-
       const response = await api.get(`/api/orders/customer-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
@@ -85,13 +72,8 @@ export default function CustomerOrdersPage() {
   };
 
   const fetchProducts = async () => {
+    if (!tenantId) return;
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) return;
-      
       const response = await api.get(`/api/products?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
@@ -103,13 +85,8 @@ export default function CustomerOrdersPage() {
   };
 
   const fetchDeliveryLocations = async () => {
+    if (!tenantId) return;
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) return;
-      
       const response = await api.get(`/api/delivery-locations?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
@@ -121,12 +98,8 @@ export default function CustomerOrdersPage() {
   };
 
   const saveDeliveryLocation = async (location: string) => {
+    if (!tenantId) return;
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) return;
       
       await api.post('/api/delivery-locations', { tenantId, location });
     } catch (error) {
@@ -162,10 +135,6 @@ export default function CustomerOrdersPage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const tenantId = session?.user?.role === 'super_admin' 
-            ? selectedTenantId 
-            : session?.user?.tenantId;
-          
           if (!tenantId) {
             message.error('Please select a tenant');
             return;
@@ -187,17 +156,13 @@ export default function CustomerOrdersPage() {
   };
 
   const handleSubmit = async (values: any) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
     setLoading(true);
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) {
-        message.error('Please select a tenant');
-        setLoading(false);
-        return;
-      }
 
       const orderData = {
         ...values,
