@@ -3,7 +3,7 @@ import { saasDb } from '@/lib/db/saas-db';
 import tenantsData from '@/lib/data/tenants.json';
 import usersData from '@/lib/data/users.json';
 
-export async function POST() {
+async function migrateData() {
   try {
     const results = {
       tenants: 0,
@@ -63,5 +63,14 @@ export async function POST() {
       message: error.message,
     }, { status: 500 });
   }
+}
+
+// Allow both GET and POST for browser access
+export async function GET() {
+  return migrateData();
+}
+
+export async function POST() {
+  return migrateData();
 }
 

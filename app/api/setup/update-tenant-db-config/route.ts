@@ -1,7 +1,38 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@vercel/postgres';
 
-// Setup endpoint - no JWT required (for initial configuration)
+// Setup endpoint - configures TNT-001 with provided MySQL credentials
+export async function GET() {
+  try {
+    // Hardcoded for TNT-001 setup (for browser access)
+    await sql`
+      UPDATE tenants SET
+        db_host = 'sql12.freesqldatabase.com',
+        db_name = 'sql12808213',
+        db_username = 'sql12808213',
+        db_password = 'zPsGEkK21z',
+        db_port = 3306,
+        last_updated = CURRENT_TIMESTAMP
+      WHERE tenant_id = 'TNT-001'
+    `;
+
+    return NextResponse.json({
+      success: true,
+      message: 'Tenant TNT-001 configured with MySQL database',
+      config: {
+        host: 'sql12.freesqldatabase.com',
+        database: 'sql12808213',
+        port: 3306,
+      },
+    });
+  } catch (error: any) {
+    return NextResponse.json({
+      success: false,
+      message: error.message,
+    }, { status: 500 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { tenantId, dbHost, dbName, dbUsername, dbPassword, dbPort } = await request.json();
