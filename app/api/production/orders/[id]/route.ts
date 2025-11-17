@@ -153,39 +153,58 @@ export async function PUT(
       }
     }
 
-    // Convert undefined to null for SQL parameters
-    const producedQty = body.producedQty !== undefined ? body.producedQty : null;
-    const goodCount = body.goodCount !== undefined ? body.goodCount : null;
-    const rejectCount = body.rejectCount !== undefined ? body.rejectCount : null;
-    const status = body.status !== undefined ? body.status : null;
-    const notes = body.notes !== undefined ? (body.notes || null) : null;
-    const shiftId = body.shiftId !== undefined ? (body.shiftId || null) : null;
-    const operatorName = body.operatorName !== undefined ? (body.operatorName || null) : null;
-    const actualCycleTime = body.actualCycleTime !== undefined ? (body.actualCycleTime || null) : null;
+    // Build dynamic UPDATE query - only update fields that are provided
+    const updateFields: string[] = [];
+    const updateValues: any[] = [];
+
+    if (body.producedQty !== undefined) {
+      updateFields.push('produced_qty = ?');
+      updateValues.push(body.producedQty);
+    }
+    if (body.goodCount !== undefined) {
+      updateFields.push('good_count = ?');
+      updateValues.push(body.goodCount);
+    }
+    if (body.rejectCount !== undefined) {
+      updateFields.push('reject_count = ?');
+      updateValues.push(body.rejectCount);
+    }
+    if (body.status !== undefined) {
+      updateFields.push('status = ?');
+      updateValues.push(body.status);
+    }
+    if (body.notes !== undefined) {
+      updateFields.push('notes = ?');
+      updateValues.push(body.notes || null);
+    }
+    if (body.shiftId !== undefined) {
+      updateFields.push('shift_id = ?');
+      updateValues.push(body.shiftId || null);
+    }
+    if (body.operatorName !== undefined) {
+      updateFields.push('operator_name = ?');
+      updateValues.push(body.operatorName || null);
+    }
+    if (body.actualCycleTime !== undefined) {
+      updateFields.push('actual_cycle_time = ?');
+      updateValues.push(body.actualCycleTime || null);
+    }
+
+    // Always update last_updated
+    updateFields.push('last_updated = CURRENT_TIMESTAMP');
+    updateValues.push(params.id);
+
+    if (updateFields.length === 1) {
+      // Only last_updated, no other fields to update
+      return NextResponse.json({
+        success: false,
+        message: 'No fields to update',
+      }, { status: 400 });
+    }
 
     const [result]: any = await connection.execute(
-      `UPDATE production_orders SET 
-        produced_qty = COALESCE(?, produced_qty), 
-        good_count = COALESCE(?, good_count), 
-        reject_count = COALESCE(?, reject_count),
-        status = COALESCE(?, status), 
-        notes = COALESCE(?, notes), 
-        shift_id = COALESCE(?, shift_id), 
-        operator_name = COALESCE(?, operator_name),
-        actual_cycle_time = COALESCE(?, actual_cycle_time), 
-        last_updated = CURRENT_TIMESTAMP
-       WHERE production_order_id = ?`,
-      [
-        producedQty,
-        goodCount,
-        rejectCount,
-        status,
-        notes,
-        shiftId,
-        operatorName,
-        actualCycleTime,
-        params.id,
-      ]
+      `UPDATE production_orders SET ${updateFields.join(', ')} WHERE production_order_id = ?`,
+      updateValues
     );
 
     if (result.affectedRows === 0) {
