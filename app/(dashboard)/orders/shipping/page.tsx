@@ -170,21 +170,30 @@ export default function ShippingPage() {
   const handleSubmit = async (values: any) => {
     setLoading(true);
     try {
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        setLoading(false);
+        return;
+      }
+
       const shipmentData = {
         ...values,
+        tenantId,
         dispatchDate: values.dispatchDate.toISOString(),
         createdBy: session?.user?.email,
       };
 
       const url = editingShipment
-        ? `/api/orders/shipping/${editingShipment.shippingId}`
+        ? `/api/orders/shipping/${editingShipment.shippingId}?tenantId=${tenantId}`
         : '/api/orders/shipping';
       
-      const response = await fetch(url, {
-        method: editingShipment ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(shipmentData),
-      });
+      const response = editingShipment
+        ? await api.put(url, shipmentData)
+        : await api.post(url, shipmentData);
 
       const data = await response.json();
       if (data.success) {
