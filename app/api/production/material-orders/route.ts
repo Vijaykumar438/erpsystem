@@ -113,6 +113,18 @@ export async function POST(request: NextRequest) {
       shortageFlag = availableQty < body.quantityRequired;
     }
 
+    // Convert undefined to null for SQL parameters
+    const materialOrderId = body.materialOrderId !== undefined ? body.materialOrderId : `MO-${Date.now()}-${body.materialCode}`;
+    const productionOrderId = body.productionOrderId !== undefined ? body.productionOrderId : null;
+    const materialCode = body.materialCode !== undefined ? body.materialCode : null;
+    const materialName = body.materialName !== undefined ? (body.materialName || null) : null;
+    const materialDescription = body.materialDescription !== undefined ? (body.materialDescription || null) : null;
+    const unitOfMeasure = body.unitOfMeasure !== undefined ? (body.unitOfMeasure || null) : null;
+    const quantityRequired = body.quantityRequired !== undefined ? body.quantityRequired : null;
+    const quantityIssued = body.quantityIssued !== undefined ? (body.quantityIssued || 0) : 0;
+    const status = shortageFlag ? 'shortage' : (body.status !== undefined ? (body.status || 'draft') : 'draft');
+    const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
+
     await connection.execute(
       `INSERT INTO material_orders (
         material_order_id, production_order_id, material_code,
@@ -120,17 +132,17 @@ export async function POST(request: NextRequest) {
         quantity_required, quantity_issued, shortage_flag, status, created_by
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        body.materialOrderId || `MO-${Date.now()}-${body.materialCode}`,
-        body.productionOrderId,
-        body.materialCode,
-        body.materialName || null,
-        body.materialDescription || null,
-        body.unitOfMeasure || null,
-        body.quantityRequired,
-        body.quantityIssued || 0,
+        materialOrderId,
+        productionOrderId,
+        materialCode,
+        materialName,
+        materialDescription,
+        unitOfMeasure,
+        quantityRequired,
+        quantityIssued,
         shortageFlag,
-        shortageFlag ? 'shortage' : (body.status || 'draft'),
-        body.createdBy || user.email,
+        status,
+        createdBy,
       ]
     );
 

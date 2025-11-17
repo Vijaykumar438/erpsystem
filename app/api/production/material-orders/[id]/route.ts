@@ -120,6 +120,15 @@ export async function PUT(
       shortageFlag = availableQty < (body.quantityRequired - newIssuedQty);
     }
 
+    // Convert undefined to null for SQL parameters
+    const issueDate = body.issueDate !== undefined 
+      ? (body.issueDate || (body.status === 'issued' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null))
+      : (body.status === 'issued' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null);
+    const issuedBy = body.issuedBy !== undefined 
+      ? (body.issuedBy || (body.status === 'issued' ? user.email : null))
+      : (body.status === 'issued' ? user.email : null);
+    const status = body.status !== undefined ? (body.status || currentOrder.status) : currentOrder.status;
+
     const [result]: any = await connection.execute(
       `UPDATE material_orders SET 
         quantity_issued = ?, issue_date = ?, issued_by = ?,
@@ -127,10 +136,10 @@ export async function PUT(
        WHERE material_order_id = ?`,
       [
         newIssuedQty,
-        body.issueDate || (body.status === 'issued' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null),
-        body.issuedBy || (body.status === 'issued' ? user.email : null),
+        issueDate,
+        issuedBy,
         shortageFlag,
-        body.status || currentOrder.status,
+        status,
         params.id,
       ]
     );

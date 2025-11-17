@@ -72,31 +72,81 @@ export async function PUT(
       }
     }
 
+    // Build dynamic UPDATE query - only update fields that are provided
+    const updateFields: string[] = [];
+    const updateValues: any[] = [];
+
+    if (body.equipmentId !== undefined) {
+      updateFields.push('equipment_id = ?');
+      updateValues.push(body.equipmentId || null);
+    }
+    if (body.equipmentName !== undefined) {
+      updateFields.push('equipment_name = ?');
+      updateValues.push(body.equipmentName || null);
+    }
+    if (body.maintenanceType !== undefined) {
+      updateFields.push('maintenance_type = ?');
+      updateValues.push(body.maintenanceType || null);
+    }
+    if (body.plannedStartDate !== undefined) {
+      updateFields.push('planned_start_date = ?');
+      updateValues.push(body.plannedStartDate || null);
+    }
+    if (body.plannedEndDate !== undefined) {
+      updateFields.push('planned_end_date = ?');
+      updateValues.push(body.plannedEndDate || null);
+    }
+    if (actualStartDate !== undefined) {
+      updateFields.push('actual_start_date = ?');
+      updateValues.push(actualStartDate || null);
+    }
+    if (actualEndDate !== undefined) {
+      updateFields.push('actual_end_date = ?');
+      updateValues.push(actualEndDate || null);
+    }
+    if (body.startDate !== undefined) {
+      updateFields.push('start_date = ?');
+      updateValues.push(body.startDate || null);
+    }
+    if (body.endDate !== undefined) {
+      updateFields.push('end_date = ?');
+      updateValues.push(body.endDate || null);
+    }
+    if (body.estimatedDuration !== undefined) {
+      updateFields.push('estimated_duration = ?');
+      updateValues.push(body.estimatedDuration || null);
+    }
+    if (body.description !== undefined) {
+      updateFields.push('description = ?');
+      updateValues.push(body.description || null);
+    }
+    if (body.assignedTechnician !== undefined) {
+      updateFields.push('assigned_technician = ?');
+      updateValues.push(body.assignedTechnician || null);
+    }
+    if (body.status !== undefined) {
+      updateFields.push('status = ?');
+      updateValues.push(body.status || null);
+    }
+    if (completedAt !== undefined) {
+      updateFields.push('completed_at = ?');
+      updateValues.push(completedAt || null);
+    }
+
+    // Always update last_updated
+    updateFields.push('last_updated = CURRENT_TIMESTAMP');
+    updateValues.push(params.id);
+
+    if (updateFields.length === 1) {
+      return NextResponse.json({
+        success: false,
+        message: 'No fields to update',
+      }, { status: 400 });
+    }
+
     const [result]: any = await connection.execute(
-      `UPDATE maintenance SET 
-        equipment_id = ?, equipment_name = ?, maintenance_type = ?,
-        planned_start_date = ?, planned_end_date = ?,
-        actual_start_date = ?, actual_end_date = ?,
-        start_date = ?, end_date = ?, estimated_duration = ?,
-        description = ?, assigned_technician = ?, status = ?, completed_at = ?
-       WHERE maintenance_id = ?`,
-      [
-        body.equipmentId || null,
-        body.equipmentName || null,
-        body.maintenanceType || null,
-        body.plannedStartDate || null,
-        body.plannedEndDate || null,
-        actualStartDate || null,
-        actualEndDate || null,
-        body.startDate || null,
-        body.endDate || null,
-        body.estimatedDuration || null,
-        body.description || null,
-        body.assignedTechnician || null,
-        body.status || null,
-        completedAt || null,
-        params.id,
-      ]
+      `UPDATE maintenance SET ${updateFields.join(', ')} WHERE maintenance_id = ?`,
+      updateValues
     );
 
     if (result.affectedRows === 0) {

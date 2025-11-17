@@ -102,6 +102,23 @@ export async function POST(request: NextRequest) {
       connectTimeout: 30000,
     });
 
+    // Convert undefined to null for SQL parameters
+    const maintenanceId = body.maintenanceId !== undefined ? body.maintenanceId : `MNT-${Date.now()}`;
+    const equipmentId = body.equipmentId !== undefined ? (body.equipmentId || null) : null;
+    const equipmentName = body.equipmentName !== undefined ? body.equipmentName : null;
+    const maintenanceType = body.maintenanceType !== undefined ? body.maintenanceType : null;
+    const plannedStartDate = body.plannedStartDate !== undefined ? (body.plannedStartDate || null) : null;
+    const plannedEndDate = body.plannedEndDate !== undefined ? (body.plannedEndDate || null) : null;
+    const actualStartDate = body.actualStartDate !== undefined ? (body.actualStartDate || null) : null;
+    const actualEndDate = body.actualEndDate !== undefined ? (body.actualEndDate || null) : null;
+    const startDate = body.startDate !== undefined ? body.startDate : null;
+    const endDate = body.endDate !== undefined ? body.endDate : null;
+    const estimatedDuration = body.estimatedDuration !== undefined ? (body.estimatedDuration || null) : null;
+    const description = body.description !== undefined ? (body.description || null) : null;
+    const assignedTechnician = body.assignedTechnician !== undefined ? (body.assignedTechnician || null) : null;
+    const status = body.status !== undefined ? (body.status || 'scheduled') : 'scheduled';
+    const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
+
     await connection.execute(
       `INSERT INTO maintenance (
         maintenance_id, equipment_id, equipment_name, maintenance_type,
@@ -110,21 +127,21 @@ export async function POST(request: NextRequest) {
         assigned_technician, status, created_by
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        body.maintenanceId || `MNT-${Date.now()}`,
-        body.equipmentId || null,
-        body.equipmentName,
-        body.maintenanceType,
-        body.plannedStartDate || null,
-        body.plannedEndDate || null,
-        body.actualStartDate || null,
-        body.actualEndDate || null,
-        body.startDate,
-        body.endDate,
-        body.estimatedDuration || null,
-        body.description || null,
-        body.assignedTechnician || null,
-        body.status || 'scheduled',
-        body.createdBy || user.email,
+        maintenanceId,
+        equipmentId,
+        equipmentName,
+        maintenanceType,
+        plannedStartDate,
+        plannedEndDate,
+        actualStartDate,
+        actualEndDate,
+        startDate,
+        endDate,
+        estimatedDuration,
+        description,
+        assignedTechnician,
+        status,
+        createdBy,
       ]
     );
 

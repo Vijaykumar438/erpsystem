@@ -122,6 +122,18 @@ export async function POST(request: NextRequest) {
     const shortageQty = availableQty < reorderLevel ? (reorderLevel - availableQty) : 0;
     const suggestedOrderQty = body.suggestedOrderQty || (body.maxStockLevel ? (body.maxStockLevel - availableQty) : null);
 
+    // Convert undefined to null for SQL parameters
+    const materialCode = body.materialCode !== undefined ? body.materialCode : null;
+    const materialDescription = body.materialDescription !== undefined ? body.materialDescription : null;
+    const category = body.category !== undefined ? body.category : null;
+    const maxStockLevel = body.maxStockLevel !== undefined ? (body.maxStockLevel || null) : null;
+    const unitOfMeasure = body.unitOfMeasure !== undefined ? body.unitOfMeasure : null;
+    const consumptionRate = body.consumptionRate !== undefined ? (body.consumptionRate || null) : null;
+    const supplierName = body.supplierName !== undefined ? (body.supplierName || null) : null;
+    const leadTimeDays = body.leadTimeDays !== undefined ? (body.leadTimeDays || null) : null;
+    const costPerUnit = body.costPerUnit !== undefined ? (body.costPerUnit || null) : null;
+    const updatedBy = body.updatedBy !== undefined ? (body.updatedBy || user.email) : user.email;
+
     await connection.execute(
       `INSERT INTO inventory (
         material_code, material_description, category, available_qty,
@@ -130,21 +142,21 @@ export async function POST(request: NextRequest) {
         supplier_name, lead_time_days, cost_per_unit, updated_by
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        body.materialCode,
-        body.materialDescription,
-        body.category,
+        materialCode,
+        materialDescription,
+        category,
         availableQty,
         reorderLevel,
-        body.maxStockLevel || null,
-        body.unitOfMeasure,
-        body.consumptionRate || null,
+        maxStockLevel,
+        unitOfMeasure,
+        consumptionRate,
         lowStockFlag,
         shortageQty,
         suggestedOrderQty,
-        body.supplierName || null,
-        body.leadTimeDays || null,
-        body.costPerUnit || null,
-        body.updatedBy || user.email,
+        supplierName,
+        leadTimeDays,
+        costPerUnit,
+        updatedBy,
       ]
     );
 

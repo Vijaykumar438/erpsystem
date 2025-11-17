@@ -136,31 +136,81 @@ export async function PUT(
       consumptionRate = totalIssued > 0 ? parseFloat((totalIssued / 30).toFixed(2)) : null;
     }
 
+    // Build dynamic UPDATE query - only update fields that are provided
+    const updateFields: string[] = [];
+    const updateValues: any[] = [];
+
+    if (body.materialDescription !== undefined) {
+      updateFields.push('material_description = ?');
+      updateValues.push(body.materialDescription);
+    }
+    if (body.category !== undefined) {
+      updateFields.push('category = ?');
+      updateValues.push(body.category);
+    }
+    if (body.availableQty !== undefined) {
+      updateFields.push('available_qty = ?');
+      updateValues.push(availableQty);
+    }
+    if (body.reorderLevel !== undefined) {
+      updateFields.push('reorder_level = ?');
+      updateValues.push(reorderLevel);
+    }
+    if (body.maxStockLevel !== undefined) {
+      updateFields.push('max_stock_level = ?');
+      updateValues.push(body.maxStockLevel || null);
+    }
+    if (body.unitOfMeasure !== undefined) {
+      updateFields.push('unit_of_measure = ?');
+      updateValues.push(body.unitOfMeasure);
+    }
+    if (body.consumptionRate !== undefined || consumptionRate !== undefined) {
+      updateFields.push('consumption_rate = ?');
+      updateValues.push(consumptionRate);
+    }
+    if (body.availableQty !== undefined || body.reorderLevel !== undefined) {
+      updateFields.push('low_stock_flag = ?');
+      updateValues.push(lowStockFlag);
+    }
+    if (body.availableQty !== undefined || body.reorderLevel !== undefined) {
+      updateFields.push('shortage_qty = ?');
+      updateValues.push(shortageQty);
+    }
+    if (body.availableQty !== undefined || body.maxStockLevel !== undefined || body.suggestedOrderQty !== undefined) {
+      updateFields.push('suggested_order_qty = ?');
+      updateValues.push(suggestedOrderQty);
+    }
+    if (body.supplierName !== undefined) {
+      updateFields.push('supplier_name = ?');
+      updateValues.push(body.supplierName || null);
+    }
+    if (body.leadTimeDays !== undefined) {
+      updateFields.push('lead_time_days = ?');
+      updateValues.push(body.leadTimeDays || null);
+    }
+    if (body.costPerUnit !== undefined) {
+      updateFields.push('cost_per_unit = ?');
+      updateValues.push(body.costPerUnit || null);
+    }
+    if (body.updatedBy !== undefined) {
+      updateFields.push('updated_by = ?');
+      updateValues.push(body.updatedBy || user.email);
+    }
+
+    // Always update last_updated
+    updateFields.push('last_updated = CURRENT_TIMESTAMP');
+    updateValues.push(params.id);
+
+    if (updateFields.length === 1) {
+      return NextResponse.json({
+        success: false,
+        message: 'No fields to update',
+      }, { status: 400 });
+    }
+
     const [result]: any = await connection.execute(
-      `UPDATE inventory SET 
-        material_description = ?, category = ?, available_qty = ?,
-        reorder_level = ?, max_stock_level = ?, unit_of_measure = ?,
-        consumption_rate = ?, low_stock_flag = ?, shortage_qty = ?,
-        suggested_order_qty = ?, supplier_name = ?, lead_time_days = ?,
-        cost_per_unit = ?, updated_by = ?, last_updated = CURRENT_TIMESTAMP
-       WHERE material_code = ?`,
-      [
-        body.materialDescription,
-        body.category,
-        availableQty,
-        reorderLevel,
-        body.maxStockLevel || null,
-        body.unitOfMeasure,
-        consumptionRate,
-        lowStockFlag,
-        shortageQty,
-        suggestedOrderQty,
-        body.supplierName || null,
-        body.leadTimeDays || null,
-        body.costPerUnit || null,
-        body.updatedBy || user.email,
-        params.id,
-      ]
+      `UPDATE inventory SET ${updateFields.join(', ')} WHERE material_code = ?`,
+      updateValues
     );
 
     if (result.affectedRows === 0) {

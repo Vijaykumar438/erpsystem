@@ -59,9 +59,13 @@ export default function MaterialOrdersPage() {
       const data = await response.json();
       if (data.success) {
         setProductionOrders(data.data || []);
+      } else {
+        console.error('Failed to load production orders:', data.message);
+        message.error(data.message || 'Failed to load production orders');
       }
     } catch (error) {
-      console.error('Failed to load production orders');
+      console.error('Failed to load production orders:', error);
+      message.error('Failed to load production orders');
     }
   };
 
@@ -374,12 +378,17 @@ export default function MaterialOrdersPage() {
           >
             <Select
               placeholder="Select production order"
+              showSearch
+              filterOption={(input, option) =>
+                (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+              }
               options={productionOrders
-                .filter(po => ['scheduled', 'in_progress'].includes(po.status))
+                .filter(po => po.status !== 'completed' && po.status !== 'cancelled')
                 .map((po) => ({
                   value: po.productionOrderId,
-                  label: `${po.productionOrderId} - ${po.productCode} (${po.plannedQty} units)`,
+                  label: `${po.productionOrderId} - ${po.productCode} (${po.plannedQty} units) - ${po.status}`,
                 }))}
+              notFoundContent={productionOrders.length === 0 ? 'No production orders found. Please create a production order first.' : 'No active production orders'}
             />
           </Form.Item>
 
