@@ -287,6 +287,32 @@ export interface Operation {
   createdAt: string;
 }
 
+// SCADA Data (Real-time production data from SCADA system)
+export interface SCADAData {
+  tagName: string;
+  productionOrderId?: string;
+  stationId?: string;
+  tagValue?: number;
+  timestamp?: string;
+  dataType?: string;
+}
+
+// Dashboard (KPI and dashboard configuration storage)
+export interface Dashboard {
+  dashboardId: string;
+  userId?: string;
+  totalOrders?: number;
+  ordersInProgress?: number;
+  ordersCompleted?: number;
+  productionTarget?: number;
+  productionActual?: number;
+  rejectionRate?: number;
+  inventoryAlerts?: number;
+  oeeLive?: number;
+  shiftStatus?: string;
+  lastRefresh?: string;
+}
+
 // Maintenance
 export interface Maintenance {
   maintenanceId: string;
