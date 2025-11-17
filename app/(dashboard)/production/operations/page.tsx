@@ -1,0 +1,436 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown } from 'antd';
+import type { MenuProps } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  PlusOutlined,
+  MoreOutlined,
+  EditOutlined,
+  DeleteOutlined,
+  ClockCircleOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { Operation, ProductionOrder } from '@/lib/types';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
+
+const { TextArea } = Input;
+
+export default function OperationsPage() {
+  const [operations, setOperations] = useState<Operation[]>([]);
+  const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingOperation, setEditingOperation] = useState<Operation | null>(null);
+  const [form] = Form.useForm();
+  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+
+  useEffect(() => {
+    if (!tenantLoading && tenantId) {
+      fetchOperations();
+      fetchProductionOrders();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
+
+  const fetchOperations = async () => {
+    if (!tenantId) return;
+    setLoading(true);
+    try {
+      const response = await api.get(`/api/production/operations?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        setOperations(data.data || []);
+      } else {
+        message.error(data.message || 'Failed to load operations');
+      }
+    } catch (error) {
+      message.error('Failed to load operations');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchProductionOrders = async () => {
+    if (!tenantId) return;
+    try {
+      const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        setProductionOrders(data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to load production orders');
+    }
+  };
+
+  const handleAdd = () => {
+    setEditingOperation(null);
+    form.resetFields();
+    form.setFieldsValue({
+      status: 'pending',
+    });
+    setModalOpen(true);
+  };
+
+  const handleEdit = (operation: Operation) => {
+    setEditingOperation(operation);
+    form.setFieldsValue({
+      ...operation,
+      startTime: operation.startTime ? dayjs(operation.startTime) : null,
+      endTime: operation.endTime ? dayjs(operation.endTime) : null,
+    });
+    setModalOpen(true);
+  };
+
+  const handleDelete = (operation: Operation) => {
+    Modal.confirm({
+      title: 'Delete Operation',
+      content: `Are you sure you want to delete operation ${operation.operationId}?`,
+      okText: 'Yes, Delete',
+      okType: 'danger',
+      onOk: async () => {
+        try {
+          if (!tenantId) {
+            message.error('Please select a tenant');
+            return;
+          }
+
+          const response = await api.delete(`/api/production/operations/${operation.operationId}?tenantId=${tenantId}`);
+          const data = await response.json();
+          if (data.success) {
+            message.success('Operation deleted successfully');
+            fetchOperations();
+          } else {
+            message.error(data.message || 'Failed to delete operation');
+          }
+        } catch (error) {
+          message.error('Failed to delete operation');
+        }
+      },
+    });
+  };
+
+  const handleSubmit = async (values: any) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const operationData = {
+        ...values,
+        tenantId,
+        startTime: values.startTime ? values.startTime.toISOString() : null,
+        endTime: values.endTime ? values.endTime.toISOString() : null,
+      };
+
+      const url = editingOperation
+        ? `/api/production/operations/${editingOperation.operationId}?tenantId=${tenantId}`
+        : '/api/production/operations';
+      
+      const response = editingOperation
+        ? await api.put(url, operationData)
+        : await api.post(url, operationData);
+
+      const data = await response.json();
+      if (data.success) {
+        message.success(editingOperation ? 'Operation updated successfully' : 'Operation created successfully');
+        setModalOpen(false);
+        form.resetFields();
+        fetchOperations();
+      } else {
+        message.error(data.message || 'Failed to save operation');
+      }
+    } catch (error) {
+      message.error('Failed to save operation');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusColor = (status?: string) => {
+    const colors: Record<string, string> = {
+      pending: 'default',
+      in_progress: 'processing',
+      completed: 'success',
+      paused: 'warning',
+      cancelled: 'error',
+    };
+    return colors[status || 'pending'] || 'default';
+  };
+
+  const getActionMenuItems = (operation: Operation): MenuProps['items'] => {
+    const items: MenuProps['items'] = [
+      {
+        key: 'edit',
+        icon: <EditOutlined />,
+        label: 'Edit Operation',
+        onClick: () => handleEdit(operation),
+      },
+      { type: 'divider' },
+      {
+        key: 'delete',
+        icon: <DeleteOutlined />,
+        label: 'Delete Operation',
+        danger: true,
+        onClick: () => handleDelete(operation),
+      },
+    ];
+
+    return items;
+  };
+
+  const columns: ColumnsType<Operation> = [
+    {
+      title: 'Operation ID',
+      dataIndex: 'operationId',
+      key: 'operationId',
+      width: 120,
+      fixed: 'left',
+    },
+    {
+      title: 'Production Order',
+      dataIndex: 'productionOrderId',
+      key: 'productionOrderId',
+      render: (id) => id || '-',
+    },
+    {
+      title: 'Station ID',
+      dataIndex: 'stationId',
+      key: 'stationId',
+      render: (id) => id || '-',
+    },
+    {
+      title: 'Operator',
+      dataIndex: 'operatorName',
+      key: 'operatorName',
+      render: (name) => name || '-',
+    },
+    {
+      title: 'Start Time',
+      dataIndex: 'startTime',
+      key: 'startTime',
+      render: (time) => time ? dayjs(time).format('MMM DD, YYYY HH:mm') : '-',
+      sorter: (a, b) => {
+        if (!a.startTime && !b.startTime) return 0;
+        if (!a.startTime) return 1;
+        if (!b.startTime) return -1;
+        return new Date(a.startTime).getTime() - new Date(b.startTime).getTime();
+      },
+    },
+    {
+      title: 'End Time',
+      dataIndex: 'endTime',
+      key: 'endTime',
+      render: (time) => time ? dayjs(time).format('MMM DD, YYYY HH:mm') : '-',
+    },
+    {
+      title: 'Planned Cycle Time',
+      dataIndex: 'plannedCycleTime',
+      key: 'plannedCycleTime',
+      render: (time) => time ? `${time.toFixed(2)}s` : '-',
+    },
+    {
+      title: 'Actual Cycle Time',
+      dataIndex: 'actualCycleTime',
+      key: 'actualCycleTime',
+      render: (time) => time ? (
+        <Space>
+          <span>{time.toFixed(2)}s</span>
+          {editingOperation?.plannedCycleTime && (
+            <Tag color={time > editingOperation.plannedCycleTime ? 'red' : 'green'}>
+              {time > editingOperation.plannedCycleTime ? 'Over' : 'Under'}
+            </Tag>
+          )}
+        </Space>
+      ) : '-',
+    },
+    {
+      title: 'Downtime',
+      dataIndex: 'downtimeMinutes',
+      key: 'downtimeMinutes',
+      render: (minutes) => minutes ? `${minutes} min` : '-',
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (status) => (
+        <Tag color={getStatusColor(status)}>
+          {status?.toUpperCase() || 'PENDING'}
+        </Tag>
+      ),
+      filters: [
+        { text: 'Pending', value: 'pending' },
+        { text: 'In Progress', value: 'in_progress' },
+        { text: 'Completed', value: 'completed' },
+        { text: 'Paused', value: 'paused' },
+        { text: 'Cancelled', value: 'cancelled' },
+      ],
+      onFilter: (value, record) => record.status === value,
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      width: 80,
+      fixed: 'right',
+      render: (_, record) => (
+        <Dropdown menu={{ items: getActionMenuItems(record) }} trigger={['click']}>
+          <Button type="text" icon={<MoreOutlined />} />
+        </Dropdown>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold text-gray-800">Operations</h1>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={handleAdd}
+        >
+          Create Operation
+        </Button>
+      </div>
+
+      <div className="bg-white rounded-lg shadow">
+        <Table
+          columns={columns}
+          dataSource={operations}
+          rowKey="operationId"
+          loading={loading}
+          scroll={{ x: 1400 }}
+          pagination={{
+            showSizeChanger: true,
+            showTotal: (total) => `Total ${total} operations`,
+          }}
+        />
+      </div>
+
+      {/* Add/Edit Modal */}
+      <Modal
+        title={editingOperation ? 'Edit Operation' : 'Create Operation'}
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        footer={null}
+        width={700}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleSubmit}
+          className="mt-6"
+        >
+          <Form.Item
+            name="productionOrderId"
+            label="Production Order"
+          >
+            <Select
+              placeholder="Select production order"
+              options={productionOrders.map((po) => ({
+                value: po.productionOrderId,
+                label: `${po.productionOrderId} - ${po.productCode}`,
+              }))}
+              allowClear
+            />
+          </Form.Item>
+
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="stationId"
+              label="Station ID"
+              className="flex-1"
+            >
+              <Input placeholder="e.g., STN-001" />
+            </Form.Item>
+
+            <Form.Item
+              name="operatorName"
+              label="Operator Name"
+              className="flex-1"
+            >
+              <Input placeholder="Enter operator name" />
+            </Form.Item>
+          </Space>
+
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="startTime"
+              label="Start Time"
+              className="flex-1"
+            >
+              <DatePicker showTime className="w-full" placeholder="Select start time" />
+            </Form.Item>
+
+            <Form.Item
+              name="endTime"
+              label="End Time"
+              className="flex-1"
+            >
+              <DatePicker showTime className="w-full" placeholder="Select end time" />
+            </Form.Item>
+          </Space>
+
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="plannedCycleTime"
+              label="Planned Cycle Time (seconds)"
+              className="flex-1"
+            >
+              <InputNumber className="w-full" min={0} step={0.1} placeholder="Planned time" />
+            </Form.Item>
+
+            <Form.Item
+              name="actualCycleTime"
+              label="Actual Cycle Time (seconds)"
+              className="flex-1"
+            >
+              <InputNumber className="w-full" min={0} step={0.1} placeholder="Actual time" />
+            </Form.Item>
+          </Space>
+
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="downtimeMinutes"
+              label="Downtime (minutes)"
+              className="flex-1"
+            >
+              <InputNumber className="w-full" min={0} placeholder="Downtime duration" />
+            </Form.Item>
+
+            <Form.Item
+              name="status"
+              label="Status"
+              className="flex-1"
+              rules={[{ required: true, message: 'Status is required' }]}
+            >
+              <Select>
+                <Select.Option value="pending">Pending</Select.Option>
+                <Select.Option value="in_progress">In Progress</Select.Option>
+                <Select.Option value="completed">Completed</Select.Option>
+                <Select.Option value="paused">Paused</Select.Option>
+                <Select.Option value="cancelled">Cancelled</Select.Option>
+              </Select>
+            </Form.Item>
+          </Space>
+
+          <Form.Item className="mb-0 mt-6">
+            <Space className="w-full justify-end">
+              <Button onClick={() => setModalOpen(false)}>Cancel</Button>
+              <Button type="primary" htmlType="submit" loading={loading}>
+                {editingOperation ? 'Update Operation' : 'Create Operation'}
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+}
+

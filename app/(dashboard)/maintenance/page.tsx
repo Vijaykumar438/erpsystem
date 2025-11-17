@@ -198,6 +198,12 @@ export default function MaintenancePage() {
       width: 80,
     },
     {
+      title: 'Equipment ID',
+      dataIndex: 'equipmentId',
+      key: 'equipmentId',
+      render: (id) => id || '-',
+    },
+    {
       title: 'Equipment',
       dataIndex: 'equipmentName',
       key: 'equipmentName',
@@ -219,13 +225,20 @@ export default function MaintenancePage() {
       onFilter: (value, record) => record.maintenanceType === value,
     },
     {
-      title: 'Start Date',
+      title: 'Planned Start',
+      dataIndex: 'plannedStartDate',
+      key: 'plannedStartDate',
+      render: (date) => date ? dayjs(date).format('MMM DD, YYYY HH:mm') : '-',
+    },
+    {
+      title: 'Actual Start',
       dataIndex: 'startDate',
       key: 'startDate',
       render: (date) => dayjs(date).format('MMM DD, YYYY HH:mm'),
+      sorter: (a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime(),
     },
     {
-      title: 'End Date',
+      title: 'Actual End',
       dataIndex: 'endDate',
       key: 'endDate',
       render: (date) => dayjs(date).format('MMM DD, YYYY HH:mm'),

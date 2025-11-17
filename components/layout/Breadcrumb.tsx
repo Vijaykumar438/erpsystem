@@ -17,6 +17,7 @@ export default function Breadcrumb() {
     shipping: 'Shipping Schedule',
     production: 'Production',
     'material-orders': 'Material Orders',
+    operations: 'Operations',
     inventory: 'Inventory',
     management: 'Management',
     products: 'Product Master / BOM',

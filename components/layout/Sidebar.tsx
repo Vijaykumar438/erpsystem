@@ -77,6 +77,10 @@ export default function Sidebar() {
             key: '/production/material-orders',
             label: 'Material Orders',
           },
+          {
+            key: '/production/operations',
+            label: 'Operations',
+          },
         ],
       },
       {

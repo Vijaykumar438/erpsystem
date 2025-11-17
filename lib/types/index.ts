@@ -272,6 +272,21 @@ export interface ShippingSchedule {
   deliveredAt?: string;
 }
 
+// Operation
+export interface Operation {
+  operationId: string;
+  productionOrderId?: string;
+  stationId?: string;
+  operatorName?: string;
+  startTime?: string;
+  endTime?: string;
+  plannedCycleTime?: number;
+  actualCycleTime?: number;
+  status?: string;
+  downtimeMinutes?: number;
+  createdAt: string;
+}
+
 // Maintenance
 export interface Maintenance {
   maintenanceId: string;
