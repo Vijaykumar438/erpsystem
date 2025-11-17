@@ -76,9 +76,13 @@ export default function ProductMasterPage() {
       const data = await response.json();
       if (data.success) {
         setInventory(data.data || []);
+      } else {
+        console.error('Failed to load inventory:', data.message);
+        message.warning('Failed to load inventory materials. Please add materials in Inventory Management first.');
       }
     } catch (error) {
       console.error('Failed to load inventory', error);
+      message.error('Failed to load inventory materials');
     }
   };
 
@@ -477,13 +481,19 @@ export default function ProductMasterPage() {
                 label="Material"
                 rules={[{ required: true, message: 'Material required' }]}
                 className="flex-1"
+                help={inventory.length === 0 ? 'No materials found. Please add materials in Inventory Management first.' : undefined}
               >
                 <Select
                   placeholder="Select material"
+                  showSearch
+                  filterOption={(input, option) =>
+                    (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                  }
                   options={inventory.map(i => ({
                     value: i.materialCode,
                     label: `${i.materialDescription} (${i.materialCode})`,
                   }))}
+                  notFoundContent={inventory.length === 0 ? 'No materials available. Add materials in Inventory Management.' : 'No materials found'}
                   onChange={(value) => {
                     const material = inventory.find(i => i.materialCode === value);
                     if (material) {
