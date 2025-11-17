@@ -1,0 +1,28 @@
+
+> wondersys-erp@1.0.0 dev
+> next dev
+
+  ▲ Next.js 14.2.33
+  - Local:        http://localhost:3000
+
+ ✓ Starting...
+ ✓ Ready in 1162ms
+ ○ Compiling /orders/customer-orders ...
+ ✓ Compiled /orders/customer-orders in 4.7s (5637 modules)
+ GET /orders/customer-orders 200 in 5159ms
+ ✓ Compiled in 494ms (2825 modules)
+ ✓ Compiled in 483ms (5637 modules)
+ ✓ Compiled in 207ms (2840 modules)
+ ✓ Compiled in 145ms (2840 modules)
+ ✓ Compiled in 110ms (2840 modules)
+ ✓ Compiled in 101ms (2840 modules)
+ ○ Compiling /login ...
+ ✓ Compiled /login in 710ms (5224 modules)
+ GET /login 200 in 874ms
+ ○ Compiling /dashboard ...
+ ✓ Compiled /dashboard in 1225ms (6674 modules)
+ GET /dashboard 200 in 1513ms
+ ○ Compiling /orders/customer-orders ...
+ ✓ Compiled /orders/customer-orders in 546ms (3393 modules)
+ GET /orders/customer-orders 200 in 766ms
+ ✓ Compiled in 378ms (6794 modules)

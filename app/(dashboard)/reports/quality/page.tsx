@@ -1,0 +1,197 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Card, DatePicker, Row, Col, Statistic, Button } from 'antd';
+import {
+  DownloadOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+} from '@ant-design/icons';
+import { LineChart, Line, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { Quality } from '@/lib/types';
+
+const { RangePicker } = DatePicker;
+
+export default function QualityReportPage() {
+  const [inspections, setInspections] = useState<Quality[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetchInspections();
+  }, []);
+
+  const fetchInspections = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/quality/inspections');
+      const data = await response.json();
+      if (data.success) {
+        setInspections(data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to load inspections');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Calculate metrics
+  const totalInspections = inspections.length;
+  const totalInspected = inspections.reduce((sum, i) => sum + i.inspectedQty, 0);
+  const totalPassed = inspections.reduce((sum, i) => sum + i.passed, 0);
+  const totalFailed = inspections.reduce((sum, i) => sum + i.failed, 0);
+  const avgPassRate = totalInspections > 0
+    ? (inspections.reduce((sum, i) => sum + i.passRate, 0) / totalInspections).toFixed(1)
+    : 0;
+
+  // Defect distribution
+  const totalDefects = {
+    visual: inspections.reduce((sum, i) => sum + i.visualDefects, 0),
+    dimension: inspections.reduce((sum, i) => sum + i.dimensionIssues, 0),
+    weight: inspections.reduce((sum, i) => sum + i.weightDeviation, 0),
+    cap: inspections.reduce((sum, i) => sum + i.capDefects, 0),
+    label: inspections.reduce((sum, i) => sum + i.labelIssues, 0),
+    other: inspections.reduce((sum, i) => sum + i.otherDefects, 0),
+  };
+
+  const defectData = [
+    { name: 'Visual Defects', value: totalDefects.visual, percentage: 35 },
+    { name: 'Dimension Issues', value: totalDefects.dimension, percentage: 18 },
+    { name: 'Weight Deviation', value: totalDefects.weight, percentage: 15 },
+    { name: 'Cap Defects', value: totalDefects.cap, percentage: 17 },
+    { name: 'Label Issues', value: totalDefects.label, percentage: 10 },
+    { name: 'Other', value: totalDefects.other, percentage: 5 },
+  ];
+
+  // Pass rate trend
+  const passRateTrend = inspections.map((insp, index) => ({
+    inspection: `QC-${index + 1}`,
+    passRate: insp.passRate,
+    target: 95,
+  }));
+
+  const COLORS = ['#f5222d', '#faad14', '#fa8c16', '#1890ff', '#52c41a', '#bfbfbf'];
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold text-gray-800">Quality Report</h1>
+        <div className="flex gap-3">
+          <RangePicker />
+          <Button type="primary" icon={<DownloadOutlined />}>Export PDF</Button>
+        </div>
+      </div>
+
+      {/* Summary Metrics */}
+      <Row gutter={16} className="mb-6">
+        <Col span={6}>
+          <Card>
+            <Statistic
+              title="Total Inspections"
+              value={totalInspections}
+              prefix={<CheckCircleOutlined />}
+              valueStyle={{ color: '#1890ff' }}
+            />
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card>
+            <Statistic
+              title="Average Pass Rate"
+              value={avgPassRate}
+              suffix="%"
+              valueStyle={{ color: parseFloat(avgPassRate.toString()) >= 90 ? '#52c41a' : '#faad14' }}
+            />
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card>
+            <Statistic
+              title="Total Passed"
+              value={totalPassed}
+              valueStyle={{ color: '#52c41a' }}
+            />
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card>
+            <Statistic
+              title="Total Failed"
+              value={totalFailed}
+              valueStyle={{ color: '#f5222d' }}
+            />
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Charts */}
+      <Row gutter={16} className="mb-6">
+        <Col span={16}>
+          <Card title="Pass Rate Trend">
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={passRateTrend}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="inspection" />
+                <YAxis domain={[0, 100]} />
+                <Tooltip />
+                <Legend />
+                <Line type="monotone" dataKey="target" stroke="#bfbfbf" strokeDasharray="5 5" name="Target (95%)" />
+                <Line type="monotone" dataKey="passRate" stroke="#52c41a" strokeWidth={2} name="Actual Pass Rate" dot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </Card>
+        </Col>
+        <Col span={8}>
+          <Card title="Defect Distribution">
+            <ResponsiveContainer width="100%" height={300}>
+              <PieChart>
+                <Pie
+                  data={defectData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={false}
+                  label={({ name, percentage }) => `${percentage}%`}
+                  outerRadius={80}
+                  fill="#8884d8"
+                  dataKey="value"
+                >
+                  {defectData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="mt-4 space-y-2">
+              {defectData.map((item, index) => (
+                <div key={index} className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2">
+                    <div 
+                      className="w-3 h-3 rounded-full" 
+                      style={{ backgroundColor: COLORS[index] }}
+                    />
+                    <span>{item.name}</span>
+                  </div>
+                  <span className="font-semibold">{item.value}</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </Col>
+      </Row>
+
+      <Card title="Product-wise Quality Analysis">
+        <ResponsiveContainer width="100%" height={250}>
+          <BarChart data={passRateTrend.slice(0, 6)}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="inspection" />
+            <YAxis domain={[0, 100]} />
+            <Tooltip />
+            <Legend />
+            <Bar dataKey="passRate" fill="#52c41a" name="Pass Rate %" />
+          </BarChart>
+        </ResponsiveContainer>
+      </Card>
+    </div>
+  );
+}

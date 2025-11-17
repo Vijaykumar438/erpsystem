@@ -1,0 +1,510 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Progress, Card, Statistic, Row, Col } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  PlusOutlined,
+  CheckCircleOutlined,
+  WarningOutlined,
+  CloseCircleOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { Quality, ProductionOrder, Product } from '@/lib/types';
+import { useAuthStore } from '@/lib/store/authStore';
+
+const { TextArea } = Input;
+
+export default function QualityInspectionPage() {
+  const [inspections, setInspections] = useState<Quality[]>([]);
+  const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form] = Form.useForm();
+  const { session } = useAuthStore();
+
+  // Watch fields for auto-calculation
+  const inspectedQty = Form.useWatch('inspectedQty', form) || 0;
+  const passed = Form.useWatch('passed', form) || 0;
+  const failed = (inspectedQty - passed) || 0;
+  const passRate = inspectedQty > 0 ? ((passed / inspectedQty) * 100).toFixed(2) : 0;
+
+  // Watch defect fields for validation
+  const visualDefects = Form.useWatch('visualDefects', form) || 0;
+  const dimensionIssues = Form.useWatch('dimensionIssues', form) || 0;
+  const weightDeviation = Form.useWatch('weightDeviation', form) || 0;
+  const capDefects = Form.useWatch('capDefects', form) || 0;
+  const labelIssues = Form.useWatch('labelIssues', form) || 0;
+  const otherDefects = Form.useWatch('otherDefects', form) || 0;
+  const totalDefects = visualDefects + dimensionIssues + weightDeviation + capDefects + labelIssues + otherDefects;
+
+  useEffect(() => {
+    fetchInspections();
+    fetchProductionOrders();
+    fetchProducts();
+  }, []);
+
+  useEffect(() => {
+    form.setFieldsValue({ 
+      failed: failed,
+      passRate: passRate,
+    });
+  }, [failed, passRate, form]);
+
+  const fetchInspections = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/quality/inspections');
+      const data = await response.json();
+      if (data.success) {
+        setInspections(data.data || []);
+      }
+    } catch (error) {
+      message.error('Failed to load quality inspections');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchProductionOrders = async () => {
+    try {
+      const response = await fetch('/api/production/orders');
+      const data = await response.json();
+      if (data.success) {
+        // Only show completed or quality_check orders
+        const availableOrders = (data.data || []).filter((po: ProductionOrder) =>
+          ['completed', 'quality_check', 'in_progress'].includes(po.status)
+        );
+        setProductionOrders(availableOrders);
+      }
+    } catch (error) {
+      console.error('Failed to load production orders');
+    }
+  };
+
+  const fetchProducts = async () => {
+    try {
+      const response = await fetch('/api/products');
+      const data = await response.json();
+      if (data.success) {
+        setProducts(data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to load products');
+    }
+  };
+
+  const handleAdd = () => {
+    form.resetFields();
+    form.setFieldsValue({
+      inspectionDate: dayjs(),
+      inspector: session?.user?.fullName,
+      disposition: 'accept',
+      visualDefects: 0,
+      dimensionIssues: 0,
+      weightDeviation: 0,
+      capDefects: 0,
+      labelIssues: 0,
+      otherDefects: 0,
+    });
+    setModalOpen(true);
+  };
+
+  const handleProductionOrderChange = (poId: string) => {
+    const po = productionOrders.find(p => p.productionOrderId === poId);
+    if (po) {
+      form.setFieldsValue({
+        inspectedQty: po.producedQty,
+      });
+    }
+  };
+
+  const handleSubmit = async (values: any) => {
+    // Validate defect breakdown
+    if (failed > 0 && totalDefects !== failed) {
+      message.error(`Defect breakdown (${totalDefects}) must equal Failed Qty (${failed})`);
+      return;
+    }
+
+    // Warn on low pass rate
+    if (parseFloat(passRate.toString()) < 85) {
+      Modal.confirm({
+        title: 'Low Pass Rate Detected',
+        content: `Pass rate is ${passRate}% which is below acceptable threshold of 85%. Do you want to continue?`,
+        onOk: async () => await submitInspection(values),
+      });
+    } else {
+      await submitInspection(values);
+    }
+  };
+
+  const submitInspection = async (values: any) => {
+    setLoading(true);
+    try {
+      const inspectionData = {
+        ...values,
+        inspectionDate: values.inspectionDate.toISOString(),
+        passed: passed,
+        failed: failed,
+        passRate: parseFloat(passRate.toString()),
+        createdBy: session?.user?.email,
+      };
+
+      const response = await fetch('/api/quality/inspections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(inspectionData),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        message.success('Quality inspection saved successfully');
+        setModalOpen(false);
+        fetchInspections();
+      } else {
+        message.error(data.message || 'Operation failed');
+      }
+    } catch (error) {
+      message.error('Failed to save inspection');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getPassRateColor = (rate: number) => {
+    if (rate >= 95) return 'success';
+    if (rate >= 90) return 'success';
+    if (rate >= 85) return 'warning';
+    return 'error';
+  };
+
+  const getPassRateStatus = (rate: number) => {
+    if (rate >= 95) return { text: 'Excellent', icon: <CheckCircleOutlined /> };
+    if (rate >= 90) return { text: 'Good', icon: <CheckCircleOutlined /> };
+    if (rate >= 85) return { text: 'Warning', icon: <WarningOutlined /> };
+    return { text: 'Critical', icon: <CloseCircleOutlined /> };
+  };
+
+  // Calculate summary stats
+  const totalInspected = inspections.reduce((sum, i) => sum + i.inspectedQty, 0);
+  const totalPassed = inspections.reduce((sum, i) => sum + i.passed, 0);
+  const totalFailed = inspections.reduce((sum, i) => sum + i.failed, 0);
+  const avgPassRate = inspections.length > 0 
+    ? (inspections.reduce((sum, i) => sum + i.passRate, 0) / inspections.length).toFixed(2)
+    : 0;
+
+  const columns: ColumnsType<Quality> = [
+    {
+      title: 'QC ID',
+      dataIndex: 'qualityId',
+      key: 'qualityId',
+      width: 100,
+      fixed: 'left',
+    },
+    {
+      title: 'PO ID',
+      dataIndex: 'productionOrderId',
+      key: 'productionOrderId',
+      width: 100,
+    },
+    {
+      title: 'Inspector',
+      dataIndex: 'inspector',
+      key: 'inspector',
+    },
+    {
+      title: 'Inspected',
+      dataIndex: 'inspectedQty',
+      key: 'inspectedQty',
+      sorter: (a, b) => a.inspectedQty - b.inspectedQty,
+    },
+    {
+      title: 'Passed',
+      dataIndex: 'passed',
+      key: 'passed',
+      render: (val) => <span className="text-green-600 font-semibold">{val}</span>,
+    },
+    {
+      title: 'Failed',
+      dataIndex: 'failed',
+      key: 'failed',
+      render: (val) => <span className="text-red-600 font-semibold">{val}</span>,
+    },
+    {
+      title: 'Pass Rate',
+      dataIndex: 'passRate',
+      key: 'passRate',
+      sorter: (a, b) => a.passRate - b.passRate,
+      render: (rate) => {
+        const status = getPassRateStatus(rate);
+        return (
+          <Tag color={getPassRateColor(rate)} icon={status.icon}>
+            {rate.toFixed(2)}% {status.text}
+          </Tag>
+        );
+      },
+    },
+    {
+      title: 'Date',
+      dataIndex: 'inspectionDate',
+      key: 'inspectionDate',
+      render: (date) => dayjs(date).format('MMM DD, YYYY HH:mm'),
+      sorter: (a, b) => new Date(a.inspectionDate).getTime() - new Date(b.inspectionDate).getTime(),
+    },
+    {
+      title: 'Disposition',
+      dataIndex: 'disposition',
+      key: 'disposition',
+      render: (disp) => (
+        <Tag color={disp === 'accept' ? 'green' : disp === 'reject' ? 'red' : 'orange'}>
+          {disp.replace('_', ' ').toUpperCase()}
+        </Tag>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold text-gray-800">Quality Inspection</h1>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={handleAdd}
+          size="large"
+        >
+          New Inspection
+        </Button>
+      </div>
+
+      {/* Summary Cards */}
+      <Row gutter={16} className="mb-6">
+        <Col span={6}>
+          <Card>
+            <Statistic
+              title="Total Inspections"
+              value={inspections.length}
+              prefix={<CheckCircleOutlined />}
+            />
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card>
+            <Statistic
+              title="Average Pass Rate"
+              value={avgPassRate}
+              suffix="%"
+              valueStyle={{ color: parseFloat(avgPassRate.toString()) >= 90 ? '#52c41a' : '#faad14' }}
+            />
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card>
+            <Statistic
+              title="Total Passed"
+              value={totalPassed}
+              valueStyle={{ color: '#52c41a' }}
+            />
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card>
+            <Statistic
+              title="Total Failed"
+              value={totalFailed}
+              valueStyle={{ color: '#f5222d' }}
+            />
+          </Card>
+        </Col>
+      </Row>
+
+      <div className="bg-white rounded-lg shadow">
+        <Table
+          columns={columns}
+          dataSource={inspections}
+          rowKey="qualityId"
+          loading={loading}
+          scroll={{ x: 1200 }}
+          pagination={{
+            showSizeChanger: true,
+            showTotal: (total) => `Total ${total} inspections`,
+          }}
+        />
+      </div>
+
+      {/* Add Inspection Modal */}
+      <Modal
+        title="Create Quality Inspection"
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        footer={null}
+        width={900}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleSubmit}
+          className="mt-6"
+        >
+          <Form.Item
+            name="productionOrderId"
+            label="Production Order"
+            rules={[{ required: true, message: 'Production order is required' }]}
+          >
+            <Select
+              placeholder="Select production order"
+              onChange={handleProductionOrderChange}
+              options={productionOrders.map((po) => ({
+                value: po.productionOrderId,
+                label: `${po.productionOrderId} - ${po.productCode} (${po.producedQty} units produced)`,
+              }))}
+            />
+          </Form.Item>
+
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="inspectionDate"
+              label="Inspection Date & Time"
+              rules={[{ required: true }]}
+              className="flex-1"
+            >
+              <DatePicker showTime className="w-full" />
+            </Form.Item>
+
+            <Form.Item
+              name="inspector"
+              label="Inspector Name"
+              rules={[{ required: true }]}
+              className="flex-1"
+            >
+              <Input placeholder="Inspector name" />
+            </Form.Item>
+          </Space>
+
+          <div className="bg-blue-50 p-4 rounded-lg mb-4">
+            <h3 className="font-semibold mb-3">Inspection Results</h3>
+            <Space className="w-full" size="large">
+              <Form.Item
+                name="inspectedQty"
+                label="Inspected Qty"
+                rules={[{ required: true, message: 'Required' }]}
+                className="flex-1"
+              >
+                <InputNumber className="w-full" min={1} />
+              </Form.Item>
+
+              <Form.Item
+                name="passed"
+                label="Passed Qty"
+                rules={[
+                  { required: true, message: 'Required' },
+                  { type: 'number', max: inspectedQty, message: 'Cannot exceed inspected qty' },
+                ]}
+                className="flex-1"
+              >
+                <InputNumber className="w-full" min={0} max={inspectedQty} />
+              </Form.Item>
+
+              <Form.Item
+                name="failed"
+                label="Failed Qty"
+                className="flex-1"
+              >
+                <Input disabled value={failed} className="font-bold" />
+              </Form.Item>
+
+              <Form.Item
+                name="passRate"
+                label="Pass Rate %"
+                className="flex-1"
+              >
+                <Input 
+                  disabled 
+                  value={`${passRate}%`} 
+                  className={`font-bold ${parseFloat(passRate.toString()) >= 85 ? 'text-green-600' : 'text-red-600'}`}
+                />
+              </Form.Item>
+            </Space>
+          </div>
+
+          {failed > 0 && (
+            <div className="bg-red-50 p-4 rounded-lg mb-4">
+              <h3 className="font-semibold mb-3">Defect Classification</h3>
+              <p className="text-sm text-gray-600 mb-3">
+                Total defects must equal {failed}. Current total: {totalDefects}
+                {totalDefects !== failed && <span className="text-red-600 font-semibold"> ⚠️ Mismatch!</span>}
+              </p>
+              <Row gutter={[16, 16]}>
+                <Col span={12}>
+                  <Form.Item name="visualDefects" label="Visual Defects" className="mb-2">
+                    <InputNumber className="w-full" min={0} max={failed} />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="dimensionIssues" label="Dimension Issues" className="mb-2">
+                    <InputNumber className="w-full" min={0} max={failed} />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="weightDeviation" label="Weight Deviation" className="mb-2">
+                    <InputNumber className="w-full" min={0} max={failed} />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="capDefects" label="Cap Defects" className="mb-2">
+                    <InputNumber className="w-full" min={0} max={failed} />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="labelIssues" label="Label Issues" className="mb-2">
+                    <InputNumber className="w-full" min={0} max={failed} />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="otherDefects" label="Other Defects" className="mb-2">
+                    <InputNumber className="w-full" min={0} max={failed} />
+                  </Form.Item>
+                </Col>
+              </Row>
+
+              {otherDefects > 0 && (
+                <Form.Item name="otherDescription" label="Other Defects Description">
+                  <Input placeholder="Specify other defects" />
+                </Form.Item>
+              )}
+            </div>
+          )}
+
+          <Form.Item
+            name="remarks"
+            label="Remarks"
+          >
+            <TextArea rows={3} placeholder="Inspection remarks and observations" />
+          </Form.Item>
+
+          <Form.Item
+            name="disposition"
+            label="Disposition"
+            rules={[{ required: true }]}
+          >
+            <Select>
+              <Select.Option value="accept">Accept Batch</Select.Option>
+              <Select.Option value="conditional_accept">Conditional Accept</Select.Option>
+              <Select.Option value="reject">Reject Batch</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item className="mb-0 mt-6">
+            <Space className="w-full justify-end">
+              <Button onClick={() => setModalOpen(false)}>Cancel</Button>
+              <Button type="primary" htmlType="submit" loading={loading}>
+                Save Inspection
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+}

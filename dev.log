@@ -1,0 +1,292 @@
+
+> wondersys-erp@1.0.0 dev
+> next dev
+
+  ▲ Next.js 14.2.33
+  - Local:        http://localhost:3000
+  - Environments: .env.local
+
+ ✓ Starting...
+ ✓ Ready in 1755ms
+ ✓ Compiled /api/setup/init-saas-db in 255ms (92 modules)
+✅ SAAS database tables initialized
+ POST /api/setup/init-saas-db 200 in 2239ms
+ GET /api/setup/init-saas-db 200 in 7ms
+ ✓ Compiled /api/super-admin/tenants in 62ms (95 modules)
+ GET /api/super-admin/tenants 200 in 397ms
+ ✓ Compiled in 449ms (298 modules)
+ ✓ Compiled /api/setup/migrate-demo-data in 33ms (98 modules)
+ POST /api/setup/migrate-demo-data 200 in 3805ms
+ GET /api/super-admin/tenants 200 in 321ms
+ ✓ Compiled /api/auth/login in 23ms (98 modules)
+ POST /api/auth/login 200 in 667ms
+ ✓ Compiled /api/delivery-locations in 34ms (101 modules)
+ GET /api/delivery-locations?tenantId=TNT-001 200 in 356ms
+ ✓ Compiled in 34ms (101 modules)
+ ✓ Compiled in 8ms
+ ✓ Compiled /api/super-admin/tenants in 52ms (93 modules)
+ GET /api/super-admin/tenants 200 in 1032ms
+ ✓ Compiled /api/users in 25ms (96 modules)
+ GET /api/users 200 in 33ms
+ ✓ Compiled /api/auth/login in 11ms (98 modules)
+ POST /api/auth/login 200 in 121ms
+ ✓ Compiled /api/orders/customer-orders in 21ms (101 modules)
+ GET /api/orders/customer-orders 200 in 29ms
+ ✓ Compiled /api/products in 16ms (104 modules)
+ GET /api/products 200 in 24ms
+ ✓ Compiled /api/inventory in 18ms (107 modules)
+ GET /api/inventory 200 in 26ms
+ ✓ Compiled /api/setup/init-tenant-db in 232ms (235 modules)
+✅ Tenant database schema initialized - ALL 17 tables created
+ POST /api/setup/init-tenant-db 200 in 5712ms
+ GET /api/super-admin/tenants 200 in 344ms
+ GET /api/users 200 in 9ms
+ POST /api/auth/login 200 in 427ms
+ GET /api/orders/customer-orders 200 in 6ms
+ GET /api/products 200 in 5ms
+ GET /api/inventory 200 in 5ms
+ ✓ Compiled /api/orders/sales-orders in 35ms (238 modules)
+ GET /api/orders/sales-orders 200 in 44ms
+ ✓ Compiled /api/production/orders in 31ms (241 modules)
+ GET /api/production/orders 200 in 37ms
+ ✓ Compiled /api/quality/inspections in 28ms (244 modules)
+ GET /api/quality/inspections 200 in 35ms
+ ✓ Compiled /api/quality/oee in 27ms (247 modules)
+ GET /api/quality/oee 200 in 34ms
+ ✓ Compiled in 56ms (247 modules)
+ ✓ Compiled in 55ms (203 modules)
+ ✓ Compiled /api/setup/init-all-tables in 52ms (92 modules)
+ ✓ Compiled in 34ms (92 modules)
+✅ All database tables initialized (SAAS + Tenant data)
+ POST /api/setup/init-all-tables 200 in 2304ms
+ ✓ Compiled /api/super-admin/tenants/[id] in 46ms (57 modules)
+ PUT /api/super-admin/tenants/TNT-001 200 in 220ms
+ ✓ Compiled in 19ms (56 modules)
+ ✓ Compiled in 84ms (92 modules)
+ ✓ Compiled in 23ms (92 modules)
+ ✓ Compiled /api/orders/customer-orders in 66ms (218 modules)
+Fetch orders error: Error: connect ETIMEDOUT
+    at PromisePool.execute (webpack-internal:///(rsc)/./node_modules/mysql2/lib/promise/pool.js:54:22)
+    at queryTenantDb (webpack-internal:///(rsc)/./lib/db/tenant-db.ts:325:29)
+    at queryTenant (webpack-internal:///(rsc)/./lib/db/db.ts:33:75)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async GET (webpack-internal:///(rsc)/./app/api/orders/customer-orders/route.ts:25:24)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:57228
+    at async eT.execute (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:46851)
+    at async eT.handle (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:58760)
+    at async doRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1366:42)
+    at async cacheEntry.responseCache.get.routeKind (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1588:28)
+    at async DevServer.renderToResponseWithComponentsImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1496:28)
+    at async DevServer.renderPageComponent (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1924:24)
+    at async DevServer.renderToResponseImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1962:32)
+    at async DevServer.pipeImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:922:25)
+    at async NextNodeServer.handleCatchallRenderRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/next-server.js:272:17)
+    at async DevServer.handleRequestImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:818:17)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:339:20
+    at async Span.traceAsyncFn (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/trace/trace.js:154:20)
+    at async DevServer.handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:336:24)
+    at async invokeRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:179:21)
+    at async handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:359:24)
+    at async requestHandlerImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:383:13)
+    at async Server.requestListener (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/start-server.js:141:13) {
+  code: 'ETIMEDOUT',
+  errno: undefined,
+  sql: undefined,
+  sqlState: undefined,
+  sqlMessage: undefined
+}
+ GET /api/orders/customer-orders?tenantId=TNT-001 500 in 11067ms
+ ✓ Compiled /api/setup/test-connection in 30ms (220 modules)
+ POST /api/setup/test-connection 200 in 802ms
+ ✓ Compiled in 30ms (220 modules)
+Query tenant DB error: Error: connect ETIMEDOUT
+    at PromisePool.execute (webpack-internal:///(rsc)/./node_modules/mysql2/lib/promise/pool.js:54:22)
+    at queryTenantDb (webpack-internal:///(rsc)/./lib/db/tenant-db.ts:326:33)
+    at queryTenant (webpack-internal:///(rsc)/./lib/db/db.ts:33:75)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async GET (webpack-internal:///(rsc)/./app/api/orders/customer-orders/route.ts:25:24)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:57228
+    at async eT.execute (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:46851)
+    at async eT.handle (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:58760)
+    at async doRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1366:42)
+    at async cacheEntry.responseCache.get.routeKind (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1588:28)
+    at async DevServer.renderToResponseWithComponentsImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1496:28)
+    at async DevServer.renderPageComponent (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1924:24)
+    at async DevServer.renderToResponseImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1962:32)
+    at async DevServer.pipeImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:922:25)
+    at async NextNodeServer.handleCatchallRenderRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/next-server.js:272:17)
+    at async DevServer.handleRequestImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:818:17)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:339:20
+    at async Span.traceAsyncFn (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/trace/trace.js:154:20)
+    at async DevServer.handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:336:24)
+    at async invokeRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:179:21)
+    at async handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:359:24)
+    at async requestHandlerImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:383:13)
+    at async Server.requestListener (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/start-server.js:141:13) {
+  code: 'ETIMEDOUT',
+  errno: undefined,
+  sql: undefined,
+  sqlState: undefined,
+  sqlMessage: undefined
+}
+Fetch orders error: Error: connect ETIMEDOUT
+    at PromisePool.execute (webpack-internal:///(rsc)/./node_modules/mysql2/lib/promise/pool.js:54:22)
+    at queryTenantDb (webpack-internal:///(rsc)/./lib/db/tenant-db.ts:326:33)
+    at queryTenant (webpack-internal:///(rsc)/./lib/db/db.ts:33:75)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async GET (webpack-internal:///(rsc)/./app/api/orders/customer-orders/route.ts:25:24)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:57228
+    at async eT.execute (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:46851)
+    at async eT.handle (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:58760)
+    at async doRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1366:42)
+    at async cacheEntry.responseCache.get.routeKind (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1588:28)
+    at async DevServer.renderToResponseWithComponentsImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1496:28)
+    at async DevServer.renderPageComponent (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1924:24)
+    at async DevServer.renderToResponseImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1962:32)
+    at async DevServer.pipeImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:922:25)
+    at async NextNodeServer.handleCatchallRenderRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/next-server.js:272:17)
+    at async DevServer.handleRequestImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:818:17)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:339:20
+    at async Span.traceAsyncFn (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/trace/trace.js:154:20)
+    at async DevServer.handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:336:24)
+    at async invokeRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:179:21)
+    at async handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:359:24)
+    at async requestHandlerImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:383:13)
+    at async Server.requestListener (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/start-server.js:141:13) {
+  code: 'ETIMEDOUT',
+  errno: undefined,
+  sql: undefined,
+  sqlState: undefined,
+  sqlMessage: undefined
+}
+ GET /api/orders/customer-orders?tenantId=TNT-001 500 in 10912ms
+ ✓ Compiled in 31ms (218 modules)
+Query tenant DB error: Error: connect ETIMEDOUT
+    at PromisePool.execute (webpack-internal:///(rsc)/./node_modules/mysql2/lib/promise/pool.js:54:22)
+    at queryTenantDb (webpack-internal:///(rsc)/./lib/db/tenant-db.ts:329:33)
+    at queryTenant (webpack-internal:///(rsc)/./lib/db/db.ts:33:75)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async GET (webpack-internal:///(rsc)/./app/api/orders/customer-orders/route.ts:25:24)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:57228
+    at async eT.execute (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:46851)
+    at async eT.handle (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:58760)
+    at async doRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1366:42)
+    at async cacheEntry.responseCache.get.routeKind (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1588:28)
+    at async DevServer.renderToResponseWithComponentsImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1496:28)
+    at async DevServer.renderPageComponent (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1924:24)
+    at async DevServer.renderToResponseImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1962:32)
+    at async DevServer.pipeImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:922:25)
+    at async NextNodeServer.handleCatchallRenderRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/next-server.js:272:17)
+    at async DevServer.handleRequestImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:818:17)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:339:20
+    at async Span.traceAsyncFn (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/trace/trace.js:154:20)
+    at async DevServer.handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:336:24)
+    at async invokeRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:179:21)
+    at async handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:359:24)
+    at async requestHandlerImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:383:13)
+    at async Server.requestListener (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/start-server.js:141:13) {
+  code: 'ETIMEDOUT',
+  errno: undefined,
+  sql: undefined,
+  sqlState: undefined,
+  sqlMessage: undefined
+}
+Fetch orders error: Error: connect ETIMEDOUT
+    at PromisePool.execute (webpack-internal:///(rsc)/./node_modules/mysql2/lib/promise/pool.js:54:22)
+    at queryTenantDb (webpack-internal:///(rsc)/./lib/db/tenant-db.ts:329:33)
+    at queryTenant (webpack-internal:///(rsc)/./lib/db/db.ts:33:75)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async GET (webpack-internal:///(rsc)/./app/api/orders/customer-orders/route.ts:25:24)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:57228
+    at async eT.execute (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:46851)
+    at async eT.handle (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:58760)
+    at async doRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1366:42)
+    at async cacheEntry.responseCache.get.routeKind (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1588:28)
+    at async DevServer.renderToResponseWithComponentsImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1496:28)
+    at async DevServer.renderPageComponent (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1924:24)
+    at async DevServer.renderToResponseImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1962:32)
+    at async DevServer.pipeImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:922:25)
+    at async NextNodeServer.handleCatchallRenderRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/next-server.js:272:17)
+    at async DevServer.handleRequestImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:818:17)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:339:20
+    at async Span.traceAsyncFn (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/trace/trace.js:154:20)
+    at async DevServer.handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:336:24)
+    at async invokeRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:179:21)
+    at async handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:359:24)
+    at async requestHandlerImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:383:13)
+    at async Server.requestListener (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/start-server.js:141:13) {
+  code: 'ETIMEDOUT',
+  errno: undefined,
+  sql: undefined,
+  sqlState: undefined,
+  sqlMessage: undefined
+}
+ GET /api/orders/customer-orders?tenantId=TNT-001 500 in 20669ms
+ ✓ Compiled in 38ms (218 modules)
+ ✓ Compiled in 33ms (203 modules)
+ ✓ Compiled /api/setup/drop-all-tables in 58ms (91 modules)
+ POST /api/setup/drop-all-tables 200 in 915ms
+ ✓ Compiled /api/setup/init-saas-db in 25ms (94 modules)
+✅ SAAS database tables initialized
+ POST /api/setup/init-saas-db 200 in 660ms
+ ✓ Compiled /api/setup/migrate-demo-data in 31ms (98 modules)
+ POST /api/setup/migrate-demo-data 200 in 1429ms
+ ✓ Compiled in 24ms (96 modules)
+ ✓ Compiled /api/orders/customer-orders in 123ms (218 modules)
+Fetch orders error: Error: connect ETIMEDOUT
+    at Object.createConnectionPromise [as createConnection] (webpack-internal:///(rsc)/./node_modules/mysql2/promise.js:19:31)
+    at GET (webpack-internal:///(rsc)/./app/api/orders/customer-orders/route.ts:35:72)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:57228
+    at async eT.execute (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:46851)
+    at async eT.handle (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:58760)
+    at async doRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1366:42)
+    at async cacheEntry.responseCache.get.routeKind (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1588:28)
+    at async DevServer.renderToResponseWithComponentsImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1496:28)
+    at async DevServer.renderPageComponent (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1924:24)
+    at async DevServer.renderToResponseImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1962:32)
+    at async DevServer.pipeImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:922:25)
+    at async NextNodeServer.handleCatchallRenderRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/next-server.js:272:17)
+    at async DevServer.handleRequestImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:818:17)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:339:20
+    at async Span.traceAsyncFn (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/trace/trace.js:154:20)
+    at async DevServer.handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:336:24)
+    at async invokeRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:179:21)
+    at async handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:359:24)
+    at async requestHandlerImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:383:13)
+    at async Server.requestListener (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/start-server.js:141:13) {
+  code: 'ETIMEDOUT',
+  errno: undefined,
+  sqlState: undefined
+}
+ GET /api/orders/customer-orders?tenantId=TNT-001 500 in 30796ms
+ ✓ Compiled in 37ms (218 modules)
+Fetch orders error: Error: connect ETIMEDOUT
+    at Object.createConnectionPromise [as createConnection] (webpack-internal:///(rsc)/./node_modules/mysql2/promise.js:19:31)
+    at GET (webpack-internal:///(rsc)/./app/api/orders/customer-orders/route.ts:35:72)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:57228
+    at async eT.execute (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:46851)
+    at async eT.handle (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/compiled/next-server/app-route.runtime.dev.js:6:58760)
+    at async doRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1366:42)
+    at async cacheEntry.responseCache.get.routeKind (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1588:28)
+    at async DevServer.renderToResponseWithComponentsImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1496:28)
+    at async DevServer.renderPageComponent (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1924:24)
+    at async DevServer.renderToResponseImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:1962:32)
+    at async DevServer.pipeImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:922:25)
+    at async NextNodeServer.handleCatchallRenderRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/next-server.js:272:17)
+    at async DevServer.handleRequestImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/base-server.js:818:17)
+    at async /Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:339:20
+    at async Span.traceAsyncFn (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/trace/trace.js:154:20)
+    at async DevServer.handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/dev/next-dev-server.js:336:24)
+    at async invokeRender (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:179:21)
+    at async handleRequest (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:359:24)
+    at async requestHandlerImpl (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/router-server.js:383:13)
+    at async Server.requestListener (/Users/raghu.datta/Documents/Learnings/erp/node_modules/next/dist/server/lib/start-server.js:141:13) {
+  code: 'ETIMEDOUT',
+  errno: undefined,
+  sqlState: undefined
+}
+ GET /api/orders/customer-orders?tenantId=TNT-001 500 in 31163ms
+ ✓ Compiled /api/setup/test-connection in 48ms (220 modules)
+ POST /api/setup/test-connection 200 in 759ms

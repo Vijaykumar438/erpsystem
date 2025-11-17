@@ -1,0 +1,80 @@
+VERCEL POSTGRES SETUP INSTRUCTIONS
+===================================
+
+STEP 1: Create Vercel Postgres Database
+----------------------------------------
+1. Go to https://vercel.com/dashboard
+2. Click "Storage" tab
+3. Click "Create Database"
+4. Select "Postgres"
+5. Click "Continue"
+6. Copy the environment variables
+
+STEP 2: Create .env.local file
+-------------------------------
+Create a file named .env.local in the project root with:
+
+POSTGRES_URL="postgres://default:xxxxx@xxxxx.vercel-storage.com:5432/verceldb"
+POSTGRES_PRISMA_URL="postgres://default:xxxxx@xxxxx.vercel-storage.com:5432/verceldb?pgbouncer=true&connect_timeout=15"
+POSTGRES_URL_NO_SSL="postgres://default:xxxxx@xxxxx.vercel-storage.com:5432/verceldb"
+POSTGRES_URL_NON_POOLING="postgres://default:xxxxx@xxxxx.vercel-storage.com:5432/verceldb"
+POSTGRES_USER="default"
+POSTGRES_HOST="xxxxx.vercel-storage.com"
+POSTGRES_PASSWORD="xxxxx"
+POSTGRES_DATABASE="verceldb"
+
+STEP 3: Initialize SAAS Database
+---------------------------------
+After adding .env.local, call:
+POST http://localhost:3000/api/setup/init-saas-db
+
+This creates:
+- tenants table
+- users table (SAAS-level)
+- delivery_locations table
+
+STEP 4: Initialize Tenant Database (MySQL)
+-------------------------------------------
+For Tenant-001 with your MySQL credentials:
+
+POST http://localhost:3000/api/setup/init-tenant-db
+Body:
+{
+  "dbHost": "sql12.freesqldatabase.com",
+  "dbName": "sql12808213",
+  "dbUsername": "sql12808213",
+  "dbPassword": "zPsGEkK21z",
+  "dbPort": 3306
+}
+
+This creates all tenant tables in MySQL:
+- customer_orders
+- sales_orders
+- production_orders
+- inventory
+- products
+- bom
+- quality
+- oee
+- etc.
+
+STEP 5: Migrate Demo Data (Optional)
+-------------------------------------
+Run migration scripts to copy JSON data to databases
+
+CURRENT STATUS:
+===============
+- Vercel Postgres SDK: ✅ Installed
+- MySQL2 client: ✅ Installed
+- SAAS DB utilities: ✅ Created
+- Tenant DB utilities: ✅ Created
+- Init endpoints: ✅ Ready
+
+NEXT STEPS:
+===========
+1. You create Vercel Postgres database
+2. Add connection string to .env.local
+3. Call init-saas-db endpoint
+4. Call init-tenant-db endpoint with MySQL config
+5. App switches from JSON to real databases!
+

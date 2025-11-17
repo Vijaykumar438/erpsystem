@@ -1,0 +1,107 @@
+[
+  {
+    "materialCode": "MAT-BALL-ORG",
+    "materialDescription": "Orange Colored Ball",
+    "category": "Raw Material",
+    "availableQty": 1500,
+    "reorderLevel": 2000,
+    "unitOfMeasure": "pieces",
+    "supplierName": "PlastSupply Co.",
+    "leadTimeDays": 7,
+    "costPerUnit": 2.50,
+    "lastUpdated": "2024-11-17T10:00:00Z",
+    "updatedBy": "admin@acmeplastics.com"
+  },
+  {
+    "materialCode": "MAT-CAP-ORG",
+    "materialDescription": "Orange Colored Cap",
+    "category": "Raw Material",
+    "availableQty": 1800,
+    "reorderLevel": 2000,
+    "unitOfMeasure": "pieces",
+    "supplierName": "PlastSupply Co.",
+    "leadTimeDays": 7,
+    "costPerUnit": 1.50,
+    "lastUpdated": "2024-11-17T10:00:00Z",
+    "updatedBy": "admin@acmeplastics.com"
+  },
+  {
+    "materialCode": "MAT-BALL-BLU",
+    "materialDescription": "Blue Colored Ball",
+    "category": "Raw Material",
+    "availableQty": 3200,
+    "reorderLevel": 2000,
+    "unitOfMeasure": "pieces",
+    "supplierName": "PlastSupply Co.",
+    "leadTimeDays": 7,
+    "costPerUnit": 2.50,
+    "lastUpdated": "2024-11-17T10:00:00Z",
+    "updatedBy": "admin@acmeplastics.com"
+  },
+  {
+    "materialCode": "MAT-CAP-BLU",
+    "materialDescription": "Blue Colored Cap",
+    "category": "Raw Material",
+    "availableQty": 3500,
+    "reorderLevel": 2000,
+    "unitOfMeasure": "pieces",
+    "supplierName": "PlastSupply Co.",
+    "leadTimeDays": 7,
+    "costPerUnit": 1.50,
+    "lastUpdated": "2024-11-17T10:00:00Z",
+    "updatedBy": "admin@acmeplastics.com"
+  },
+  {
+    "materialCode": "MAT-BALL-GRN",
+    "materialDescription": "Green Colored Ball",
+    "category": "Raw Material",
+    "availableQty": 1200,
+    "reorderLevel": 2000,
+    "unitOfMeasure": "pieces",
+    "supplierName": "PlastSupply Co.",
+    "leadTimeDays": 7,
+    "costPerUnit": 2.50,
+    "lastUpdated": "2024-11-17T10:00:00Z",
+    "updatedBy": "admin@acmeplastics.com"
+  },
+  {
+    "materialCode": "MAT-CAP-GRN",
+    "materialDescription": "Green Colored Cap",
+    "category": "Raw Material",
+    "availableQty": 1350,
+    "reorderLevel": 2000,
+    "unitOfMeasure": "pieces",
+    "supplierName": "PlastSupply Co.",
+    "leadTimeDays": 7,
+    "costPerUnit": 1.50,
+    "lastUpdated": "2024-11-17T10:00:00Z",
+    "updatedBy": "admin@acmeplastics.com"
+  },
+  {
+    "materialCode": "MAT-LABEL",
+    "materialDescription": "Product Label",
+    "category": "Packaging",
+    "availableQty": 8000,
+    "reorderLevel": 5000,
+    "unitOfMeasure": "pieces",
+    "supplierName": "PrintPro Labels",
+    "leadTimeDays": 3,
+    "costPerUnit": 0.50,
+    "lastUpdated": "2024-11-17T10:00:00Z",
+    "updatedBy": "admin@acmeplastics.com"
+  },
+  {
+    "materialCode": "MAT-CARTON",
+    "materialDescription": "Shipping Carton",
+    "category": "Packaging",
+    "availableQty": 500,
+    "reorderLevel": 300,
+    "unitOfMeasure": "pieces",
+    "supplierName": "PackBox Solutions",
+    "leadTimeDays": 5,
+    "costPerUnit": 5.00,
+    "lastUpdated": "2024-11-17T10:00:00Z",
+    "updatedBy": "admin@acmeplastics.com"
+  }
+]
+

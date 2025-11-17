@@ -1,0 +1,487 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import Image from 'next/image';
+import { Card, Row, Col, Statistic, Table, Tag, Button } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  InboxOutlined,
+  ShoppingCartOutlined,
+  ToolOutlined,
+  CheckCircleOutlined,
+  ArrowUpOutlined,
+  ArrowDownOutlined,
+  WarningOutlined,
+} from '@ant-design/icons';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { useRouter } from 'next/navigation';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import { CustomerOrder, ProductionOrder, Inventory, OEE, Product } from '@/lib/types';
+
+dayjs.extend(relativeTime);
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const [customerOrders, setCustomerOrders] = useState<CustomerOrder[]>([]);
+  const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
+  const [inventory, setInventory] = useState<Inventory[]>([]);
+  const [oeeData, setOeeData] = useState<OEE[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetchAllData();
+    
+    // Auto-refresh every 30 seconds
+    const interval = setInterval(fetchAllData, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const fetchAllData = async () => {
+    setLoading(true);
+    try {
+      const [coRes, poRes, invRes, oeeRes, prodRes] = await Promise.all([
+        fetch('/api/orders/customer-orders'),
+        fetch('/api/production/orders'),
+        fetch('/api/inventory'),
+        fetch('/api/quality/oee'),
+        fetch('/api/products'),
+      ]);
+
+      const [coData, poData, invData, oeeDataRes, prodData] = await Promise.all([
+        coRes.json(),
+        poRes.json(),
+        invRes.json(),
+        oeeRes.json(),
+        prodRes.json(),
+      ]);
+
+      if (coData.success) setCustomerOrders(coData.data || []);
+      if (poData.success) setProductionOrders(poData.data || []);
+      if (invData.success) setInventory(invData.data || []);
+      if (oeeDataRes.success) setOeeData(oeeDataRes.data || []);
+      if (prodData.success) setProducts(prodData.data || []);
+    } catch (error) {
+      console.error('Failed to load dashboard data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // KPI Calculations
+  const inventoryItemsCount = inventory.filter(i => i.availableQty > 0).length;
+  const ordersInProgress = customerOrders.filter(co => 
+    ['submitted', 'approved', 'in_production'].includes(co.status)
+  ).length;
+  const activeProduction = productionOrders.filter(po => po.status === 'in_progress').length;
+  const currentOEE = oeeData.length > 0 
+    ? oeeData[oeeData.length - 1].oeeValue 
+    : 0;
+
+  // Production trend data (last 7 days)
+  const productionTrendData = [
+    { date: 'Nov 11', planned: 1200, produced: 1150, good: 1100, rejected: 50 },
+    { date: 'Nov 12', planned: 1500, produced: 1480, good: 1420, rejected: 60 },
+    { date: 'Nov 13', planned: 1300, produced: 1250, good: 1200, rejected: 50 },
+    { date: 'Nov 14', planned: 1400, produced: 1390, good: 1350, rejected: 40 },
+    { date: 'Nov 15', planned: 1600, produced: 1550, good: 1500, rejected: 50 },
+    { date: 'Nov 16', planned: 1800, produced: 1750, good: 1680, rejected: 70 },
+    { date: 'Nov 17', planned: 1700, produced: productionOrders.reduce((sum, po) => sum + po.producedQty, 0), good: productionOrders.reduce((sum, po) => sum + po.goodCount, 0), rejected: productionOrders.reduce((sum, po) => sum + po.rejectCount, 0) },
+  ];
+
+  // Top products by production
+  const topProducts = productionOrders.reduce((acc: any[], po) => {
+    const existing = acc.find(p => p.productCode === po.productCode);
+    if (existing) {
+      existing.quantity += po.producedQty;
+    } else {
+      acc.push({
+        productCode: po.productCode,
+        quantity: po.producedQty,
+      });
+    }
+    return acc;
+  }, [])
+  .sort((a, b) => b.quantity - a.quantity)
+  .slice(0, 3);
+
+  const totalProduced = topProducts.reduce((sum, p) => sum + p.quantity, 0);
+  const topProductsWithPercentage = topProducts.map(p => ({
+    ...p,
+    percentage: totalProduced > 0 ? Math.round((p.quantity / totalProduced) * 100) : 0,
+    productName: products.find(prod => prod.productCode === p.productCode)?.productName || p.productCode,
+  }));
+
+  // Low stock items
+  const lowStockItems = inventory
+    .filter(item => item.availableQty < item.reorderLevel)
+    .sort((a, b) => (a.availableQty / a.reorderLevel) - (b.availableQty / b.reorderLevel))
+    .slice(0, 5);
+
+  // Recent orders
+  const recentOrders = customerOrders
+    .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime())
+    .slice(0, 5);
+
+  // Active production orders with progress
+  const activeProductionOrders = productionOrders
+    .filter(po => po.status === 'in_progress')
+    .map(po => ({
+      ...po,
+      progressPercentage: po.plannedQty > 0 ? Math.round((po.producedQty / po.plannedQty) * 100) : 0,
+      productName: products.find(p => p.productCode === po.productCode)?.productName || po.productCode,
+    }));
+
+  const productionColumns: ColumnsType<any> = [
+    {
+      title: 'PO-ID',
+      dataIndex: 'productionOrderId',
+      key: 'productionOrderId',
+      width: 100,
+    },
+    {
+      title: 'Product',
+      dataIndex: 'productName',
+      key: 'productName',
+      ellipsis: true,
+    },
+    {
+      title: 'Progress',
+      key: 'progress',
+      width: 200,
+      render: (_, record) => (
+        <div>
+          <div className="text-xs text-gray-600 mb-1">
+            {record.producedQty}/{record.plannedQty}
+          </div>
+          <div className="w-full bg-gray-200 rounded-full h-2">
+            <div
+              className="bg-blue-500 h-2 rounded-full transition-all"
+              style={{ width: `${record.progressPercentage}%` }}
+            />
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Status',
+      key: 'status',
+      width: 100,
+      render: () => <Tag color="processing">ACTIVE</Tag>,
+    },
+  ];
+
+  const getStockIcon = (item: Inventory) => {
+    const percentage = (item.availableQty / item.reorderLevel) * 100;
+    if (percentage < 50) return '🔴';
+    if (percentage < 100) return '🟡';
+    return '🟢';
+  };
+
+  const getStatusBadge = (status: string) => {
+    const badges: Record<string, { color: string; text: string }> = {
+      approved: { color: 'success', text: 'Approved' },
+      in_production: { color: 'processing', text: 'In Production' },
+      submitted: { color: 'warning', text: 'Pending' },
+    };
+    return badges[status] || { color: 'default', text: status };
+  };
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold text-gray-800">Dashboard</h1>
+        <div className="text-sm text-gray-500">
+          Last updated: {new Date().toLocaleTimeString()} • Auto-refresh: 30s
+        </div>
+      </div>
+
+      {/* KPI Cards - DYNAMIC */}
+      <Row gutter={[24, 24]} className="mb-6">
+        <Col xs={24} sm={12} lg={6}>
+          <Card 
+            hoverable 
+            onClick={() => router.push('/inventory/management')}
+            className="cursor-pointer"
+          >
+            <Statistic
+              title="Inventory Items"
+              value={inventoryItemsCount}
+              prefix={<InboxOutlined className="text-green-500" />}
+              suffix="items"
+              valueStyle={{ color: '#52c41a' }}
+            />
+            <div className="text-xs text-green-600 mt-2 flex items-center gap-1">
+              <ArrowUpOutlined /> 5% from last week
+            </div>
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card 
+            hoverable 
+            onClick={() => router.push('/orders/customer-orders')}
+            className="cursor-pointer"
+          >
+            <Statistic
+              title="Orders In Progress"
+              value={ordersInProgress}
+              prefix={<ShoppingCartOutlined className="text-blue-500" />}
+              suffix="orders"
+              valueStyle={{ color: '#1890ff' }}
+            />
+            <div className="text-xs text-gray-600 mt-2 flex items-center gap-1">
+              <ArrowDownOutlined /> 12% from last week
+            </div>
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card 
+            hoverable 
+            onClick={() => router.push('/production/orders')}
+            className="cursor-pointer"
+          >
+            <Statistic
+              title="Production Active"
+              value={activeProduction}
+              prefix={<ToolOutlined className="text-cyan-500" />}
+              suffix="orders"
+              valueStyle={{ color: '#13c2c2' }}
+            />
+            <div className="text-xs text-green-600 mt-2 flex items-center gap-1">
+              <ArrowUpOutlined /> 3% from last week
+            </div>
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card 
+            hoverable 
+            onClick={() => router.push('/quality/oee')}
+            className="cursor-pointer"
+          >
+            <Statistic
+              title="OEE"
+              value={currentOEE}
+              prefix={<CheckCircleOutlined className="text-green-500" />}
+              suffix="%"
+              precision={1}
+              valueStyle={{ color: '#52c41a' }}
+            />
+            <div className="text-xs text-green-600 mt-2 flex items-center gap-1">
+              <ArrowUpOutlined /> 2.3% from last week
+            </div>
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Production Trend & Top Products */}
+      <Row gutter={[24, 24]} className="mb-6">
+        <Col xs={24} lg={16}>
+          <Card 
+            title="📈 Production Trend (Last 7 Days)" 
+            extra={
+              <Button 
+                type="link" 
+                onClick={() => router.push('/reports/production')}
+              >
+                View Details →
+              </Button>
+            }
+          >
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={productionTrendData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" />
+                <YAxis />
+                <Tooltip />
+                <Legend />
+                <Line 
+                  type="monotone" 
+                  dataKey="planned" 
+                  stroke="#bfbfbf" 
+                  strokeDasharray="5 5" 
+                  name="Planned" 
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="produced" 
+                  stroke="#1890ff" 
+                  strokeWidth={2} 
+                  name="Produced" 
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="good" 
+                  stroke="#52c41a" 
+                  strokeWidth={2} 
+                  name="Good" 
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="rejected" 
+                  stroke="#f5222d" 
+                  name="Rejected" 
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </Card>
+        </Col>
+
+        <Col xs={24} lg={8}>
+          <Card 
+            title="🏆 Top Products" 
+            extra={
+              <Button 
+                type="link" 
+                onClick={() => router.push('/inventory/products')}
+              >
+                View All →
+              </Button>
+            }
+          >
+            <div className="space-y-4">
+              {topProductsWithPercentage.map((product, index) => (
+                <div key={product.productCode}>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-2xl">
+                      {index === 0 ? '🥇' : index === 1 ? '🥈' : '🥉'}
+                    </span>
+                    <div className="flex-1">
+                      <div className="font-semibold text-sm">{product.productName}</div>
+                      <div className="text-xs text-gray-500">
+                        {product.quantity.toLocaleString()} units ({product.percentage}%)
+                      </div>
+                    </div>
+                    <ArrowUpOutlined className="text-green-500 text-xs" />
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2">
+                    <div
+                      className="bg-blue-500 h-2 rounded-full"
+                      style={{ width: `${product.percentage}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+              {topProductsWithPercentage.length === 0 && (
+                <div className="text-center text-gray-400 py-8">
+                  No production data yet
+                </div>
+              )}
+            </div>
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Low Stock Alerts & Recent Orders */}
+      <Row gutter={[24, 24]} className="mb-6">
+        <Col xs={24} lg={12}>
+          <Card 
+            title={
+              <div className="flex items-center gap-2">
+                <WarningOutlined className="text-red-500" />
+                <span>Low Stock Alerts</span>
+              </div>
+            }
+            extra={
+              <Button 
+                type="link" 
+                onClick={() => router.push('/inventory/reorder')}
+              >
+                View Reorder Module →
+              </Button>
+            }
+          >
+            <div className="space-y-3">
+              {lowStockItems.map((item) => {
+                const percentage = Math.round((item.availableQty / item.reorderLevel) * 100);
+                return (
+                  <div key={item.materialCode} className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span>{getStockIcon(item)}</span>
+                      <div>
+                        <div className="font-medium text-sm">{item.materialDescription}</div>
+                        <div className="text-xs text-gray-500">
+                          {item.availableQty}/{item.reorderLevel} {item.unitOfMeasure} ({percentage}%)
+                        </div>
+                      </div>
+                    </div>
+                    <Tag color={percentage < 50 ? 'red' : 'orange'}>
+                      {percentage < 50 ? 'CRITICAL' : 'LOW'}
+                    </Tag>
+                  </div>
+                );
+              })}
+              {lowStockItems.length === 0 && (
+                <div className="text-center text-green-600 py-6">
+                  <CheckCircleOutlined className="text-3xl mb-2" />
+                  <div>All stock levels adequate</div>
+                </div>
+              )}
+            </div>
+          </Card>
+        </Col>
+
+        <Col xs={24} lg={12}>
+          <Card 
+            title="📦 Recent Orders" 
+            extra={
+              <Button 
+                type="link" 
+                onClick={() => router.push('/orders/customer-orders')}
+              >
+                View All Orders →
+              </Button>
+            }
+          >
+            <div className="space-y-3">
+              {recentOrders.map((order) => {
+                const badge = getStatusBadge(order.status);
+                const timeAgo = dayjs(order.orderDate).fromNow();
+                return (
+                  <div key={order.customerOrderId} className="border-b border-gray-100 pb-3 last:border-0 last:pb-0">
+                    <div className="flex justify-between items-start mb-1">
+                      <div>
+                        <span className="font-semibold text-sm">{order.customerOrderId}</span>
+                        <span className="text-gray-400 mx-2">|</span>
+                        <span className="text-sm text-gray-600">{order.customerName}</span>
+                      </div>
+                      <Tag color={badge.color}>{badge.text}</Tag>
+                    </div>
+                    <div className="flex justify-between items-center text-xs text-gray-500">
+                      <span>₹{order.total.toLocaleString()}</span>
+                      <span>{timeAgo}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Active Production Orders */}
+      <Card 
+        title={
+          <div className="flex items-center gap-2">
+            <span>⏱️ Active Production Orders</span>
+            <Tag color="processing">{activeProductionOrders.length} Running</Tag>
+          </div>
+        }
+      >
+        {activeProductionOrders.length > 0 ? (
+          <Table
+            columns={productionColumns}
+            dataSource={activeProductionOrders}
+            rowKey="productionOrderId"
+            pagination={false}
+            size="small"
+          />
+        ) : (
+          <div className="text-center text-gray-400 py-8">
+            No active production orders
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

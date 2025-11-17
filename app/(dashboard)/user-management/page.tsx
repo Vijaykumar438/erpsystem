@@ -1,0 +1,353 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Table, Button, Modal, Form, Input, Select, message, Tag, Space, Dropdown } from 'antd';
+import type { MenuProps } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  PlusOutlined,
+  MoreOutlined,
+  EditOutlined,
+  DeleteOutlined,
+  LockOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { User } from '@/lib/types';
+import { useAuthStore } from '@/lib/store/authStore';
+
+export default function UserManagementPage() {
+  const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [form] = Form.useForm();
+  const { session } = useAuthStore();
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const fetchUsers = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/users');
+      const data = await response.json();
+      if (data.success) {
+        // Filter users by tenant (except for super admin)
+        let filteredUsers = data.data || [];
+        if (session?.user?.role !== 'super_admin' && session?.user?.tenantId) {
+          filteredUsers = filteredUsers.filter((u: User) => u.tenantId === session.user.tenantId);
+        }
+        setUsers(filteredUsers);
+      }
+    } catch (error) {
+      message.error('Failed to load users');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAdd = () => {
+    setEditingUser(null);
+    form.resetFields();
+    form.setFieldsValue({ status: 'active' });
+    setModalOpen(true);
+  };
+
+  const handleEdit = (user: User) => {
+    setEditingUser(user);
+    form.setFieldsValue(user);
+    setModalOpen(true);
+  };
+
+  const handleDelete = (user: User) => {
+    Modal.confirm({
+      title: 'Delete User',
+      content: `Are you sure you want to delete user ${user.fullName}?`,
+      okText: 'Yes, Delete',
+      okType: 'danger',
+      onOk: async () => {
+        try {
+          const response = await fetch(`/api/users/${user.userId}`, {
+            method: 'DELETE',
+          });
+          const data = await response.json();
+          if (data.success) {
+            message.success('User deleted successfully');
+            fetchUsers();
+          } else {
+            message.error(data.message || 'Failed to delete user');
+          }
+        } catch (error) {
+          message.error('Failed to delete user');
+        }
+      },
+    });
+  };
+
+  const handleSubmit = async (values: any) => {
+    setLoading(true);
+    try {
+      const userData = {
+        ...values,
+        tenantId: session?.user?.tenantId,
+      };
+
+      const url = editingUser
+        ? `/api/users/${editingUser.userId}`
+        : '/api/users';
+      
+      const response = await fetch(url, {
+        method: editingUser ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(userData),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        message.success(`User ${editingUser ? 'updated' : 'created'} successfully`);
+        setModalOpen(false);
+        fetchUsers();
+      } else {
+        message.error(data.message || 'Operation failed');
+      }
+    } catch (error) {
+      message.error('Failed to save user');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getRoleColor = (role: string) => {
+    const colors: Record<string, string> = {
+      super_admin: 'red',
+      tenant_admin: 'purple',
+      operator: 'blue',
+      viewer: 'default',
+    };
+    return colors[role] || 'default';
+  };
+
+  const getActionMenuItems = (user: User): MenuProps['items'] => [
+    {
+      key: 'edit',
+      icon: <EditOutlined />,
+      label: 'Edit User',
+      onClick: () => handleEdit(user),
+    },
+    {
+      key: 'reset',
+      icon: <LockOutlined />,
+      label: 'Reset Password',
+      onClick: () => message.info('Password reset coming soon'),
+    },
+    { type: 'divider' },
+    {
+      key: 'delete',
+      icon: <DeleteOutlined />,
+      label: 'Delete User',
+      danger: true,
+      onClick: () => handleDelete(user),
+      disabled: user.email === session?.user?.email,
+    },
+  ];
+
+  const columns: ColumnsType<User> = [
+    {
+      title: 'User ID',
+      dataIndex: 'userId',
+      key: 'userId',
+      width: 100,
+    },
+    {
+      title: 'Full Name',
+      dataIndex: 'fullName',
+      key: 'fullName',
+      sorter: (a, b) => a.fullName.localeCompare(b.fullName),
+    },
+    {
+      title: 'Email',
+      dataIndex: 'email',
+      key: 'email',
+    },
+    {
+      title: 'Role',
+      dataIndex: 'role',
+      key: 'role',
+      render: (role) => (
+        <Tag color={getRoleColor(role)}>
+          {role.replace('_', ' ').toUpperCase()}
+        </Tag>
+      ),
+      filters: [
+        { text: 'Super Admin', value: 'super_admin' },
+        { text: 'Tenant Admin', value: 'tenant_admin' },
+        { text: 'Operator', value: 'operator' },
+        { text: 'Viewer', value: 'viewer' },
+      ],
+      onFilter: (value, record) => record.role === value,
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (status) => (
+        <Tag color={status === 'active' ? 'green' : 'red'}>
+          {status === 'active' ? '✅ Active' : '⏸️ Inactive'}
+        </Tag>
+      ),
+    },
+    {
+      title: 'Created',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      render: (date) => dayjs(date).format('MMM DD, YYYY'),
+      sorter: (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      width: 80,
+      render: (_, record) => (
+        <Dropdown menu={{ items: getActionMenuItems(record) }} trigger={['click']}>
+          <Button type="text" icon={<MoreOutlined />} />
+        </Dropdown>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold text-gray-800">User Management</h1>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={handleAdd}
+          size="large"
+        >
+          Add User
+        </Button>
+      </div>
+
+      <div className="bg-white rounded-lg shadow">
+        <Table
+          columns={columns}
+          dataSource={users}
+          rowKey="userId"
+          loading={loading}
+          pagination={{
+            showSizeChanger: true,
+            showTotal: (total) => `Total ${total} users`,
+          }}
+        />
+      </div>
+
+      {/* Add/Edit Modal */}
+      <Modal
+        title={editingUser ? 'Edit User' : 'Add New User'}
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        footer={null}
+        width={600}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleSubmit}
+          className="mt-6"
+        >
+          <Form.Item
+            name="fullName"
+            label="Full Name"
+            rules={[
+              { required: true, message: 'Name is required' },
+              { min: 3, max: 100, message: 'Name must be 3-100 characters' },
+            ]}
+          >
+            <Input placeholder="Enter full name" />
+          </Form.Item>
+
+          <Form.Item
+            name="email"
+            label="Email Address"
+            rules={[
+              { required: true, message: 'Email is required' },
+              { type: 'email', message: 'Please enter a valid email' },
+            ]}
+          >
+            <Input placeholder="user@company.com" disabled={!!editingUser} />
+          </Form.Item>
+
+          <Form.Item
+            name="role"
+            label="Role"
+            rules={[{ required: true, message: 'Role is required' }]}
+          >
+            <Select
+              options={[
+                { value: 'tenant_admin', label: 'Tenant Admin' },
+                { value: 'operator', label: 'Operator' },
+                { value: 'viewer', label: 'Viewer' },
+              ]}
+            />
+          </Form.Item>
+
+          {!editingUser && (
+            <>
+              <Form.Item
+                name="password"
+                label="Password"
+                rules={[
+                  { required: true, message: 'Password is required' },
+                  { min: 8, message: 'Password must be at least 8 characters' },
+                ]}
+              >
+                <Input.Password placeholder="Enter password" />
+              </Form.Item>
+
+              <Form.Item
+                name="confirmPassword"
+                label="Confirm Password"
+                dependencies={['password']}
+                rules={[
+                  { required: true, message: 'Please confirm password' },
+                  ({ getFieldValue }) => ({
+                    validator(_, value) {
+                      if (!value || getFieldValue('password') === value) {
+                        return Promise.resolve();
+                      }
+                      return Promise.reject(new Error('Passwords do not match'));
+                    },
+                  }),
+                ]}
+              >
+                <Input.Password placeholder="Confirm password" />
+              </Form.Item>
+            </>
+          )}
+
+          <Form.Item
+            name="status"
+            label="Status"
+            rules={[{ required: true }]}
+          >
+            <Select>
+              <Select.Option value="active">Active</Select.Option>
+              <Select.Option value="inactive">Inactive</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item className="mb-0 mt-6">
+            <Space className="w-full justify-end">
+              <Button onClick={() => setModalOpen(false)}>Cancel</Button>
+              <Button type="primary" htmlType="submit" loading={loading}>
+                {editingUser ? 'Update User' : 'Add User'}
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+}

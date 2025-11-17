@@ -1,0 +1,63 @@
+[
+  {
+    "sopId": "SOP-001",
+    "sopCode": "SOP-001",
+    "title": "Capping Machine Operation",
+    "category": "station_operation",
+    "linkedEntity": "Station 3",
+    "version": "2.1",
+    "fileName": "capping-machine-operation-v2.1.pdf",
+    "filePath": "/sop-files/capping-machine-operation-v2.1.pdf",
+    "fileSize": 2048000,
+    "description": "Standard operating procedure for capping machine operation and troubleshooting",
+    "status": "active",
+    "uploadedBy": "admin@acmeplastics.com",
+    "uploadedAt": "2024-11-10T10:00:00Z"
+  },
+  {
+    "sopId": "SOP-002",
+    "sopCode": "SOP-002",
+    "title": "Safety Procedures",
+    "category": "general",
+    "linkedEntity": null,
+    "version": "3.0",
+    "fileName": "safety-procedures-v3.0.pdf",
+    "filePath": "/sop-files/safety-procedures-v3.0.pdf",
+    "fileSize": 1536000,
+    "description": "General safety procedures for all production areas",
+    "status": "active",
+    "uploadedBy": "admin@acmeplastics.com",
+    "uploadedAt": "2024-10-25T10:00:00Z"
+  },
+  {
+    "sopId": "SOP-003",
+    "sopCode": "SOP-003",
+    "title": "Quality Standards - Orange Bottles",
+    "category": "product",
+    "linkedEntity": "BOTTLE-ORANGE-500ML",
+    "version": "1.5",
+    "fileName": "quality-standards-orange-v1.5.pdf",
+    "filePath": "/sop-files/quality-standards-orange-v1.5.pdf",
+    "fileSize": 1024000,
+    "description": "Quality inspection standards and criteria for orange bottles",
+    "status": "active",
+    "uploadedBy": "admin@acmeplastics.com",
+    "uploadedAt": "2024-11-05T10:00:00Z"
+  },
+  {
+    "sopId": "SOP-004",
+    "sopCode": "SOP-004",
+    "title": "Preventive Maintenance Checklist",
+    "category": "maintenance",
+    "linkedEntity": "Production Line 1",
+    "version": "2.0",
+    "fileName": "pm-checklist-line1-v2.0.pdf",
+    "filePath": "/sop-files/pm-checklist-line1-v2.0.pdf",
+    "fileSize": 512000,
+    "description": "Monthly preventive maintenance checklist for production line 1",
+    "status": "active",
+    "uploadedBy": "admin@acmeplastics.com",
+    "uploadedAt": "2024-10-01T10:00:00Z"
+  }
+]
+

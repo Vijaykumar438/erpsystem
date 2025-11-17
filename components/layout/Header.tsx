@@ -1,0 +1,234 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import { Layout, Dropdown, Badge, Avatar, Modal, Select } from 'antd';
+import {
+  BellOutlined,
+  UserOutlined,
+  LogoutOutlined,
+  SettingOutlined,
+  FileTextOutlined,
+  ApartmentOutlined,
+  ExclamationCircleOutlined,
+} from '@ant-design/icons';
+import { useAuthStore } from '@/lib/store/authStore';
+import type { MenuProps } from 'antd';
+
+const { Header: AntHeader } = Layout;
+
+export default function Header() {
+  const router = useRouter();
+  const { session, logout } = useAuthStore();
+  const [selectedTenant, setSelectedTenant] = useState(session?.user?.tenantId || 'TNT-001');
+
+  const notifications = [
+    {
+      id: 1,
+      type: 'error',
+      title: 'Low Stock Alert',
+      message: 'Ball-Orange below reorder level',
+      time: '2 minutes ago',
+    },
+    {
+      id: 2,
+      type: 'warning',
+      title: 'Production Delay',
+      message: 'PO-003 delayed by 2 hours',
+      time: '15 minutes ago',
+    },
+    {
+      id: 3,
+      type: 'success',
+      title: 'Quality Alert',
+      message: 'High rejection rate in PO-005 (15%)',
+      time: '1 hour ago',
+    },
+  ];
+
+  const userMenuItems: MenuProps['items'] = [
+    {
+      key: 'profile',
+      icon: <UserOutlined />,
+      label: (
+        <div>
+          <div className="font-semibold">{session?.user?.fullName}</div>
+          <div className="text-xs text-gray-500">{session?.user?.email}</div>
+          <div className="text-xs text-gray-500">{session?.user?.role.replace('_', ' ')}</div>
+        </div>
+      ),
+      disabled: true,
+    },
+    { type: 'divider' },
+    {
+      key: 'settings',
+      icon: <SettingOutlined />,
+      label: 'Settings',
+      onClick: () => router.push('/settings'),
+    },
+    {
+      key: 'audit-log',
+      icon: <FileTextOutlined />,
+      label: 'Audit Log',
+      onClick: () => router.push('/audit-log'),
+    },
+    { type: 'divider' },
+    {
+      key: 'logout',
+      icon: <LogoutOutlined />,
+      label: 'Logout',
+      onClick: () => {
+        Modal.confirm({
+          title: 'Confirm Logout',
+          icon: <ExclamationCircleOutlined />,
+          content: 'Are you sure you want to logout?',
+          okText: 'Yes, Logout',
+          cancelText: 'Cancel',
+          onOk: () => {
+            logout();
+            router.push('/login');
+          },
+        });
+      },
+      danger: true,
+    },
+  ];
+
+  const notificationMenuItems: MenuProps['items'] = [
+    {
+      key: 'header',
+      label: (
+        <div className="flex justify-between items-center py-2">
+          <span className="font-semibold">Notifications ({notifications.length} unread)</span>
+          <a className="text-xs text-blue-600">Mark all read</a>
+        </div>
+      ),
+      disabled: true,
+    },
+    { type: 'divider' },
+    ...notifications.map((notif) => ({
+      key: notif.id,
+      label: (
+        <div className="py-2">
+          <div className="flex items-start gap-2">
+            <span
+              className={`inline-block w-2 h-2 rounded-full mt-1 ${
+                notif.type === 'error'
+                  ? 'bg-red-500'
+                  : notif.type === 'warning'
+                  ? 'bg-orange-500'
+                  : 'bg-green-500'
+              }`}
+            />
+            <div>
+              <div className="font-semibold text-sm">{notif.title}</div>
+              <div className="text-xs text-gray-600">{notif.message}</div>
+              <div className="text-xs text-gray-400 mt-1">{notif.time}</div>
+            </div>
+          </div>
+        </div>
+      ),
+    })),
+    { type: 'divider' },
+    {
+      key: 'view-all',
+      label: (
+        <div className="text-center text-blue-600 py-2">
+          View All Notifications
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <AntHeader className="bg-white shadow-sm px-6 flex items-center justify-between h-16 fixed w-full z-10">
+      <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 cursor-pointer" onClick={() => router.push('/dashboard')}>
+          <Image 
+            src="/logo.png" 
+            alt="Wondersys Logo" 
+            width={140} 
+            height={27}
+            priority
+            className="object-contain"
+          />
+          <div className="border-l border-gray-300 pl-3">
+            <p className="text-xs text-gray-500 leading-tight">{session?.user?.tenantName}</p>
+          </div>
+        </div>
+
+        {/* Tenant Selector for Super Admin */}
+        {session?.user?.role === 'super_admin' && (
+          <div className="ml-8">
+            <Select
+              value={selectedTenant}
+              onChange={(value) => setSelectedTenant(value)}
+              style={{ width: 200 }}
+              options={[
+                {
+                  value: 'TNT-001',
+                  label: (
+                    <div className="flex items-center gap-2">
+                      <ApartmentOutlined />
+                      <span>AcmePlastics</span>
+                      <span className="text-xs text-green-500">Active</span>
+                    </div>
+                  ),
+                },
+                {
+                  value: 'TNT-002',
+                  label: (
+                    <div className="flex items-center gap-2">
+                      <ApartmentOutlined />
+                      <span>GlobalManufacturing</span>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center gap-4">
+        {/* Process Flow Button */}
+        <button
+          onClick={() => router.push('/process-flow')}
+          className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+        >
+          📊 Process Flow
+        </button>
+
+        {/* Notifications */}
+        <Dropdown
+          menu={{ items: notificationMenuItems }}
+          trigger={['click']}
+          placement="bottomRight"
+          overlayStyle={{ width: 360, maxHeight: 500, overflow: 'auto' }}
+        >
+          <button className="relative p-2 hover:bg-gray-100 rounded-full transition-colors">
+            <Badge count={notifications.length} size="small">
+              <BellOutlined className="text-xl text-gray-600" />
+            </Badge>
+          </button>
+        </Dropdown>
+
+        {/* User Menu */}
+        <Dropdown
+          menu={{ items: userMenuItems }}
+          trigger={['click']}
+          placement="bottomRight"
+        >
+          <button className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded-lg transition-colors">
+            <Avatar icon={<UserOutlined />} className="bg-blue-500" />
+            <span className="text-sm font-medium text-gray-700">
+              {session?.user?.fullName}
+            </span>
+          </button>
+        </Dropdown>
+      </div>
+    </AntHeader>
+  );
+}
+

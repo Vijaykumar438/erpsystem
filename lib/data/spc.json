@@ -1,0 +1,94 @@
+[
+  {
+    "spcId": "SPC-001",
+    "productionOrderId": "PO-001",
+    "parameterId": "PARAM-001",
+    "parameterName": "Product Weight",
+    "targetValue": 500,
+    "ucl": 510,
+    "lcl": 490,
+    "recordedValue": 502,
+    "status": "ok",
+    "measuredAt": "2024-11-08T10:30:00Z",
+    "measuredBy": "QC Team"
+  },
+  {
+    "spcId": "SPC-002",
+    "productionOrderId": "PO-001",
+    "parameterId": "PARAM-002",
+    "parameterName": "Bottle Height",
+    "targetValue": 25,
+    "ucl": 26,
+    "lcl": 24,
+    "recordedValue": 25.2,
+    "status": "ok",
+    "measuredAt": "2024-11-08T10:35:00Z",
+    "measuredBy": "QC Team"
+  },
+  {
+    "spcId": "SPC-003",
+    "productionOrderId": "PO-001",
+    "parameterId": "PARAM-003",
+    "parameterName": "Cap Torque",
+    "targetValue": 27.5,
+    "ucl": 30,
+    "lcl": 25,
+    "recordedValue": 28,
+    "status": "ok",
+    "measuredAt": "2024-11-08T10:40:00Z",
+    "measuredBy": "QC Team"
+  },
+  {
+    "spcId": "SPC-004",
+    "productionOrderId": "PO-002",
+    "parameterId": "PARAM-001",
+    "parameterName": "Product Weight",
+    "targetValue": 500,
+    "ucl": 510,
+    "lcl": 490,
+    "recordedValue": 515,
+    "status": "warning",
+    "measuredAt": "2024-11-17T09:15:00Z",
+    "measuredBy": "QC Team"
+  },
+  {
+    "spcId": "SPC-005",
+    "productionOrderId": "PO-002",
+    "parameterId": "PARAM-002",
+    "parameterName": "Bottle Height",
+    "targetValue": 25,
+    "ucl": 26,
+    "lcl": 24,
+    "recordedValue": 23.5,
+    "status": "out_of_control",
+    "measuredAt": "2024-11-17T09:20:00Z",
+    "measuredBy": "QC Team"
+  },
+  {
+    "spcId": "SPC-006",
+    "productionOrderId": "PO-001",
+    "parameterId": "PARAM-001",
+    "parameterName": "Product Weight",
+    "targetValue": 500,
+    "ucl": 510,
+    "lcl": 490,
+    "recordedValue": 498,
+    "status": "ok",
+    "measuredAt": "2024-11-08T11:00:00Z",
+    "measuredBy": "QC Team"
+  },
+  {
+    "spcId": "SPC-007",
+    "productionOrderId": "PO-001",
+    "parameterId": "PARAM-001",
+    "parameterName": "Product Weight",
+    "targetValue": 500,
+    "ucl": 510,
+    "lcl": 490,
+    "recordedValue": 505,
+    "status": "ok",
+    "measuredAt": "2024-11-08T11:30:00Z",
+    "measuredBy": "QC Team"
+  }
+]
+

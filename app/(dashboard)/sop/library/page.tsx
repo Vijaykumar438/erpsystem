@@ -1,0 +1,314 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Table, Button, Modal, Form, Input, Select, message, Tag, Upload } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import type { UploadFile } from 'antd';
+import {
+  PlusOutlined,
+  UploadOutlined,
+  FileTextOutlined,
+  DownloadOutlined,
+  DeleteOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { SOP } from '@/lib/types';
+import { useAuthStore } from '@/lib/store/authStore';
+
+const { TextArea } = Input;
+
+export default function SOPLibraryPage() {
+  const [sops, setSops] = useState<SOP[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [fileList, setFileList] = useState<UploadFile[]>([]);
+  const [form] = Form.useForm();
+  const { session } = useAuthStore();
+
+  useEffect(() => {
+    fetchSOPs();
+  }, []);
+
+  const fetchSOPs = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/sop');
+      const data = await response.json();
+      if (data.success) {
+        setSops(data.data || []);
+      }
+    } catch (error) {
+      message.error('Failed to load SOPs');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpload = () => {
+    form.resetFields();
+    setFileList([]);
+    form.setFieldsValue({ version: '1.0', status: 'active' });
+    setModalOpen(true);
+  };
+
+  const handleSubmit = async (values: any) => {
+    if (fileList.length === 0) {
+      message.warning('Please select a file to upload');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const sopData = {
+        ...values,
+        fileName: fileList[0].name,
+        filePath: `/sop-files/${fileList[0].name}`,
+        fileSize: fileList[0].size,
+        uploadedBy: session?.user?.email,
+      };
+
+      const response = await fetch('/api/sop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(sopData),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        message.success('SOP uploaded successfully');
+        setModalOpen(false);
+        fetchSOPs();
+      } else {
+        message.error(data.message || 'Upload failed');
+      }
+    } catch (error) {
+      message.error('Failed to upload SOP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDelete = (sop: SOP) => {
+    Modal.confirm({
+      title: 'Delete SOP',
+      content: `Are you sure you want to delete ${sop.title}?`,
+      okText: 'Yes, Delete',
+      okType: 'danger',
+      onOk: async () => {
+        try {
+          const response = await fetch(`/api/sop/${sop.sopId}`, {
+            method: 'DELETE',
+          });
+          const data = await response.json();
+          if (data.success) {
+            message.success('SOP deleted successfully');
+            fetchSOPs();
+          } else {
+            message.error(data.message || 'Failed to delete SOP');
+          }
+        } catch (error) {
+          message.error('Failed to delete SOP');
+        }
+      },
+    });
+  };
+
+  const getCategoryColor = (category: string) => {
+    const colors: Record<string, string> = {
+      station_operation: 'blue',
+      product: 'green',
+      general: 'purple',
+      maintenance: 'orange',
+    };
+    return colors[category] || 'default';
+  };
+
+  const columns: ColumnsType<SOP> = [
+    {
+      title: 'Code',
+      dataIndex: 'sopCode',
+      key: 'sopCode',
+      width: 100,
+    },
+    {
+      title: 'SOP Title',
+      dataIndex: 'title',
+      key: 'title',
+    },
+    {
+      title: 'Category',
+      dataIndex: 'category',
+      key: 'category',
+      render: (cat) => (
+        <Tag color={getCategoryColor(cat)}>
+          {cat.replace('_', ' ').toUpperCase()}
+        </Tag>
+      ),
+      filters: [
+        { text: 'Station/Operation', value: 'station_operation' },
+        { text: 'Product', value: 'product' },
+        { text: 'General', value: 'general' },
+        { text: 'Maintenance', value: 'maintenance' },
+      ],
+      onFilter: (value, record) => record.category === value,
+    },
+    {
+      title: 'Version',
+      dataIndex: 'version',
+      key: 'version',
+      width: 80,
+    },
+    {
+      title: 'Uploaded',
+      dataIndex: 'uploadedAt',
+      key: 'uploadedAt',
+      render: (date) => dayjs(date).format('MMM DD, YYYY'),
+      sorter: (a, b) => new Date(a.uploadedAt).getTime() - new Date(b.uploadedAt).getTime(),
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      width: 150,
+      render: (_, record) => (
+        <div className="flex gap-2">
+          <Button size="small" icon={<FileTextOutlined />} title="View">
+            View
+          </Button>
+          <Button size="small" icon={<DownloadOutlined />} title="Download">
+            Download
+          </Button>
+          <Button
+            size="small"
+            danger
+            icon={<DeleteOutlined />}
+            onClick={() => handleDelete(record)}
+          />
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold text-gray-800">SOP Library</h1>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={handleUpload}
+          size="large"
+        >
+          Upload SOP
+        </Button>
+      </div>
+
+      <div className="bg-white rounded-lg shadow">
+        <Table
+          columns={columns}
+          dataSource={sops}
+          rowKey="sopId"
+          loading={loading}
+          pagination={{
+            showSizeChanger: true,
+            showTotal: (total) => `Total ${total} SOPs`,
+          }}
+        />
+      </div>
+
+      {/* Upload Modal */}
+      <Modal
+        title="Upload SOP Document"
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        footer={null}
+        width={700}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleSubmit}
+          className="mt-6"
+        >
+          <Form.Item
+            name="title"
+            label="SOP Title"
+            rules={[{ required: true, message: 'Title is required' }]}
+          >
+            <Input placeholder="Enter SOP title" />
+          </Form.Item>
+
+          <Form.Item
+            name="sopCode"
+            label="SOP Code"
+            rules={[{ required: true, message: 'SOP code is required' }]}
+          >
+            <Input placeholder="e.g., SOP-005" />
+          </Form.Item>
+
+          <Form.Item
+            name="category"
+            label="Category"
+            rules={[{ required: true, message: 'Category is required' }]}
+          >
+            <Select
+              placeholder="Select category"
+              options={[
+                { value: 'station_operation', label: 'Station/Operation' },
+                { value: 'product', label: 'Product' },
+                { value: 'general', label: 'General' },
+                { value: 'maintenance', label: 'Maintenance' },
+              ]}
+            />
+          </Form.Item>
+
+          <Form.Item name="linkedEntity" label="Linked To (Optional)">
+            <Input placeholder="e.g., Station 1, Product Code" />
+          </Form.Item>
+
+          <Form.Item
+            name="version"
+            label="Version"
+            rules={[{ required: true, message: 'Version is required' }]}
+          >
+            <Input placeholder="e.g., 1.0" />
+          </Form.Item>
+
+          <Form.Item label="Upload File" required>
+            <Upload
+              fileList={fileList}
+              beforeUpload={(file) => {
+                setFileList([file]);
+                return false; // Prevent auto upload
+              }}
+              onRemove={() => setFileList([])}
+              maxCount={1}
+            >
+              <Button icon={<UploadOutlined />}>Choose File or Drag & Drop</Button>
+            </Upload>
+            <p className="text-xs text-gray-500 mt-2">Supported: PDF, DOCX, PPT (Max 10MB)</p>
+          </Form.Item>
+
+          <Form.Item name="description" label="Description">
+            <TextArea rows={3} placeholder="Optional description" />
+          </Form.Item>
+
+          <Form.Item name="status" label="Status" initialValue="active">
+            <Select>
+              <Select.Option value="active">Active</Select.Option>
+              <Select.Option value="inactive">Inactive</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item className="mb-0">
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setModalOpen(false)}>Cancel</Button>
+              <Button type="primary" htmlType="submit" loading={loading} icon={<UploadOutlined />}>
+                Upload SOP
+              </Button>
+            </div>
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+}

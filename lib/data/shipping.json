@@ -1,0 +1,33 @@
+[
+  {
+    "shippingId": "SH-001",
+    "salesOrderId": "SO-001",
+    "dispatchDate": "2024-11-15T08:00:00Z",
+    "vehicleNumber": "TN-01-AB-1234",
+    "driverName": "Ram Kumar",
+    "driverContact": "+91-9876543210",
+    "quantity": 1000,
+    "destination": "123 Industrial Park, Chennai, TN 600001",
+    "shippingNotes": "Priority delivery - handle with care",
+    "status": "delivered",
+    "createdBy": "admin@acmeplastics.com",
+    "createdAt": "2024-11-14T10:00:00Z",
+    "dispatchedAt": "2024-11-15T08:00:00Z",
+    "deliveredAt": "2024-11-15T16:30:00Z"
+  },
+  {
+    "shippingId": "SH-002",
+    "salesOrderId": "SO-002",
+    "dispatchDate": "2024-11-20T09:00:00Z",
+    "vehicleNumber": "KA-05-CD-5678",
+    "driverName": "Raj Singh",
+    "driverContact": "+91-9876543211",
+    "quantity": 1450,
+    "destination": "456 Manufacturing St, Bangalore, KA 560001",
+    "shippingNotes": "Partial shipment - balance will follow",
+    "status": "planned",
+    "createdBy": "admin@acmeplastics.com",
+    "createdAt": "2024-11-17T09:00:00Z"
+  }
+]
+

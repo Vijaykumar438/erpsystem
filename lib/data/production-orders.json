@@ -1,0 +1,58 @@
+[
+  {
+    "productionOrderId": "PO-001",
+    "salesOrderId": "SO-001",
+    "productCode": "BOTTLE-ORANGE-500ML",
+    "plannedQty": 1100,
+    "producedQty": 1105,
+    "goodCount": 1050,
+    "rejectCount": 55,
+    "startDate": "2024-11-05T08:00:00Z",
+    "endDate": "2024-11-08T18:00:00Z",
+    "tactTime": 30,
+    "actualCycleTime": 31.5,
+    "productionLine": "Line 1",
+    "priority": "high",
+    "notes": "Completed with minor rejects due to color variation",
+    "status": "completed",
+    "createdBy": "admin@acmeplastics.com",
+    "createdAt": "2024-11-04T10:00:00Z"
+  },
+  {
+    "productionOrderId": "PO-002",
+    "salesOrderId": "SO-002",
+    "productCode": "BOTTLE-BLUE-500ML",
+    "plannedQty": 2200,
+    "producedQty": 1450,
+    "goodCount": 1420,
+    "rejectCount": 30,
+    "startDate": "2024-11-10T08:00:00Z",
+    "endDate": "2024-11-18T18:00:00Z",
+    "tactTime": 30,
+    "actualCycleTime": 32.1,
+    "productionLine": "Line 2",
+    "priority": "high",
+    "notes": "In progress - on schedule",
+    "status": "in_progress",
+    "createdBy": "admin@acmeplastics.com",
+    "createdAt": "2024-11-09T09:30:00Z"
+  },
+  {
+    "productionOrderId": "PO-003",
+    "salesOrderId": "SO-003",
+    "productCode": "BOTTLE-GREEN-500ML",
+    "plannedQty": 1650,
+    "producedQty": 0,
+    "goodCount": 0,
+    "rejectCount": 0,
+    "startDate": "2024-11-20T08:00:00Z",
+    "endDate": "2024-11-23T18:00:00Z",
+    "tactTime": 30,
+    "productionLine": "Line 3",
+    "priority": "normal",
+    "status": "scheduled",
+    "createdBy": "admin@acmeplastics.com",
+    "createdAt": "2024-11-12T14:15:00Z"
+  }
+]
+

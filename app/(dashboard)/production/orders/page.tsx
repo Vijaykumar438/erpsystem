@@ -1,0 +1,533 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, Progress } from 'antd';
+import type { MenuProps } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  PlusOutlined,
+  MoreOutlined,
+  EyeOutlined,
+  EditOutlined,
+  DeleteOutlined,
+  PlayCircleOutlined,
+  PauseCircleOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { ProductionOrder, Product, SalesOrder } from '@/lib/types';
+import { useAuthStore } from '@/lib/store/authStore';
+
+const { TextArea } = Input;
+const { RangePicker } = DatePicker;
+
+export default function ProductionOrdersPage() {
+  const [orders, setOrders] = useState<ProductionOrder[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingOrder, setEditingOrder] = useState<ProductionOrder | null>(null);
+  const [form] = Form.useForm();
+  const { session } = useAuthStore();
+
+  useEffect(() => {
+    fetchOrders();
+    fetchProducts();
+    fetchSalesOrders();
+  }, []);
+
+  const fetchOrders = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/production/orders');
+      const data = await response.json();
+      if (data.success) {
+        setOrders(data.data || []);
+      }
+    } catch (error) {
+      message.error('Failed to load production orders');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchProducts = async () => {
+    try {
+      const response = await fetch('/api/products');
+      const data = await response.json();
+      if (data.success) {
+        setProducts(data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to load products');
+    }
+  };
+
+  const fetchSalesOrders = async () => {
+    try {
+      const response = await fetch('/api/orders/sales-orders');
+      const data = await response.json();
+      if (data.success) {
+        // Only show approved sales orders
+        const availableOrders = (data.data || []).filter((so: SalesOrder) => 
+          so.status === 'approved'
+        );
+        setSalesOrders(availableOrders);
+      }
+    } catch (error) {
+      console.error('Failed to load sales orders');
+    }
+  };
+
+  const handleAdd = () => {
+    setEditingOrder(null);
+    form.resetFields();
+    form.setFieldsValue({
+      tactTime: 30,
+      priority: 'normal',
+    });
+    setModalOpen(true);
+  };
+
+  const handleEdit = (order: ProductionOrder) => {
+    setEditingOrder(order);
+    form.setFieldsValue({
+      ...order,
+      dateRange: [dayjs(order.startDate), dayjs(order.endDate)],
+    });
+    setModalOpen(true);
+  };
+
+  const handleDelete = (order: ProductionOrder) => {
+    Modal.confirm({
+      title: 'Delete Production Order',
+      content: `Are you sure you want to delete production order ${order.productionOrderId}?`,
+      okText: 'Yes, Delete',
+      okType: 'danger',
+      onOk: async () => {
+        try {
+          const response = await fetch(`/api/production/orders/${order.productionOrderId}`, {
+            method: 'DELETE',
+          });
+          const data = await response.json();
+          if (data.success) {
+            message.success('Production order deleted successfully');
+            fetchOrders();
+          } else {
+            message.error(data.message || 'Failed to delete production order');
+          }
+        } catch (error) {
+          message.error('Failed to delete production order');
+        }
+      },
+    });
+  };
+
+  const handleSubmit = async (values: any) => {
+    setLoading(true);
+    try {
+      const orderData = {
+        ...values,
+        startDate: values.dateRange[0].toISOString(),
+        endDate: values.dateRange[1].toISOString(),
+        createdBy: session?.user?.email,
+      };
+      delete orderData.dateRange;
+
+      const url = editingOrder
+        ? `/api/production/orders/${editingOrder.productionOrderId}`
+        : '/api/production/orders';
+      
+      const response = await fetch(url, {
+        method: editingOrder ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderData),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        message.success(`Production order ${editingOrder ? 'updated' : 'created'} successfully`);
+        setModalOpen(false);
+        fetchOrders();
+      } else {
+        message.error(data.message || 'Operation failed');
+      }
+    } catch (error) {
+      message.error('Failed to save production order');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSalesOrderChange = (salesOrderId: string) => {
+    const salesOrder = salesOrders.find(so => so.salesOrderId === salesOrderId);
+    if (salesOrder) {
+      form.setFieldsValue({
+        productCode: salesOrder.productCode,
+        plannedQty: salesOrder.quantity + Math.round(salesOrder.quantity * 0.1), // 10% buffer
+      });
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    const colors: Record<string, string> = {
+      draft: 'default',
+      scheduled: 'blue',
+      in_progress: 'processing',
+      quality_check: 'warning',
+      completed: 'success',
+      cancelled: 'error',
+    };
+    return colors[status] || 'default';
+  };
+
+  const getActionMenuItems = (order: ProductionOrder): MenuProps['items'] => {
+    const items: MenuProps['items'] = [
+      {
+        key: 'view',
+        icon: <EyeOutlined />,
+        label: 'View Details',
+        onClick: () => message.info('View details coming soon'),
+      },
+      {
+        key: 'edit',
+        icon: <EditOutlined />,
+        label: 'Edit Order',
+        onClick: () => handleEdit(order),
+        disabled: order.status === 'completed' || order.status === 'cancelled',
+      },
+    ];
+
+    if (order.status === 'scheduled') {
+      items.push({
+        key: 'start',
+        icon: <PlayCircleOutlined />,
+        label: 'Start Production',
+        onClick: async () => {
+          try {
+            const response = await fetch(`/api/production/orders/${order.productionOrderId}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: 'in_progress' }),
+            });
+            if (response.ok) {
+              message.success('Production started');
+              fetchOrders();
+            }
+          } catch (error) {
+            message.error('Failed to start production');
+          }
+        },
+      });
+    }
+
+    if (order.status === 'in_progress') {
+      items.push({
+        key: 'pause',
+        icon: <PauseCircleOutlined />,
+        label: 'Pause Production',
+        onClick: async () => {
+          try {
+            const response = await fetch(`/api/production/orders/${order.productionOrderId}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: 'scheduled' }),
+            });
+            if (response.ok) {
+              message.success('Production paused');
+              fetchOrders();
+            }
+          } catch (error) {
+            message.error('Failed to pause production');
+          }
+        },
+      });
+    }
+
+    items.push({ type: 'divider' });
+    items.push({
+      key: 'delete',
+      icon: <DeleteOutlined />,
+      label: 'Delete Order',
+      danger: true,
+      onClick: () => handleDelete(order),
+      disabled: order.status === 'in_progress' || order.status === 'completed',
+    });
+
+    return items;
+  };
+
+  const columns: ColumnsType<ProductionOrder> = [
+    {
+      title: 'PO ID',
+      dataIndex: 'productionOrderId',
+      key: 'productionOrderId',
+      width: 100,
+      fixed: 'left',
+    },
+    {
+      title: 'Sales Order',
+      dataIndex: 'salesOrderId',
+      key: 'salesOrderId',
+      width: 100,
+    },
+    {
+      title: 'Product',
+      dataIndex: 'productCode',
+      key: 'productCode',
+      render: (code) => {
+        const product = products.find((p) => p.productCode === code);
+        return product?.productName || code;
+      },
+    },
+    {
+      title: 'Progress',
+      key: 'progress',
+      width: 200,
+      render: (_, record) => {
+        const percentage = record.plannedQty > 0 
+          ? Math.round((record.producedQty / record.plannedQty) * 100)
+          : 0;
+        return (
+          <div>
+            <div className="text-xs text-gray-600 mb-1">
+              {record.producedQty}/{record.plannedQty}
+            </div>
+            <Progress 
+              percent={percentage} 
+              size="small"
+              status={percentage >= 100 ? 'success' : 'active'}
+            />
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Line',
+      dataIndex: 'productionLine',
+      key: 'productionLine',
+      width: 100,
+    },
+    {
+      title: 'Start Date',
+      dataIndex: 'startDate',
+      key: 'startDate',
+      render: (date) => dayjs(date).format('MMM DD, YYYY'),
+    },
+    {
+      title: 'End Date',
+      dataIndex: 'endDate',
+      key: 'endDate',
+      render: (date) => dayjs(date).format('MMM DD, YYYY'),
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (status) => (
+        <Tag color={getStatusColor(status)}>
+          {status.replace('_', ' ').toUpperCase()}
+        </Tag>
+      ),
+      filters: [
+        { text: 'Draft', value: 'draft' },
+        { text: 'Scheduled', value: 'scheduled' },
+        { text: 'In Progress', value: 'in_progress' },
+        { text: 'Quality Check', value: 'quality_check' },
+        { text: 'Completed', value: 'completed' },
+        { text: 'Cancelled', value: 'cancelled' },
+      ],
+      onFilter: (value, record) => record.status === value,
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      width: 80,
+      fixed: 'right',
+      render: (_, record) => (
+        <Dropdown menu={{ items: getActionMenuItems(record) }} trigger={['click']}>
+          <Button type="text" icon={<MoreOutlined />} />
+        </Dropdown>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold text-gray-800">Production Orders</h1>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={handleAdd}
+          size="large"
+        >
+          New Production Order
+        </Button>
+      </div>
+
+      <div className="bg-white rounded-lg shadow">
+        <Table
+          columns={columns}
+          dataSource={orders}
+          rowKey="productionOrderId"
+          loading={loading}
+          scroll={{ x: 1400 }}
+          pagination={{
+            showSizeChanger: true,
+            showTotal: (total) => `Total ${total} production orders`,
+            pageSizeOptions: ['10', '25', '50', '100'],
+          }}
+        />
+      </div>
+
+      {/* Add/Edit Modal */}
+      <Modal
+        title={editingOrder ? 'Edit Production Order' : 'Create Production Order'}
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        footer={null}
+        width={800}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleSubmit}
+          className="mt-6"
+        >
+          <Form.Item
+            name="salesOrderId"
+            label="Sales Order"
+            rules={[{ required: true, message: 'Sales order is required' }]}
+          >
+            <Select
+              placeholder="Select sales order"
+              onChange={handleSalesOrderChange}
+              options={salesOrders.map((so) => ({
+                value: so.salesOrderId,
+                label: `${so.salesOrderId} - ${so.productCode} (${so.quantity} units)`,
+              }))}
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="productCode"
+            label="Product"
+            rules={[{ required: true, message: 'Product is required' }]}
+          >
+            <Select
+              placeholder="Select product"
+              options={products.map((p) => ({
+                value: p.productCode,
+                label: `${p.productName} (${p.productCode})`,
+              }))}
+            />
+          </Form.Item>
+
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="plannedQty"
+              label="Planned Quantity"
+              rules={[
+                { required: true, message: 'Planned quantity is required' },
+                { type: 'number', min: 1, message: 'Quantity must be at least 1' },
+              ]}
+              className="flex-1"
+            >
+              <InputNumber className="w-full" placeholder="Enter quantity" min={1} />
+            </Form.Item>
+
+            <Form.Item
+              name="productionLine"
+              label="Production Line"
+              rules={[{ required: true, message: 'Production line is required' }]}
+              className="flex-1"
+            >
+              <Select
+                placeholder="Select line"
+                options={[
+                  { value: 'Line 1', label: 'Line 1' },
+                  { value: 'Line 2', label: 'Line 2' },
+                  { value: 'Line 3', label: 'Line 3' },
+                  { value: 'Line 4', label: 'Line 4' },
+                ]}
+              />
+            </Form.Item>
+          </Space>
+
+          <Form.Item
+            name="dateRange"
+            label="Production Schedule"
+            rules={[{ required: true, message: 'Date range is required' }]}
+          >
+            <RangePicker className="w-full" showTime />
+          </Form.Item>
+
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="tactTime"
+              label="TACT Time (seconds)"
+              rules={[
+                { required: true, message: 'TACT time is required' },
+                { type: 'number', min: 1, message: 'TACT time must be at least 1 second' },
+              ]}
+              className="flex-1"
+              tooltip="Standard cycle time per unit"
+            >
+              <InputNumber className="w-full" placeholder="e.g., 30" min={1} />
+            </Form.Item>
+
+            <Form.Item
+              name="priority"
+              label="Priority"
+              rules={[{ required: true, message: 'Priority is required' }]}
+              initialValue="normal"
+              className="flex-1"
+            >
+              <Select
+                options={[
+                  { value: 'low', label: 'Low' },
+                  { value: 'normal', label: 'Normal' },
+                  { value: 'high', label: 'High' },
+                ]}
+              />
+            </Form.Item>
+          </Space>
+
+          <Form.Item
+            name="notes"
+            label="Production Notes"
+          >
+            <TextArea rows={3} placeholder="Optional production notes" />
+          </Form.Item>
+
+          {editingOrder && (
+            <Form.Item
+              name="status"
+              label="Status"
+              rules={[{ required: true }]}
+            >
+              <Select>
+                <Select.Option value="draft">Draft</Select.Option>
+                <Select.Option value="scheduled">Scheduled</Select.Option>
+                <Select.Option value="in_progress">In Progress</Select.Option>
+                <Select.Option value="quality_check">Quality Check</Select.Option>
+                <Select.Option value="completed">Completed</Select.Option>
+                <Select.Option value="cancelled">Cancelled</Select.Option>
+              </Select>
+            </Form.Item>
+          )}
+
+          <Form.Item className="mb-0 mt-6">
+            <Space className="w-full justify-end">
+              <Button onClick={() => setModalOpen(false)}>Cancel</Button>
+              <Button type="primary" htmlType="submit" loading={loading}>
+                {editingOrder ? 'Update Production Order' : 'Create Production Order'}
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+}

@@ -1,0 +1,354 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Table, Button, Modal, Form, Select, Input, message, Tag, Space, Card, Statistic } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  PlusOutlined,
+  ThunderboltOutlined,
+  CheckCircleOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { MaterialOrder, ProductionOrder, BOM, Inventory } from '@/lib/types';
+import { useAuthStore } from '@/lib/store/authStore';
+
+export default function MaterialOrdersPage() {
+  const [orders, setOrders] = useState<MaterialOrder[]>([]);
+  const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
+  const [boms, setBoms] = useState<BOM[]>([]);
+  const [inventory, setInventory] = useState<Inventory[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form] = Form.useForm();
+  const { session } = useAuthStore();
+
+  useEffect(() => {
+    fetchOrders();
+    fetchProductionOrders();
+    fetchBOMs();
+    fetchInventory();
+  }, []);
+
+  const fetchOrders = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/production/material-orders');
+      const data = await response.json();
+      if (data.success) {
+        setOrders(data.data || []);
+      }
+    } catch (error) {
+      message.error('Failed to load material orders');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchProductionOrders = async () => {
+    try {
+      const response = await fetch('/api/production/orders');
+      const data = await response.json();
+      if (data.success) {
+        setProductionOrders(data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to load production orders');
+    }
+  };
+
+  const fetchBOMs = async () => {
+    try {
+      const response = await fetch('/api/bom');
+      const data = await response.json();
+      if (data.success) {
+        setBoms(data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to load BOMs');
+    }
+  };
+
+  const fetchInventory = async () => {
+    try {
+      const response = await fetch('/api/inventory');
+      const data = await response.json();
+      if (data.success) {
+        setInventory(data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to load inventory');
+    }
+  };
+
+  const handleAutoGenerate = () => {
+    form.resetFields();
+    setModalOpen(true);
+  };
+
+  const handleGenerateMaterials = async (values: any) => {
+    const { productionOrderId } = values;
+    const po = productionOrders.find(p => p.productionOrderId === productionOrderId);
+    
+    if (!po) {
+      message.error('Production order not found');
+      return;
+    }
+
+    // Get BOM for the product
+    const productBOM = boms.filter(b => b.productCode === po.productCode);
+    
+    if (productBOM.length === 0) {
+      message.error('No BOM configured for this product');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Create material orders for each BOM item
+      for (const bomItem of productBOM) {
+        const materialInfo = inventory.find(i => i.materialCode === bomItem.materialCode);
+        const quantityRequired = po.plannedQty * bomItem.quantityPerUnit;
+
+        await fetch('/api/production/material-orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            productionOrderId: po.productionOrderId,
+            materialCode: bomItem.materialCode,
+            materialDescription: materialInfo?.materialDescription,
+            quantityRequired: quantityRequired,
+            quantityIssued: 0,
+            status: 'draft',
+            createdBy: session?.user?.email,
+          }),
+        });
+      }
+
+      message.success(`Generated ${productBOM.length} material orders for ${productionOrderId}`);
+      setModalOpen(false);
+      fetchOrders();
+    } catch (error) {
+      message.error('Failed to generate material orders');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleIssue = async (order: MaterialOrder) => {
+    try {
+      const response = await fetch(`/api/production/material-orders/${order.materialOrderId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          quantityIssued: order.quantityRequired,
+          issueDate: new Date().toISOString(),
+          status: 'issued',
+        }),
+      });
+      const data = await response.json();
+      if (data.success) {
+        message.success('Material issued successfully');
+        fetchOrders();
+      }
+    } catch (error) {
+      message.error('Failed to issue material');
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    const colors: Record<string, string> = {
+      draft: 'default',
+      partial: 'processing',
+      issued: 'success',
+      cancelled: 'error',
+    };
+    return colors[status] || 'default';
+  };
+
+  const totalRequired = orders.reduce((sum, o) => sum + o.quantityRequired, 0);
+  const totalIssued = orders.reduce((sum, o) => sum + o.quantityIssued, 0);
+
+  const columns: ColumnsType<MaterialOrder> = [
+    {
+      title: 'MO ID',
+      dataIndex: 'materialOrderId',
+      key: 'materialOrderId',
+      width: 100,
+    },
+    {
+      title: 'PO ID',
+      dataIndex: 'productionOrderId',
+      key: 'productionOrderId',
+      width: 100,
+    },
+    {
+      title: 'Material',
+      dataIndex: 'materialDescription',
+      key: 'materialDescription',
+    },
+    {
+      title: 'Material Code',
+      dataIndex: 'materialCode',
+      key: 'materialCode',
+    },
+    {
+      title: 'Required',
+      dataIndex: 'quantityRequired',
+      key: 'quantityRequired',
+      render: (qty) => qty.toLocaleString(),
+    },
+    {
+      title: 'Issued',
+      dataIndex: 'quantityIssued',
+      key: 'quantityIssued',
+      render: (qty) => qty.toLocaleString(),
+    },
+    {
+      title: 'Issue Date',
+      dataIndex: 'issueDate',
+      key: 'issueDate',
+      render: (date) => date ? dayjs(date).format('MMM DD, YYYY') : '-',
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (status) => (
+        <Tag color={getStatusColor(status)}>
+          {status.toUpperCase()}
+        </Tag>
+      ),
+      filters: [
+        { text: 'Draft', value: 'draft' },
+        { text: 'Partial', value: 'partial' },
+        { text: 'Issued', value: 'issued' },
+      ],
+      onFilter: (value, record) => record.status === value,
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      render: (_, record) => (
+        <Button
+          size="small"
+          type="primary"
+          onClick={() => handleIssue(record)}
+          disabled={record.status === 'issued'}
+        >
+          Issue Material
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold text-gray-800">Material Orders</h1>
+        <Button
+          type="primary"
+          icon={<ThunderboltOutlined />}
+          onClick={handleAutoGenerate}
+          size="large"
+        >
+          Auto-Generate from PO
+        </Button>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        <Card>
+          <Statistic
+            title="Total Orders"
+            value={orders.length}
+            prefix={<PlusOutlined />}
+          />
+        </Card>
+        <Card>
+          <Statistic
+            title="Total Required"
+            value={totalRequired}
+            prefix="📦"
+          />
+        </Card>
+        <Card>
+          <Statistic
+            title="Total Issued"
+            value={totalIssued}
+            prefix={<CheckCircleOutlined />}
+            valueStyle={{ color: '#52c41a' }}
+          />
+        </Card>
+      </div>
+
+      <div className="bg-white rounded-lg shadow">
+        <Table
+          columns={columns}
+          dataSource={orders}
+          rowKey="materialOrderId"
+          loading={loading}
+          pagination={{
+            showSizeChanger: true,
+            showTotal: (total) => `Total ${total} material orders`,
+          }}
+        />
+      </div>
+
+      {/* Auto-Generate Modal */}
+      <Modal
+        title="Auto-Generate Material Orders from BOM"
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        footer={null}
+        width={600}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleGenerateMaterials}
+          className="mt-6"
+        >
+          <Form.Item
+            name="productionOrderId"
+            label="Select Production Order"
+            rules={[{ required: true, message: 'Production order is required' }]}
+          >
+            <Select
+              placeholder="Select production order"
+              options={productionOrders
+                .filter(po => ['scheduled', 'in_progress'].includes(po.status))
+                .map((po) => ({
+                  value: po.productionOrderId,
+                  label: `${po.productionOrderId} - ${po.productCode} (${po.plannedQty} units)`,
+                }))}
+            />
+          </Form.Item>
+
+          <div className="bg-blue-50 p-4 rounded mb-4">
+            <p className="text-sm text-gray-700">
+              <strong>How it works:</strong>
+            </p>
+            <p className="text-xs text-gray-600 mt-2">
+              1. Select a production order
+              <br />
+              2. System fetches the BOM for the product
+              <br />
+              3. Calculates material requirements based on planned quantity
+              <br />
+              4. Creates material orders automatically
+            </p>
+          </div>
+
+          <Form.Item className="mb-0">
+            <Space className="w-full justify-end">
+              <Button onClick={() => setModalOpen(false)}>Cancel</Button>
+              <Button type="primary" htmlType="submit" loading={loading} icon={<ThunderboltOutlined />}>
+                Generate Material Orders
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+}

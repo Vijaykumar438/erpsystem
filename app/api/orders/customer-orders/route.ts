@@ -1,0 +1,141 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getTenantDbConfig } from '@/lib/db/db';
+import mysql from 'mysql2/promise';
+
+export async function GET(request: NextRequest) {
+  let connection;
+  try {
+    const tenantId = request.nextUrl.searchParams.get('tenantId');
+    
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    // Get tenant's MySQL config from Neon
+    const config = await getTenantDbConfig(tenantId);
+    
+    // Create fresh connection (better for free MySQL hosts)
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [orders] = await connection.execute(
+      'SELECT * FROM customer_orders ORDER BY created_at DESC'
+    );
+
+    return NextResponse.json({
+      success: true,
+      data: orders,
+      source: 'mysql',
+    });
+  } catch (error: any) {
+    console.error('Fetch orders error:', error);
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to fetch orders',
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
+  }
+}
+
+export async function POST(request: NextRequest) {
+  let connection;
+  try {
+    const body = await request.json();
+    const tenantId = body.tenantId;
+
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    // Get tenant's MySQL config
+    const config = await getTenantDbConfig(tenantId);
+    
+    // Create fresh connection
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    // Get existing count for ID generation
+    const [existing]: any = await connection.execute('SELECT COUNT(*) as count FROM customer_orders');
+    const count = existing[0]?.count || 0;
+    const orderId = `CO-${String(count + 1).padStart(3, '0')}`;
+
+    // Insert into tenant's MySQL
+    await connection.execute(
+      `INSERT INTO customer_orders (
+        customer_order_id, customer_name, order_date, delivery_date,
+        delivery_location, product_code, quantity, price, tax, total,
+        payment_terms, internal_notes, status, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        orderId,
+        body.customerName,
+        body.orderDate,
+        body.deliveryDate,
+        body.deliveryLocation,
+        body.productCode,
+        body.quantity,
+        body.price,
+        body.tax,
+        body.total,
+        body.paymentTerms,
+        body.internalNotes || null,
+        'draft',
+        body.createdBy,
+      ]
+    );
+
+    // Fetch the created order
+    const [newOrder]: any = await connection.execute(
+      'SELECT * FROM customer_orders WHERE customer_order_id = ?',
+      [orderId]
+    );
+
+    return NextResponse.json({
+      success: true,
+      data: newOrder[0],
+      message: 'Order created successfully',
+    });
+  } catch (error: any) {
+    console.error('Create order error:', error);
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to create order',
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
+  }
+}
+

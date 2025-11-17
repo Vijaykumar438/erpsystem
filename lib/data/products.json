@@ -1,0 +1,35 @@
+[
+  {
+    "productCode": "BOTTLE-ORANGE-500ML",
+    "productName": "Orange Bottle 500ml",
+    "description": "500ml orange colored bottle with cap",
+    "standardPrice": 15.00,
+    "status": "active",
+    "createdAt": "2024-01-01T00:00:00Z"
+  },
+  {
+    "productCode": "BOTTLE-BLUE-500ML",
+    "productName": "Blue Bottle 500ml",
+    "description": "500ml blue colored bottle with cap",
+    "standardPrice": 15.00,
+    "status": "active",
+    "createdAt": "2024-01-01T00:00:00Z"
+  },
+  {
+    "productCode": "BOTTLE-GREEN-500ML",
+    "productName": "Green Bottle 500ml",
+    "description": "500ml green colored bottle with cap",
+    "standardPrice": 15.00,
+    "status": "active",
+    "createdAt": "2024-01-01T00:00:00Z"
+  },
+  {
+    "productCode": "BOTTLE-CLEAR-500ML",
+    "productName": "Clear Bottle 500ml",
+    "description": "500ml clear/transparent bottle with cap",
+    "standardPrice": 12.00,
+    "status": "active",
+    "createdAt": "2024-01-01T00:00:00Z"
+  }
+]
+

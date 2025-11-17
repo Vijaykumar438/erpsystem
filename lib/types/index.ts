@@ -1,0 +1,329 @@
+// User Roles
+export type UserRole = 'super_admin' | 'tenant_admin' | 'operator' | 'viewer';
+
+// Status Types
+export type Status = 'active' | 'inactive' | 'suspended';
+export type OrderStatus = 'draft' | 'submitted' | 'approved' | 'in_production' | 'completed' | 'cancelled';
+export type ProductionStatus = 'draft' | 'scheduled' | 'in_progress' | 'quality_check' | 'completed' | 'cancelled';
+export type ShippingStatus = 'draft' | 'planned' | 'in_transit' | 'delivered' | 'pod_received';
+
+// Tenant
+export interface Tenant {
+  tenantId: string;
+  tenantName: string;
+  email: string;
+  contactPerson?: string;
+  phone?: string;
+  dbHost: string;
+  dbName: string;
+  dbUsername: string;
+  dbPassword: string;
+  status: Status;
+  createdAt: string;
+  createdBy?: string;
+  lastUpdated?: string;
+}
+
+// User
+export interface User {
+  userId: string;
+  tenantId?: string;
+  fullName: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  status: Status;
+  createdAt: string;
+  lastLogin?: string;
+}
+
+// Product Master
+export interface Product {
+  productCode: string;
+  productName: string;
+  description?: string;
+  standardPrice?: number;
+  status: Status;
+  createdAt: string;
+  lastUpdated?: string;
+}
+
+// BOM
+export interface BOM {
+  bomId: number;
+  productCode: string;
+  materialCode: string;
+  quantityPerUnit: number;
+  createdAt: string;
+}
+
+// Customer Order
+export interface CustomerOrder {
+  customerOrderId: string;
+  customerName: string;
+  orderDate: string;
+  deliveryDate: string;
+  deliveryLocation: string;
+  productCode: string;
+  quantity: number;
+  price: number;
+  tax: number;
+  total: number;
+  paymentTerms: string;
+  internalNotes?: string;
+  status: OrderStatus;
+  createdBy: string;
+  createdAt: string;
+  lastUpdated?: string;
+}
+
+// Sales Order
+export interface SalesOrder {
+  salesOrderId: string;
+  customerOrderId: string;
+  productCode: string;
+  productDescription?: string;
+  quantity: number;
+  manufacturingPlant: string;
+  dueDate: string;
+  transportMode: string;
+  priority: 'low' | 'normal' | 'high';
+  productionNotes?: string;
+  status: string;
+  createdBy: string;
+  createdAt: string;
+  lastUpdated?: string;
+}
+
+// Production Order
+export interface ProductionOrder {
+  productionOrderId: string;
+  salesOrderId: string;
+  productCode: string;
+  plannedQty: number;
+  producedQty: number;
+  goodCount: number;
+  rejectCount: number;
+  startDate: string;
+  endDate: string;
+  tactTime: number;
+  actualCycleTime?: number;
+  productionLine: string;
+  priority: 'low' | 'normal' | 'high';
+  notes?: string;
+  status: ProductionStatus;
+  createdBy: string;
+  createdAt: string;
+  lastUpdated?: string;
+}
+
+// Material Order
+export interface MaterialOrder {
+  materialOrderId: string;
+  productionOrderId: string;
+  materialCode: string;
+  materialDescription?: string;
+  quantityRequired: number;
+  quantityIssued: number;
+  issueDate?: string;
+  status: string;
+  createdBy: string;
+  createdAt: string;
+  lastUpdated?: string;
+}
+
+// Inventory
+export interface Inventory {
+  materialCode: string;
+  materialDescription: string;
+  category: string;
+  availableQty: number;
+  reorderLevel: number;
+  unitOfMeasure: string;
+  supplierName?: string;
+  leadTimeDays?: number;
+  costPerUnit?: number;
+  lastUpdated: string;
+  updatedBy?: string;
+}
+
+// Quality Inspection
+export interface Quality {
+  qualityId: string;
+  productionOrderId: string;
+  inspectionDate: string;
+  inspector: string;
+  inspectedQty: number;
+  passed: number;
+  failed: number;
+  passRate: number;
+  visualDefects: number;
+  dimensionIssues: number;
+  weightDeviation: number;
+  capDefects: number;
+  labelIssues: number;
+  otherDefects: number;
+  otherDescription?: string;
+  remarks?: string;
+  disposition: 'accept' | 'conditional_accept' | 'reject';
+  status: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+// OEE
+export interface OEE {
+  oeeId: string;
+  productionOrderId: string;
+  calculationDate: string;
+  plannedProductionTime: number; // minutes
+  downtime: number; // minutes
+  operatingTime: number; // minutes
+  availability: number;
+  idealCycleTime: number;
+  actualCycleTime: number;
+  performance: number;
+  goodUnits: number;
+  totalUnits: number;
+  quality: number;
+  oeeValue: number;
+  createdAt: string;
+}
+
+// SPC
+export interface SPC {
+  spcId: string;
+  productionOrderId: string;
+  parameterId: string;
+  parameterName: string;
+  targetValue: number;
+  ucl: number;
+  lcl: number;
+  recordedValue: number;
+  status: 'ok' | 'warning' | 'out_of_control';
+  measuredAt: string;
+  measuredBy?: string;
+}
+
+// Bottle Traceability
+export interface BottleTraceability {
+  bottleId: string;
+  productionOrderId: string;
+  productCode: string;
+  createdAt: string;
+  productionStation?: string;
+  qualityStatus: 'pending' | 'passed' | 'failed';
+  qualityInspectionId?: string;
+  shippingStatus: 'pending' | 'shipped' | 'delivered';
+  shippingScheduleId?: string;
+  currentLocation?: string;
+  lastUpdated?: string;
+}
+
+// Shipping Schedule
+export interface ShippingSchedule {
+  shippingId: string;
+  salesOrderId: string;
+  dispatchDate: string;
+  vehicleNumber: string;
+  driverName?: string;
+  driverContact?: string;
+  quantity: number;
+  destination: string;
+  shippingNotes?: string;
+  status: ShippingStatus;
+  createdBy: string;
+  createdAt: string;
+  dispatchedAt?: string;
+  deliveredAt?: string;
+}
+
+// Maintenance
+export interface Maintenance {
+  maintenanceId: string;
+  equipmentName: string;
+  maintenanceType: 'preventive' | 'corrective' | 'predictive';
+  startDate: string;
+  endDate: string;
+  estimatedDuration?: number; // minutes
+  description?: string;
+  assignedTechnician?: string;
+  status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
+  createdBy: string;
+  createdAt: string;
+  completedAt?: string;
+}
+
+// SOP Library
+export interface SOP {
+  sopId: string;
+  sopCode: string;
+  title: string;
+  category: 'station_operation' | 'product' | 'general' | 'maintenance';
+  linkedEntity?: string;
+  version: string;
+  fileName: string;
+  filePath: string;
+  fileSize?: number;
+  description?: string;
+  status: Status;
+  uploadedBy: string;
+  uploadedAt: string;
+  lastUpdated?: string;
+}
+
+// Audit Log
+export interface AuditLog {
+  auditId: number;
+  tenantId?: string;
+  userEmail: string;
+  action: string;
+  entityType: string;
+  entityId?: string;
+  oldValue?: string;
+  newValue?: string;
+  ipAddress?: string;
+  userAgent?: string;
+  timestamp: string;
+}
+
+// API Response Types
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  message?: string;
+  error?: string;
+}
+
+// Auth Types
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  success: boolean;
+  requiresOtp: boolean;
+  message?: string;
+}
+
+export interface VerifyOtpRequest {
+  email: string;
+  otp: string;
+}
+
+export interface AuthUser {
+  userId: string;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  tenantId?: string;
+  tenantName?: string;
+}
+
+export interface Session {
+  user: AuthUser;
+  token: string;
+  expiresAt: string;
+}
+

@@ -1,0 +1,259 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Card, Input, Button, Timeline, Tag, Descriptions, Empty, message } from 'antd';
+import {
+  SearchOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  CarOutlined,
+  ToolOutlined,
+  SafetyOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { BottleTraceability } from '@/lib/types';
+
+const { Search } = Input;
+
+export default function TraceabilityPage() {
+  const [allBottles, setAllBottles] = useState<BottleTraceability[]>([]);
+  const [selectedBottle, setSelectedBottle] = useState<BottleTraceability | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetchBottles();
+  }, []);
+
+  const fetchBottles = async () => {
+    try {
+      const response = await fetch('/api/traceability');
+      const data = await response.json();
+      if (data.success) {
+        setAllBottles(data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to load traceability data');
+    }
+  };
+
+  const handleSearch = async (bottleId: string) => {
+    if (!bottleId.trim()) {
+      message.warning('Please enter a Bottle ID');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const bottle = allBottles.find(b => b.bottleId === bottleId.trim());
+      if (bottle) {
+        setSelectedBottle(bottle);
+      } else {
+        message.error(`Bottle ID "${bottleId}" not found`);
+        setSelectedBottle(null);
+      }
+    } catch (error) {
+      message.error('Search failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getQualityStatusIcon = (status: string) => {
+    if (status === 'passed') return <CheckCircleOutlined className="text-green-500" />;
+    if (status === 'failed') return <ClockCircleOutlined className="text-red-500" />;
+    return <ClockCircleOutlined className="text-gray-400" />;
+  };
+
+  const getShippingStatusIcon = (status: string) => {
+    if (status === 'delivered') return <CheckCircleOutlined className="text-green-500" />;
+    if (status === 'shipped') return <CarOutlined className="text-blue-500" />;
+    return <ClockCircleOutlined className="text-gray-400" />;
+  };
+
+  const getTimelineItems = () => {
+    if (!selectedBottle) return [];
+
+    const items = [
+      {
+        color: 'green',
+        dot: <ToolOutlined className="text-white" />,
+        children: (
+          <div>
+            <h4 className="font-semibold">✅ Production Start</h4>
+            <p className="text-sm text-gray-600">
+              {dayjs(selectedBottle.createdAt).format('MMM DD, YYYY HH:mm A')}
+            </p>
+            <p className="text-sm">
+              {selectedBottle.productionOrderId} | {selectedBottle.productionStation || 'Station 3'}
+            </p>
+            <p className="text-sm text-gray-500">Operator: Production Team</p>
+          </div>
+        ),
+      },
+    ];
+
+    if (selectedBottle.qualityStatus !== 'pending') {
+      items.push({
+        color: selectedBottle.qualityStatus === 'passed' ? 'green' : 'red',
+        dot: <SafetyOutlined className="text-white" />,
+        children: (
+          <div>
+            <h4 className="font-semibold">
+              {selectedBottle.qualityStatus === 'passed' ? '✅' : '❌'} Quality Inspection
+            </h4>
+            <p className="text-sm text-gray-600">Date: Nov 17, 2024 02:30 PM</p>
+            <p className="text-sm">
+              {selectedBottle.qualityInspectionId || 'QC-XXX'} | Inspector: Quality Team
+            </p>
+            <p className="text-sm">
+              Status: <Tag color={selectedBottle.qualityStatus === 'passed' ? 'green' : 'red'}>
+                {selectedBottle.qualityStatus.toUpperCase()}
+              </Tag>
+            </p>
+          </div>
+        ),
+      });
+    }
+
+    if (selectedBottle.shippingStatus === 'shipped' || selectedBottle.shippingStatus === 'delivered') {
+      items.push({
+        color: 'green',
+        dot: <CarOutlined className="text-white" />,
+        children: (
+          <div>
+            <h4 className="font-semibold">✅ Shipped</h4>
+            <p className="text-sm text-gray-600">Date: Nov 17, 2024 05:00 PM</p>
+            <p className="text-sm">
+              {selectedBottle.shippingScheduleId || 'SH-XXX'} | Vehicle: TN-01-AB-1234
+            </p>
+            <p className="text-sm">Destination: {selectedBottle.currentLocation}</p>
+          </div>
+        ),
+      });
+    }
+
+    if (selectedBottle.shippingStatus === 'delivered') {
+      items.push({
+        color: 'green',
+        dot: <CheckCircleOutlined className="text-white" />,
+        children: (
+          <div>
+            <h4 className="font-semibold">✅ Delivered</h4>
+            <p className="text-sm text-gray-600">Date: Nov 18, 2024 10:00 AM</p>
+            <p className="text-sm">Status: Delivered Successfully</p>
+          </div>
+        ),
+      });
+    } else if (selectedBottle.shippingStatus === 'pending') {
+      items.push({
+        color: 'gray',
+        dot: <ClockCircleOutlined className="text-white" />,
+        children: (
+          <div>
+            <h4 className="font-semibold">⏳ Awaiting Shipment</h4>
+            <p className="text-sm text-gray-600">Ready for dispatch</p>
+          </div>
+        ),
+      });
+    }
+
+    return items;
+  };
+
+  return (
+    <div>
+      <h1 className="text-3xl font-bold text-gray-800 mb-6">Bottle Traceability</h1>
+
+      <Card className="mb-6">
+        <Search
+          placeholder="Enter Bottle ID (e.g., BOT-20241108-001)"
+          enterButton={
+            <Button type="primary" icon={<SearchOutlined />}>
+              Search
+            </Button>
+          }
+          size="large"
+          onSearch={handleSearch}
+          loading={loading}
+        />
+        <div className="mt-3 text-sm text-gray-500">
+          <p>Example Bottle IDs to try:</p>
+          <div className="flex gap-2 mt-2">
+            {allBottles.slice(0, 4).map((bottle) => (
+              <Tag
+                key={bottle.bottleId}
+                className="cursor-pointer"
+                onClick={() => handleSearch(bottle.bottleId)}
+              >
+                {bottle.bottleId}
+              </Tag>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      {selectedBottle ? (
+        <Card>
+          <div className="mb-6">
+            <h2 className="text-2xl font-bold text-gray-800 mb-2">
+              Bottle ID: {selectedBottle.bottleId}
+            </h2>
+            <p className="text-gray-600">Product: {selectedBottle.productCode}</p>
+            <div className="mt-3">
+              <Tag color="blue" className="text-lg px-4 py-1">
+                Current Status: {selectedBottle.currentLocation}
+              </Tag>
+            </div>
+          </div>
+
+          <Descriptions bordered column={2} className="mb-6">
+            <Descriptions.Item label="Production Order">
+              {selectedBottle.productionOrderId}
+            </Descriptions.Item>
+            <Descriptions.Item label="Product Code">
+              {selectedBottle.productCode}
+            </Descriptions.Item>
+            <Descriptions.Item label="Production Date">
+              {dayjs(selectedBottle.createdAt).format('MMM DD, YYYY HH:mm')}
+            </Descriptions.Item>
+            <Descriptions.Item label="Production Station">
+              {selectedBottle.productionStation || 'Station 3'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Quality Status">
+              <Tag color={selectedBottle.qualityStatus === 'passed' ? 'green' : selectedBottle.qualityStatus === 'failed' ? 'red' : 'default'}>
+                {getQualityStatusIcon(selectedBottle.qualityStatus)}
+                {' '}{selectedBottle.qualityStatus.toUpperCase()}
+              </Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="Shipping Status">
+              <Tag color={selectedBottle.shippingStatus === 'delivered' ? 'green' : selectedBottle.shippingStatus === 'shipped' ? 'blue' : 'default'}>
+                {getShippingStatusIcon(selectedBottle.shippingStatus)}
+                {' '}{selectedBottle.shippingStatus.toUpperCase()}
+              </Tag>
+            </Descriptions.Item>
+          </Descriptions>
+
+          <Card title="Lifecycle Timeline" className="bg-gray-50">
+            <Timeline
+              mode="left"
+              items={getTimelineItems()}
+            />
+          </Card>
+
+          <div className="mt-6 flex gap-3">
+            <Button type="primary">📄 Print Label</Button>
+            <Button>📊 View Reports</Button>
+            <Button>📤 Export</Button>
+          </div>
+        </Card>
+      ) : (
+        <Card>
+          <Empty
+            description="Enter a Bottle ID to view traceability information"
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+          />
+        </Card>
+      )}
+    </div>
+  );
+}
