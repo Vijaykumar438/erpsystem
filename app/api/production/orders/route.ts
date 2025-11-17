@@ -135,11 +135,11 @@ export async function POST(request: NextRequest) {
     );
 
     const [newOrder]: any = await connection.execute(
-      'SELECT * FROM production_orders ORDER BY created_at DESC LIMIT 1'
+      'SELECT * FROM production_orders WHERE production_order_id = ?',
+      [productionOrderId]
     );
 
     const productionOrder = newOrder[0];
-    const productionOrderId = productionOrder.production_order_id;
 
     // Auto-generate Material Orders based on BOM
     const materialOrdersCreated = [];
