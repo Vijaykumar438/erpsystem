@@ -3,6 +3,21 @@ import { saasDb } from '@/lib/db/saas-db';
 
 const useDatabase = process.env.POSTGRES_URL ? true : false;
 
+// Helper to map snake_case to camelCase
+function mapUserResponse(u: any) {
+  return {
+    userId: u.user_id,
+    tenantId: u.tenant_id,
+    fullName: u.full_name,
+    email: u.email,
+    password: u.password,
+    role: u.role,
+    status: u.status,
+    createdAt: u.created_at,
+    lastLogin: u.last_login,
+  };
+}
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -27,7 +42,7 @@ export async function PUT(
 
     return NextResponse.json({
       success: true,
-      data: updated,
+      data: mapUserResponse(updated),
       message: 'User updated successfully',
     });
   } catch (error: any) {

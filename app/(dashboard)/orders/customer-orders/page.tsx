@@ -17,6 +17,7 @@ import {
 import dayjs from 'dayjs';
 import { CustomerOrder, Product } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
+import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
@@ -59,7 +60,7 @@ export default function CustomerOrdersPage() {
         return;
       }
 
-      const response = await fetch(`/api/orders/customer-orders?tenantId=${tenantId}`);
+      const response = await api.get(`/api/orders/customer-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setOrders(data.data || []);
@@ -75,7 +76,7 @@ export default function CustomerOrdersPage() {
 
   const fetchProducts = async () => {
     try {
-      const response = await fetch('/api/products');
+      const response = await api.get('/api/products');
       const data = await response.json();
       if (data.success) {
         setProducts(data.data || []);
@@ -87,8 +88,9 @@ export default function CustomerOrdersPage() {
 
   const fetchDeliveryLocations = async () => {
     try {
-      const tenantId = session?.user?.tenantId || 'TNT-001';
-      const response = await fetch(`/api/delivery-locations?tenantId=${tenantId}`);
+      const tenantId = session?.user?.tenantId;
+      if (!tenantId) return;
+      const response = await api.get(`/api/delivery-locations?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setDeliveryLocations(data.data || []);
@@ -100,12 +102,9 @@ export default function CustomerOrdersPage() {
 
   const saveDeliveryLocation = async (location: string) => {
     try {
-      const tenantId = session?.user?.tenantId || 'TNT-001';
-      await fetch('/api/delivery-locations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenantId, location }),
-      });
+      const tenantId = session?.user?.tenantId;
+      if (!tenantId) return;
+      await api.post('/api/delivery-locations', { tenantId, location });
     } catch (error) {
       console.error('Failed to save location');
     }
@@ -140,9 +139,7 @@ export default function CustomerOrdersPage() {
       onOk: async () => {
         try {
           const tenantId = session?.user?.tenantId;
-          const response = await fetch(`/api/orders/customer-orders/${order.customerOrderId}?tenantId=${tenantId}`, {
-            method: 'DELETE',
-          });
+          const response = await api.delete(`/api/orders/customer-orders/${order.customerOrderId}?tenantId=${tenantId}`);
           const data = await response.json();
           if (data.success) {
             message.success('Order deleted successfully');
@@ -187,11 +184,9 @@ export default function CustomerOrdersPage() {
         ? `/api/orders/customer-orders/${editingOrder.customerOrderId}`
         : '/api/orders/customer-orders';
       
-      const response = await fetch(url, {
-        method: editingOrder ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderData),
-      });
+      const response = editingOrder
+        ? await api.put(url, orderData)
+        : await api.post(url, orderData);
 
       const data = await response.json();
       if (data.success) {

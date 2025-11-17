@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
 import mysql from 'mysql2/promise';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 
 export async function GET(request: NextRequest) {
   let connection;
   try {
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
     const tenantId = request.nextUrl.searchParams.get('tenantId');
     
     if (!tenantId) {
@@ -12,6 +19,11 @@ export async function GET(request: NextRequest) {
         success: false,
         message: 'Tenant ID is required',
       }, { status: 400 });
+    }
+
+    // Verify user can access this tenant's data
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
     }
 
     if (!process.env.POSTGRES_URL) {

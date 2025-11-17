@@ -16,6 +16,7 @@ import {
 } from '@ant-design/icons';
 import { Tenant } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
+import { api } from '@/lib/utils/api-client';
 
 export default function TenantManagementPage() {
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -36,10 +37,14 @@ export default function TenantManagementPage() {
   const fetchTenants = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/super-admin/tenants');
+      const response = await api.get('/api/super-admin/tenants');
       const data = await response.json();
       if (data.success) {
         setTenants(data.data || []);
+      } else if (response.status === 401) {
+        message.error('Please login again - session expired');
+      } else {
+        message.error(data.message || 'Failed to load tenants');
       }
     } catch (error) {
       message.error('Failed to load tenants');
@@ -152,9 +157,7 @@ export default function TenantManagementPage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const response = await fetch(`/api/super-admin/tenants/${tenant.tenantId}`, {
-            method: 'DELETE',
-          });
+          const response = await api.delete(`/api/super-admin/tenants/${tenant.tenantId}`);
           const data = await response.json();
           if (data.success) {
             message.success('Tenant deleted successfully');
@@ -176,14 +179,9 @@ export default function TenantManagementPage() {
         ? `/api/super-admin/tenants/${editingTenant.tenantId}`
         : '/api/super-admin/tenants';
       
-      const response = await fetch(url, {
-        method: editingTenant ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...values,
-          createdBy: session?.user?.email,
-        }),
-      });
+      const response = editingTenant
+        ? await api.put(url, { ...values })
+        : await api.post(url, { ...values, createdBy: session?.user?.email });
 
       const data = await response.json();
       if (data.success) {

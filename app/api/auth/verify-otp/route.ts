@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import users from '@/lib/data/users.json';
-import tenants from '@/lib/data/tenants.json';
+import { saasDb } from '@/lib/db/saas-db';
+import { generateToken } from '@/lib/utils/jwt';
 
 // Demo OTP is always 123456
 const DEMO_OTP = '123456';
+
+const useDatabase = process.env.POSTGRES_URL ? true : false;
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,10 +19,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Find user
-    const user = users.find((u) => u.email === email);
+    if (!useDatabase) {
+      return NextResponse.json(
+        { success: false, message: 'Database not configured' },
+        { status: 500 }
+      );
+    }
 
-    if (!user) {
+    // Find user from database
+    const dbUser = await saasDb.getUserByEmail(email);
+
+    if (!dbUser) {
       return NextResponse.json(
         { success: false, message: 'User not found.' },
         { status: 404 }
@@ -29,32 +38,40 @@ export async function POST(request: NextRequest) {
 
     // Get tenant info
     let tenantName = 'Wondersys';
-    if (user.tenantId) {
-      const tenant = tenants.find((t) => t.tenantId === user.tenantId);
+    const userTenantId = dbUser.tenant_id;
+    
+    if (userTenantId) {
+      const tenant = await saasDb.getTenant(userTenantId);
       if (tenant) {
-        tenantName = tenant.tenantName;
+        tenantName = tenant.tenant_name;
       }
     }
 
+    // Generate JWT token
+    const token = generateToken({
+      userId: dbUser.user_id,
+      email: dbUser.email,
+      role: dbUser.role,
+      tenantId: userTenantId || undefined,
+      tenantName,
+    });
+
     // Create session
     const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + 8); // 8 hours session
+    expiresAt.setHours(expiresAt.getHours() + 8); // 8 hours
 
     const session = {
       user: {
-        userId: user.userId,
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-        tenantId: user.tenantId || undefined,
+        userId: dbUser.user_id,
+        email: dbUser.email,
+        fullName: dbUser.full_name,
+        role: dbUser.role,
+        tenantId: userTenantId || undefined,
         tenantName,
       },
-      token: `demo-token-${user.userId}-${Date.now()}`,
+      token, // JWT token
       expiresAt: expiresAt.toISOString(),
     };
-
-    // Update last login
-    // In production, this would update the database
 
     return NextResponse.json({
       success: true,

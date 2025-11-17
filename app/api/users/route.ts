@@ -3,6 +3,21 @@ import { saasDb } from '@/lib/db/saas-db';
 
 const useDatabase = process.env.POSTGRES_URL ? true : false;
 
+// Helper to map snake_case to camelCase
+function mapUserResponse(u: any) {
+  return {
+    userId: u.user_id,
+    tenantId: u.tenant_id,
+    fullName: u.full_name,
+    email: u.email,
+    password: u.password,
+    role: u.role,
+    status: u.status,
+    createdAt: u.created_at,
+    lastLogin: u.last_login,
+  };
+}
+
 export async function GET(request: NextRequest) {
   try {
     if (!useDatabase) {
@@ -13,11 +28,11 @@ export async function GET(request: NextRequest) {
     }
 
     const tenantId = request.nextUrl.searchParams.get('tenantId');
-    const users = await saasDb.getUsers(tenantId || undefined);
+    const dbUsers = await saasDb.getUsers(tenantId || undefined);
 
     return NextResponse.json({
       success: true,
-      data: users,
+      data: dbUsers.map(mapUserResponse),
       source: 'database',
     });
   } catch (error: any) {
@@ -64,7 +79,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: newUser,
+      data: mapUserResponse(newUser),
       message: 'User created successfully',
     });
   } catch (error: any) {
