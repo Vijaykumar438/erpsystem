@@ -73,10 +73,7 @@ export default function TenantManagementPage() {
     setConnectionStatus('idle');
 
     try {
-      const response = await fetch('/api/setup/test-connection', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await api.post('/api/setup/test-connection', {
           dbHost: values.dbHost,
           dbName: values.dbName,
           dbUsername: values.dbUsername,
@@ -114,10 +111,7 @@ export default function TenantManagementPage() {
     setSchemaStatus('idle');
 
     try {
-      const response = await fetch('/api/setup/init-tenant-db', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await api.post('/api/setup/init-tenant-db', {
           dbHost: values.dbHost,
           dbName: values.dbName,
           dbUsername: values.dbUsername,
