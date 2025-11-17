@@ -112,14 +112,32 @@ export async function PUT(
       connectTimeout: 30000,
     });
 
+    // Get current order to check status change
+    const [current]: any = await connection.execute(
+      'SELECT status FROM sales_orders WHERE sales_order_id = ?',
+      [params.id]
+    );
+
+    const currentStatus = current[0]?.status;
+    const newStatus = body.status;
+    
+    // Set approval_date when status changes to "released"
+    let approvalDate = body.approvalDate;
+    if (newStatus === 'released' && currentStatus !== 'released' && !approvalDate) {
+      approvalDate = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    }
+
     const [result]: any = await connection.execute(
       `UPDATE sales_orders SET 
-        status = ?, priority = ?, production_notes = ?
+        status = ?, priority = ?, production_notes = ?,
+        approved_by = ?, approval_date = ?, last_updated = CURRENT_TIMESTAMP
        WHERE sales_order_id = ?`,
       [
         body.status,
         body.priority,
         body.productionNotes || null,
+        body.approvedBy || null,
+        approvalDate || null,
         params.id,
       ]
     );

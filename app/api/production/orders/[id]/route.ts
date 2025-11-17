@@ -115,7 +115,8 @@ export async function PUT(
     const [result]: any = await connection.execute(
       `UPDATE production_orders SET 
         produced_qty = ?, good_count = ?, reject_count = ?,
-        status = ?, notes = ?
+        status = ?, notes = ?, shift_id = ?, operator_name = ?,
+        actual_cycle_time = ?, last_updated = CURRENT_TIMESTAMP
        WHERE production_order_id = ?`,
       [
         body.producedQty,
@@ -123,6 +124,9 @@ export async function PUT(
         body.rejectCount,
         body.status,
         body.notes || null,
+        body.shiftId || null,
+        body.operatorName || null,
+        body.actualCycleTime || null,
         params.id,
       ]
     );

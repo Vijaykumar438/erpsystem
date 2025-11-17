@@ -45,14 +45,63 @@ export async function PUT(
       connectTimeout: 30000,
     });
 
+    // Get current material order to check if we need to deduct inventory
+    const [current]: any = await connection.execute(
+      'SELECT material_code, quantity_issued, status FROM material_orders WHERE material_order_id = ?',
+      [params.id]
+    );
+
+    if (!current || current.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Material order not found' },
+        { status: 404 }
+      );
+    }
+
+    const currentOrder = current[0];
+    const previousIssuedQty = currentOrder.quantity_issued || 0;
+    const newIssuedQty = body.quantityIssued || 0;
+    const qtyDifference = newIssuedQty - previousIssuedQty;
+
+    // Auto-deduct inventory when material is issued
+    if (qtyDifference > 0 && (body.status === 'issued' || currentOrder.status !== 'issued')) {
+      try {
+        await connection.execute(
+          `UPDATE inventory 
+           SET available_qty = available_qty - ?, 
+               last_updated = CURRENT_TIMESTAMP,
+               updated_by = ?
+           WHERE material_code = ?`,
+          [qtyDifference, user.email, currentOrder.material_code]
+        );
+      } catch (invError: any) {
+        console.error('Error deducting inventory:', invError);
+        // Continue even if inventory update fails
+      }
+    }
+
+    // Check for shortage after update
+    let shortageFlag = currentOrder.shortage_flag || false;
+    if (body.quantityRequired) {
+      const [inventory]: any = await connection.execute(
+        'SELECT available_qty FROM inventory WHERE material_code = ?',
+        [currentOrder.material_code]
+      );
+      const availableQty = inventory[0]?.available_qty || 0;
+      shortageFlag = availableQty < (body.quantityRequired - newIssuedQty);
+    }
+
     const [result]: any = await connection.execute(
       `UPDATE material_orders SET 
-        quantity_issued = ?, issue_date = ?, status = ?
+        quantity_issued = ?, issue_date = ?, issued_by = ?,
+        shortage_flag = ?, status = ?, last_updated = CURRENT_TIMESTAMP
        WHERE material_order_id = ?`,
       [
-        body.quantityIssued,
-        body.issueDate,
-        body.status,
+        newIssuedQty,
+        body.issueDate || (body.status === 'issued' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null),
+        body.issuedBy || (body.status === 'issued' ? user.email : null),
+        shortageFlag,
+        body.status || currentOrder.status,
         params.id,
       ]
     );

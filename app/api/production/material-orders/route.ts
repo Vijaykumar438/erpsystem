@@ -102,19 +102,34 @@ export async function POST(request: NextRequest) {
       connectTimeout: 30000,
     });
 
+    // Check inventory availability for shortage detection
+    let shortageFlag = false;
+    if (body.materialCode && body.quantityRequired) {
+      const [inventory]: any = await connection.execute(
+        'SELECT available_qty FROM inventory WHERE material_code = ?',
+        [body.materialCode]
+      );
+      const availableQty = inventory[0]?.available_qty || 0;
+      shortageFlag = availableQty < body.quantityRequired;
+    }
+
     await connection.execute(
       `INSERT INTO material_orders (
-        production_order_id, material_code, material_description,
-        quantity_required, quantity_issued, issue_date, status, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        material_order_id, production_order_id, material_code,
+        material_name, material_description, unit_of_measure,
+        quantity_required, quantity_issued, shortage_flag, status, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
+        body.materialOrderId || `MO-${Date.now()}-${body.materialCode}`,
         body.productionOrderId,
         body.materialCode,
+        body.materialName || null,
         body.materialDescription || null,
+        body.unitOfMeasure || null,
         body.quantityRequired,
         body.quantityIssued || 0,
-        body.issueDate,
-        body.status || 'draft',
+        shortageFlag,
+        shortageFlag ? 'shortage' : (body.status || 'draft'),
         body.createdBy || user.email,
       ]
     );

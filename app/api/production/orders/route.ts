@@ -106,8 +106,8 @@ export async function POST(request: NextRequest) {
       `INSERT INTO production_orders (
         sales_order_id, product_code, planned_qty, produced_qty,
         good_count, reject_count, start_date, end_date, tact_time,
-        production_line, priority, notes, status, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        production_line, priority, notes, status, shift_id, operator_name, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         body.salesOrderId,
         body.productCode,
@@ -122,6 +122,8 @@ export async function POST(request: NextRequest) {
         body.priority || 'normal',
         body.notes || null,
         body.status || 'draft',
+        body.shiftId || null,
+        body.operatorName || null,
         body.createdBy || user.email,
       ]
     );
@@ -130,10 +132,70 @@ export async function POST(request: NextRequest) {
       'SELECT * FROM production_orders ORDER BY created_at DESC LIMIT 1'
     );
 
+    const productionOrder = newOrder[0];
+    const productionOrderId = productionOrder.production_order_id;
+
+    // Auto-generate Material Orders based on BOM
+    const materialOrdersCreated = [];
+    try {
+      // Get BOM for this product (active recipes only)
+      const [bomItems]: any = await connection.execute(
+        `SELECT bom.material_code, bom.quantity_per_unit, bom.component_description,
+                inv.material_description, inv.unit_of_measure, inv.available_qty
+         FROM bom
+         LEFT JOIN inventory inv ON bom.material_code = inv.material_code
+         WHERE bom.product_code = ? AND bom.is_active = TRUE
+         AND (bom.effective_date IS NULL OR bom.effective_date <= CURDATE())
+         AND (bom.expiry_date IS NULL OR bom.expiry_date >= CURDATE())`,
+        [body.productCode]
+      );
+
+      for (const bomItem of bomItems) {
+        const quantityRequired = Math.ceil(bomItem.quantity_per_unit * body.plannedQty);
+        const availableQty = bomItem.available_qty || 0;
+        const shortageFlag = availableQty < quantityRequired;
+
+        // Generate material order ID
+        const materialOrderId = `MO-${productionOrderId}-${bomItem.material_code}`;
+
+        await connection.execute(
+          `INSERT INTO material_orders (
+            material_order_id, production_order_id, material_code,
+            material_name, material_description, unit_of_measure,
+            quantity_required, quantity_issued, shortage_flag, status, created_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            materialOrderId,
+            productionOrderId,
+            bomItem.material_code,
+            bomItem.material_description || bomItem.component_description,
+            bomItem.component_description || bomItem.material_description,
+            bomItem.unit_of_measure || 'pcs',
+            quantityRequired,
+            0,
+            shortageFlag,
+            shortageFlag ? 'shortage' : 'draft',
+            body.createdBy || user.email,
+          ]
+        );
+
+        materialOrdersCreated.push({
+          materialOrderId,
+          materialCode: bomItem.material_code,
+          quantityRequired,
+          shortageFlag,
+        });
+      }
+    } catch (bomError: any) {
+      console.error('Error auto-generating material orders:', bomError);
+      // Continue even if material order generation fails
+    }
+
     return NextResponse.json({
       success: true,
-      data: mapProductionOrderResponse(newOrder[0]),
-      message: 'Production order created successfully',
+      data: mapProductionOrderResponse(productionOrder),
+      materialOrders: materialOrdersCreated,
+      message: `Production order created successfully${materialOrdersCreated.length > 0 ? ` with ${materialOrdersCreated.length} material order(s)` : ''}`,
     });
   } catch (error: any) {
     console.error('Create production order error:', error);

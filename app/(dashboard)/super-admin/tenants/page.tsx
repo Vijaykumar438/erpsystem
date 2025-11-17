@@ -110,19 +110,25 @@ export default function TenantManagementPage() {
     setSchemaStatus('idle');
 
     try {
-      const response = await api.post('/api/setup/init-tenant-db', {
-        dbHost: values.dbHost,
-        dbName: values.dbName,
-        dbUsername: values.dbUsername,
-        dbPassword: values.dbPassword,
-        dbPort: values.dbPort || 3306,
-      });
+      // If editing an existing tenant, use tenantId (preferred method)
+      // Otherwise, use direct credentials
+      const requestBody = editingTenant?.tenantId
+        ? { tenantId: editingTenant.tenantId }
+        : {
+            dbHost: values.dbHost,
+            dbName: values.dbName,
+            dbUsername: values.dbUsername,
+            dbPassword: values.dbPassword,
+            dbPort: values.dbPort || 3306,
+          };
+
+      const response = await api.post('/api/setup/init-tenant-db', requestBody);
 
       const data = await response.json();
       
       if (data.success) {
         setSchemaStatus('success');
-        message.success(`✅ Created ${data.tables?.length || 0} tables in database!`);
+        message.success(`✅ Created ${data.tables?.length || 0} tables in database for ${editingTenant?.tenantName || 'tenant'}!`);
       } else {
         setSchemaStatus('failed');
         message.error(`❌ Schema creation failed: ${data.message}`);

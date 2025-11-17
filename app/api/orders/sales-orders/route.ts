@@ -106,8 +106,8 @@ export async function POST(request: NextRequest) {
       `INSERT INTO sales_orders (
         customer_order_id, product_code, product_description, quantity,
         manufacturing_plant, due_date, transport_mode, priority,
-        production_notes, status, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        production_notes, status, approved_by, approval_date, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         body.customerOrderId,
         body.productCode,
@@ -119,6 +119,8 @@ export async function POST(request: NextRequest) {
         body.priority || 'normal',
         body.productionNotes || null,
         body.status || 'pending',
+        body.approvedBy || null,
+        body.approvalDate || null,
         body.createdBy || user.email,
       ]
     );
