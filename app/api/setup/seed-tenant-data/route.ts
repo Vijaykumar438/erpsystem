@@ -112,7 +112,19 @@ export async function POST(request: NextRequest) {
     }
 
     // Seed Inventory
-    const inventory = [
+    const inventory: Array<{
+      materialCode: string;
+      materialDescription: string;
+      category: string;
+      availableQty: number;
+      reorderLevel: number;
+      unitOfMeasure: string;
+      supplierName: string;
+      leadTimeDays: number;
+      costPerUnit: number;
+      maxStockLevel?: number;
+      consumptionRate?: number;
+    }> = [
       {
         materialCode: 'MAT-PET-001',
         materialDescription: 'PET Resin Grade A',
@@ -123,6 +135,7 @@ export async function POST(request: NextRequest) {
         supplierName: 'Plastic Suppliers Inc',
         leadTimeDays: 7,
         costPerUnit: 85.50,
+        maxStockLevel: 10000,
       },
       {
         materialCode: 'MAT-CAP-001',
@@ -134,6 +147,7 @@ export async function POST(request: NextRequest) {
         supplierName: 'Cap Manufacturers Ltd',
         leadTimeDays: 5,
         costPerUnit: 2.50,
+        maxStockLevel: 20000,
       },
       {
         materialCode: 'MAT-LABEL-001',
@@ -145,6 +159,7 @@ export async function POST(request: NextRequest) {
         supplierName: 'Label Printers Co',
         leadTimeDays: 3,
         costPerUnit: 1.20,
+        maxStockLevel: 16000,
       },
       {
         materialCode: 'MAT-INK-ORANGE',
@@ -156,6 +171,7 @@ export async function POST(request: NextRequest) {
         supplierName: 'Color Solutions Inc',
         leadTimeDays: 10,
         costPerUnit: 450.00,
+        maxStockLevel: 1000,
       },
     ];
 

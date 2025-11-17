@@ -299,3 +299,47 @@ export function mapBottleTraceabilityResponse(b: any) {
   };
 }
 
+export function mapOperationResponse(o: any) {
+  return {
+    operationId: o.operation_id,
+    productionOrderId: o.production_order_id,
+    stationId: o.station_id,
+    operatorName: o.operator_name,
+    startTime: o.start_time,
+    endTime: o.end_time,
+    plannedCycleTime: o.planned_cycle_time ? parseFloat(o.planned_cycle_time) : undefined,
+    actualCycleTime: o.actual_cycle_time ? parseFloat(o.actual_cycle_time) : undefined,
+    status: o.status,
+    downtimeMinutes: o.downtime_minutes ? parseInt(o.downtime_minutes) : undefined,
+    createdAt: o.created_at,
+  };
+}
+
+export function mapSCADADataResponse(s: any) {
+  return {
+    tagName: s.tag_name,
+    productionOrderId: s.production_order_id,
+    stationId: s.station_id,
+    tagValue: s.tag_value ? parseFloat(s.tag_value) : undefined,
+    timestamp: s.timestamp,
+    dataType: s.data_type,
+  };
+}
+
+export function mapDashboardResponse(d: any) {
+  return {
+    dashboardId: d.dashboard_id,
+    userId: d.user_id,
+    totalOrders: d.total_orders ? parseInt(d.total_orders) : 0,
+    ordersInProgress: d.orders_in_progress ? parseInt(d.orders_in_progress) : 0,
+    ordersCompleted: d.orders_completed ? parseInt(d.orders_completed) : 0,
+    productionTarget: d.production_target ? parseInt(d.production_target) : 0,
+    productionActual: d.production_actual ? parseInt(d.production_actual) : 0,
+    rejectionRate: d.rejection_rate ? parseFloat(d.rejection_rate) : 0,
+    inventoryAlerts: d.inventory_alerts ? parseInt(d.inventory_alerts) : 0,
+    oeeLive: d.oee_live ? parseFloat(d.oee_live) : 0,
+    shiftStatus: d.shift_status,
+    lastRefresh: d.last_refresh,
+  };
+}
+
