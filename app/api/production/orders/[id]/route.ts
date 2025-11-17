@@ -118,6 +118,13 @@ export async function PUT(
       [params.id]
     );
 
+    if (!current || current.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Production order not found' },
+        { status: 404 }
+      );
+    }
+
     const currentStatus = current[0]?.status;
     const newStatus = body.status;
 
