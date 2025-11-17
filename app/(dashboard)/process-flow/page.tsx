@@ -12,6 +12,8 @@ import {
   CarOutlined,
 } from '@ant-design/icons';
 import { CustomerOrder, SalesOrder, ProductionOrder, MaterialOrder, Quality, ShippingSchedule } from '@/lib/types';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 interface FlowNode {
   id: string;
@@ -32,20 +34,25 @@ export default function ProcessFlowPage() {
   const [shipments, setShipments] = useState<ShippingSchedule[]>([]);
   const [selectedNode, setSelectedNode] = useState<FlowNode | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const { tenantId, isLoading: tenantLoading } = useTenantId();
 
   useEffect(() => {
-    fetchAllData();
-  }, []);
+    if (!tenantLoading && tenantId) {
+      fetchAllData();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
 
   const fetchAllData = async () => {
+    if (!tenantId) return;
     try {
       const [coRes, soRes, poRes, moRes, qcRes, shRes] = await Promise.all([
-        fetch('/api/orders/customer-orders'),
-        fetch('/api/orders/sales-orders'),
-        fetch('/api/production/orders'),
-        fetch('/api/production/material-orders'),
-        fetch('/api/quality/inspections'),
-        fetch('/api/orders/shipping'),
+        api.get(`/api/orders/customer-orders?tenantId=${tenantId}`),
+        api.get(`/api/orders/sales-orders?tenantId=${tenantId}`),
+        api.get(`/api/production/orders?tenantId=${tenantId}`),
+        api.get(`/api/production/material-orders?tenantId=${tenantId}`),
+        api.get(`/api/quality/inspections?tenantId=${tenantId}`),
+        api.get(`/api/orders/shipping?tenantId=${tenantId}`),
       ]);
 
       const [coData, soData, poData, moData, qcData, shData] = await Promise.all([

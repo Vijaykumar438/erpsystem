@@ -14,6 +14,7 @@ import {
 import dayjs from 'dayjs';
 import { User } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
+import { api } from '@/lib/utils/api-client';
 
 export default function UserManagementPage() {
   const [users, setUsers] = useState<User[]>([]);
@@ -31,7 +32,7 @@ export default function UserManagementPage() {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/users');
+      const response = await api.get('/api/users');
       const data = await response.json();
       if (data.success) {
         // Filter users by tenant (except for super admin)
@@ -40,6 +41,8 @@ export default function UserManagementPage() {
           filteredUsers = filteredUsers.filter((u: User) => u.tenantId === session.user.tenantId);
         }
         setUsers(filteredUsers);
+      } else {
+        message.error(data.message || 'Failed to load users');
       }
     } catch (error) {
       message.error('Failed to load users');
@@ -69,9 +72,7 @@ export default function UserManagementPage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const response = await fetch(`/api/users/${user.userId}`, {
-            method: 'DELETE',
-          });
+          const response = await api.delete(`/api/users/${user.userId}`);
           const data = await response.json();
           if (data.success) {
             message.success('User deleted successfully');
@@ -98,11 +99,9 @@ export default function UserManagementPage() {
         ? `/api/users/${editingUser.userId}`
         : '/api/users';
       
-      const response = await fetch(url, {
-        method: editingUser ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(userData),
-      });
+      const response = editingUser
+        ? await api.put(url, userData)
+        : await api.post(url, userData);
 
       const data = await response.json();
       if (data.success) {
