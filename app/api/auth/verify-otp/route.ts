@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
       userId: dbUser.user_id,
       email: dbUser.email,
       role: dbUser.role,
-      tenantId: userTenantId || undefined,
+      tenantId: userTenantId,
       tenantName,
     });
 
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
         email: dbUser.email,
         fullName: dbUser.full_name,
         role: dbUser.role,
-        tenantId: userTenantId || undefined,
+        tenantId: userTenantId,
         tenantName,
       },
       token, // JWT token
