@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapBottleTraceabilityResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -40,13 +41,16 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [traceability] = await connection.execute(
-      'SELECT * FROM traceability ORDER BY created_at DESC'
+    const [traceability]: any = await connection.execute(
+      'SELECT * FROM bottle_traceability ORDER BY created_at DESC'
     );
+
+    // Map snake_case to camelCase
+    const mappedTraceability = traceability.map(mapBottleTraceabilityResponse);
 
     return NextResponse.json({
       success: true,
-      data: traceability,
+      data: mappedTraceability,
       source: 'mysql',
     });
   } catch (error: any) {

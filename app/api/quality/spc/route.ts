@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapSPCResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -40,13 +41,16 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [spcData] = await connection.execute(
+    const [spcData]: any = await connection.execute(
       'SELECT * FROM spc_monitoring ORDER BY created_at DESC'
     );
 
+    // Map snake_case to camelCase
+    const mappedSPC = spcData.map(mapSPCResponse);
+
     return NextResponse.json({
       success: true,
-      data: spcData,
+      data: mappedSPC,
       source: 'mysql',
     });
   } catch (error: any) {

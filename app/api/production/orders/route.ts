@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapProductionOrderResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -40,13 +41,16 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [orders] = await connection.execute(
+    const [orders]: any = await connection.execute(
       'SELECT * FROM production_orders ORDER BY created_at DESC'
     );
 
+    // Map snake_case to camelCase
+    const mappedOrders = orders.map(mapProductionOrderResponse);
+
     return NextResponse.json({
       success: true,
-      data: orders,
+      data: mappedOrders,
       source: 'mysql',
     });
   } catch (error: any) {
@@ -128,7 +132,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: newOrder[0],
+      data: mapProductionOrderResponse(newOrder[0]),
       message: 'Production order created successfully',
     });
   } catch (error: any) {

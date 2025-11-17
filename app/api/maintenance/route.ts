@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapMaintenanceResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -40,13 +41,16 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [maintenances] = await connection.execute(
-      'SELECT * FROM maintenance_schedules ORDER BY start_date DESC'
+    const [maintenances]: any = await connection.execute(
+      'SELECT * FROM maintenance ORDER BY start_date DESC'
     );
+
+    // Map snake_case to camelCase
+    const mappedMaintenances = maintenances.map(mapMaintenanceResponse);
 
     return NextResponse.json({
       success: true,
-      data: maintenances,
+      data: mappedMaintenances,
       source: 'mysql',
     });
   } catch (error: any) {
@@ -99,7 +103,7 @@ export async function POST(request: NextRequest) {
     });
 
     await connection.execute(
-      `INSERT INTO maintenance_schedules (
+      `INSERT INTO maintenance (
         equipment_name, maintenance_type, start_date, end_date,
         estimated_duration, description, assigned_technician, status, created_by
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -117,12 +121,12 @@ export async function POST(request: NextRequest) {
     );
 
     const [newMaintenance]: any = await connection.execute(
-      'SELECT * FROM maintenance_schedules ORDER BY created_at DESC LIMIT 1'
+      'SELECT * FROM maintenance ORDER BY created_at DESC LIMIT 1'
     );
 
     return NextResponse.json({
       success: true,
-      data: newMaintenance[0],
+      data: mapMaintenanceResponse(newMaintenance[0]),
       message: 'Maintenance scheduled successfully',
     });
   } catch (error: any) {

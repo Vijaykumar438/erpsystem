@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapQualityInspectionResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -40,13 +41,16 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [inspections] = await connection.execute(
+    const [inspections]: any = await connection.execute(
       'SELECT * FROM quality_inspections ORDER BY inspection_date DESC'
     );
 
+    // Map snake_case to camelCase
+    const mappedInspections = inspections.map(mapQualityInspectionResponse);
+
     return NextResponse.json({
       success: true,
-      data: inspections,
+      data: mappedInspections,
       source: 'mysql',
     });
   } catch (error: any) {
@@ -133,7 +137,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: newInspection[0],
+      data: mapQualityInspectionResponse(newInspection[0]),
       message: 'Quality inspection created successfully',
     });
   } catch (error: any) {

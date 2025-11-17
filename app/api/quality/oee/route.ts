@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapOEEResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -40,13 +41,16 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [oeeData] = await connection.execute(
+    const [oeeData]: any = await connection.execute(
       'SELECT * FROM oee_monitoring ORDER BY created_at DESC'
     );
 
+    // Map snake_case to camelCase
+    const mappedOEE = oeeData.map(mapOEEResponse);
+
     return NextResponse.json({
       success: true,
-      data: oeeData,
+      data: mappedOEE,
       source: 'mysql',
     });
   } catch (error: any) {

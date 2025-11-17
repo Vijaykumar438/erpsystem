@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapSOPResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -40,13 +41,16 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [sops] = await connection.execute(
+    const [sops]: any = await connection.execute(
       'SELECT * FROM sop_library ORDER BY uploaded_at DESC'
     );
 
+    // Map snake_case to camelCase
+    const mappedSOPs = sops.map(mapSOPResponse);
+
     return NextResponse.json({
       success: true,
-      data: sops,
+      data: mappedSOPs,
       source: 'mysql',
     });
   } catch (error: any) {
@@ -125,7 +129,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: newSOP[0],
+      data: mapSOPResponse(newSOP[0]),
       message: 'SOP uploaded successfully',
     });
   } catch (error: any) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapShippingScheduleResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -40,13 +41,16 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [shipments] = await connection.execute(
+    const [shipments]: any = await connection.execute(
       'SELECT * FROM shipping_schedules ORDER BY dispatch_date DESC'
     );
 
+    // Map snake_case to camelCase
+    const mappedShipments = shipments.map(mapShippingScheduleResponse);
+
     return NextResponse.json({
       success: true,
-      data: shipments,
+      data: mappedShipments,
       source: 'mysql',
     });
   } catch (error: any) {
@@ -124,7 +128,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: newShipment[0],
+      data: mapShippingScheduleResponse(newShipment[0]),
       message: 'Shipping schedule created successfully',
     });
   } catch (error: any) {
