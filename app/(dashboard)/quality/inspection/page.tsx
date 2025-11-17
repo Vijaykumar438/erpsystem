@@ -12,6 +12,8 @@ import {
 import dayjs from 'dayjs';
 import { Quality, ProductionOrder, Product } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantStore } from '@/lib/store/tenantStore';
+import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
 
@@ -23,6 +25,7 @@ export default function QualityInspectionPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
   const { session } = useAuthStore();
+  const { selectedTenantId } = useTenantStore();
 
   // Watch fields for auto-calculation
   const inspectedQty = Form.useWatch('inspectedQty', form) || 0;
@@ -43,7 +46,8 @@ export default function QualityInspectionPage() {
     fetchInspections();
     fetchProductionOrders();
     fetchProducts();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTenantId]); // Re-fetch when tenant changes
 
   useEffect(() => {
     form.setFieldsValue({ 
@@ -55,10 +59,25 @@ export default function QualityInspectionPage() {
   const fetchInspections = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/quality/inspections');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) {
+        if (session?.user?.role === 'super_admin') {
+          message.warning('Please select a tenant from the header dropdown');
+        } else {
+          message.error('Tenant ID not found in session');
+        }
+        return;
+      }
+
+      const response = await api.get(`/api/quality/inspections?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setInspections(data.data || []);
+      } else {
+        message.error(data.message || 'Failed to load quality inspections');
       }
     } catch (error) {
       message.error('Failed to load quality inspections');
@@ -69,7 +88,13 @@ export default function QualityInspectionPage() {
 
   const fetchProductionOrders = async () => {
     try {
-      const response = await fetch('/api/production/orders');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) return;
+
+      const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         // Only show completed or quality_check orders
@@ -85,7 +110,13 @@ export default function QualityInspectionPage() {
 
   const fetchProducts = async () => {
     try {
-      const response = await fetch('/api/products');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) return;
+
+      const response = await api.get(`/api/products?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setProducts(data.data || []);
@@ -142,8 +173,19 @@ export default function QualityInspectionPage() {
   const submitInspection = async (values: any) => {
     setLoading(true);
     try {
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        setLoading(false);
+        return;
+      }
+
       const inspectionData = {
         ...values,
+        tenantId,
         inspectionDate: values.inspectionDate.toISOString(),
         passed: passed,
         failed: failed,
@@ -151,12 +193,7 @@ export default function QualityInspectionPage() {
         createdBy: session?.user?.email,
       };
 
-      const response = await fetch('/api/quality/inspections', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(inspectionData),
-      });
-
+      const response = await api.post('/api/quality/inspections', inspectionData);
       const data = await response.json();
       if (data.success) {
         message.success('Quality inspection saved successfully');

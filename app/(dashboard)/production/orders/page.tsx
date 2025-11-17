@@ -16,6 +16,8 @@ import {
 import dayjs from 'dayjs';
 import { ProductionOrder, Product, SalesOrder } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantStore } from '@/lib/store/tenantStore';
+import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
@@ -29,20 +31,37 @@ export default function ProductionOrdersPage() {
   const [editingOrder, setEditingOrder] = useState<ProductionOrder | null>(null);
   const [form] = Form.useForm();
   const { session } = useAuthStore();
+  const { selectedTenantId } = useTenantStore();
 
   useEffect(() => {
     fetchOrders();
     fetchProducts();
     fetchSalesOrders();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTenantId]); // Re-fetch when tenant changes
 
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/production/orders');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) {
+        if (session?.user?.role === 'super_admin') {
+          message.warning('Please select a tenant from the header dropdown');
+        } else {
+          message.error('Tenant ID not found in session');
+        }
+        return;
+      }
+
+      const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setOrders(data.data || []);
+      } else {
+        message.error(data.message || 'Failed to load production orders');
       }
     } catch (error) {
       message.error('Failed to load production orders');
@@ -53,7 +72,13 @@ export default function ProductionOrdersPage() {
 
   const fetchProducts = async () => {
     try {
-      const response = await fetch('/api/products');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) return;
+
+      const response = await api.get(`/api/products?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setProducts(data.data || []);
@@ -65,7 +90,13 @@ export default function ProductionOrdersPage() {
 
   const fetchSalesOrders = async () => {
     try {
-      const response = await fetch('/api/orders/sales-orders');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) return;
+
+      const response = await api.get(`/api/orders/sales-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         // Only show approved sales orders
@@ -106,9 +137,16 @@ export default function ProductionOrdersPage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const response = await fetch(`/api/production/orders/${order.productionOrderId}`, {
-            method: 'DELETE',
-          });
+          const tenantId = session?.user?.role === 'super_admin' 
+            ? selectedTenantId 
+            : session?.user?.tenantId;
+          
+          if (!tenantId) {
+            message.error('Please select a tenant');
+            return;
+          }
+
+          const response = await api.delete(`/api/production/orders/${order.productionOrderId}?tenantId=${tenantId}`);
           const data = await response.json();
           if (data.success) {
             message.success('Production order deleted successfully');
@@ -126,8 +164,19 @@ export default function ProductionOrdersPage() {
   const handleSubmit = async (values: any) => {
     setLoading(true);
     try {
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        setLoading(false);
+        return;
+      }
+
       const orderData = {
         ...values,
+        tenantId,
         startDate: values.dateRange[0].toISOString(),
         endDate: values.dateRange[1].toISOString(),
         createdBy: session?.user?.email,
@@ -135,14 +184,12 @@ export default function ProductionOrdersPage() {
       delete orderData.dateRange;
 
       const url = editingOrder
-        ? `/api/production/orders/${editingOrder.productionOrderId}`
+        ? `/api/production/orders/${editingOrder.productionOrderId}?tenantId=${tenantId}`
         : '/api/production/orders';
       
-      const response = await fetch(url, {
-        method: editingOrder ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderData),
-      });
+      const response = editingOrder
+        ? await api.put(url, orderData)
+        : await api.post(url, orderData);
 
       const data = await response.json();
       if (data.success) {
@@ -205,14 +252,25 @@ export default function ProductionOrdersPage() {
         label: 'Start Production',
         onClick: async () => {
           try {
-            const response = await fetch(`/api/production/orders/${order.productionOrderId}`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status: 'in_progress' }),
+            const tenantId = session?.user?.role === 'super_admin' 
+              ? selectedTenantId 
+              : session?.user?.tenantId;
+            
+            if (!tenantId) {
+              message.error('Please select a tenant');
+              return;
+            }
+
+            const response = await api.put(`/api/production/orders/${order.productionOrderId}?tenantId=${tenantId}`, { 
+              status: 'in_progress',
+              tenantId,
             });
-            if (response.ok) {
+            const data = await response.json();
+            if (data.success) {
               message.success('Production started');
               fetchOrders();
+            } else {
+              message.error(data.message || 'Failed to start production');
             }
           } catch (error) {
             message.error('Failed to start production');
@@ -228,14 +286,25 @@ export default function ProductionOrdersPage() {
         label: 'Pause Production',
         onClick: async () => {
           try {
-            const response = await fetch(`/api/production/orders/${order.productionOrderId}`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status: 'scheduled' }),
+            const tenantId = session?.user?.role === 'super_admin' 
+              ? selectedTenantId 
+              : session?.user?.tenantId;
+            
+            if (!tenantId) {
+              message.error('Please select a tenant');
+              return;
+            }
+
+            const response = await api.put(`/api/production/orders/${order.productionOrderId}?tenantId=${tenantId}`, { 
+              status: 'scheduled',
+              tenantId,
             });
-            if (response.ok) {
+            const data = await response.json();
+            if (data.success) {
               message.success('Production paused');
               fetchOrders();
+            } else {
+              message.error(data.message || 'Failed to pause production');
             }
           } catch (error) {
             message.error('Failed to pause production');

@@ -16,6 +16,8 @@ import {
 import dayjs from 'dayjs';
 import { ShippingSchedule, SalesOrder } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantStore } from '@/lib/store/tenantStore';
+import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
 
@@ -27,19 +29,36 @@ export default function ShippingPage() {
   const [editingShipment, setEditingShipment] = useState<ShippingSchedule | null>(null);
   const [form] = Form.useForm();
   const { session } = useAuthStore();
+  const { selectedTenantId } = useTenantStore();
 
   useEffect(() => {
     fetchShipments();
     fetchSalesOrders();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTenantId]); // Re-fetch when tenant changes
 
   const fetchShipments = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/orders/shipping');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) {
+        if (session?.user?.role === 'super_admin') {
+          message.warning('Please select a tenant from the header dropdown');
+        } else {
+          message.error('Tenant ID not found in session');
+        }
+        return;
+      }
+
+      const response = await api.get(`/api/orders/shipping?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setShipments(data.data || []);
+      } else {
+        message.error(data.message || 'Failed to load shipments');
       }
     } catch (error) {
       message.error('Failed to load shipments');
@@ -50,7 +69,13 @@ export default function ShippingPage() {
 
   const fetchSalesOrders = async () => {
     try {
-      const response = await fetch('/api/orders/sales-orders');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) return;
+
+      const response = await api.get(`/api/orders/sales-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         // Only show completed sales orders
@@ -90,9 +115,16 @@ export default function ShippingPage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const response = await fetch(`/api/orders/shipping/${shipment.shippingId}`, {
-            method: 'DELETE',
-          });
+          const tenantId = session?.user?.role === 'super_admin' 
+            ? selectedTenantId 
+            : session?.user?.tenantId;
+          
+          if (!tenantId) {
+            message.error('Please select a tenant');
+            return;
+          }
+
+          const response = await api.delete(`/api/orders/shipping/${shipment.shippingId}?tenantId=${tenantId}`);
           const data = await response.json();
           if (data.success) {
             message.success('Shipment deleted successfully');
@@ -109,18 +141,26 @@ export default function ShippingPage() {
 
   const handleDispatch = async (shipment: ShippingSchedule) => {
     try {
-      const response = await fetch(`/api/orders/shipping/${shipment.shippingId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: 'in_transit',
-          dispatchedAt: new Date().toISOString(),
-        }),
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        return;
+      }
+
+      const response = await api.put(`/api/orders/shipping/${shipment.shippingId}?tenantId=${tenantId}`, {
+        status: 'in_transit',
+        dispatchedAt: new Date().toISOString(),
+        tenantId,
       });
       const data = await response.json();
       if (data.success) {
         message.success('Shipment dispatched successfully');
         fetchShipments();
+      } else {
+        message.error(data.message || 'Failed to dispatch shipment');
       }
     } catch (error) {
       message.error('Failed to dispatch shipment');
