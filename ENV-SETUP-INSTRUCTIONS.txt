@@ -1,27 +1,27 @@
-VERCEL POSTGRES SETUP INSTRUCTIONS
-===================================
+NEON DATABASE SETUP INSTRUCTIONS
+==================================
 
-STEP 1: Create Vercel Postgres Database
+✅ STEP 1: Local Development (.env.local)
 ----------------------------------------
-1. Go to https://vercel.com/dashboard
-2. Click "Storage" tab
-3. Click "Create Database"
-4. Select "Postgres"
-5. Click "Continue"
-6. Copy the environment variables
+The .env.local file has been created with your Neon database credentials.
+This file is in .gitignore and won't be committed to git.
 
-STEP 2: Create .env.local file
--------------------------------
-Create a file named .env.local in the project root with:
+✅ STEP 2: Vercel Production Environment Variables
+----------------------------------------------------
+IMPORTANT: You MUST add these environment variables to Vercel Dashboard!
 
-POSTGRES_URL="postgres://default:xxxxx@xxxxx.vercel-storage.com:5432/verceldb"
-POSTGRES_PRISMA_URL="postgres://default:xxxxx@xxxxx.vercel-storage.com:5432/verceldb?pgbouncer=true&connect_timeout=15"
-POSTGRES_URL_NO_SSL="postgres://default:xxxxx@xxxxx.vercel-storage.com:5432/verceldb"
-POSTGRES_URL_NON_POOLING="postgres://default:xxxxx@xxxxx.vercel-storage.com:5432/verceldb"
-POSTGRES_USER="default"
-POSTGRES_HOST="xxxxx.vercel-storage.com"
-POSTGRES_PASSWORD="xxxxx"
-POSTGRES_DATABASE="verceldb"
+See: VERCEL-ENV-SETUP.md for detailed instructions.
+
+Quick Steps:
+1. Go to: https://vercel.com/dashboard → Your Project → Settings → Environment Variables
+2. Add all POSTGRES_* variables from .env.local
+3. Set for: Production, Preview, Development
+4. Redeploy your application
+
+Current Neon Database:
+- Host: ep-wispy-truth-a12kvzsy-pooler.ap-southeast-1.aws.neon.tech
+- Database: neondb
+- User: neondb_owner
 
 STEP 3: Initialize SAAS Database
 ---------------------------------
