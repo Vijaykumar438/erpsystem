@@ -12,8 +12,7 @@ import {
   CheckCircleOutlined,
 } from '@ant-design/icons';
 import { Inventory } from '@/lib/types';
-import { useAuthStore } from '@/lib/store/authStore';
-import { useTenantStore } from '@/lib/store/tenantStore';
+import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
@@ -24,29 +23,19 @@ export default function InventoryManagementPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Inventory | null>(null);
   const [form] = Form.useForm();
-  const { session } = useAuthStore();
-  const { selectedTenantId } = useTenantStore();
+  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
 
   useEffect(() => {
-    fetchInventory();
+    if (!tenantLoading && tenantId) {
+      fetchInventory();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedTenantId]); // Re-fetch when tenant changes
+  }, [tenantId, tenantLoading]);
 
   const fetchInventory = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) {
-        if (session?.user?.role === 'super_admin') {
-          message.warning('Please select a tenant from the header dropdown');
-        } else {
-          message.error('Tenant ID not found in session');
-        }
-        return;
-      }
 
       const response = await api.get(`/api/inventory?tenantId=${tenantId}`);
       const data = await response.json();
@@ -75,17 +64,13 @@ export default function InventoryManagementPage() {
   };
 
   const handleSubmit = async (values: any) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
     setLoading(true);
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) {
-        message.error('Please select a tenant');
-        setLoading(false);
-        return;
-      }
 
       const itemData = {
         ...values,
