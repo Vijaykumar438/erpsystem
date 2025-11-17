@@ -196,6 +196,7 @@ export interface Quality {
 export interface OEE {
   oeeId: string;
   productionOrderId: string;
+  shiftId?: string;
   calculationDate: string;
   plannedProductionTime: number; // minutes
   downtime: number; // minutes
@@ -221,6 +222,8 @@ export interface SPC {
   ucl: number;
   lcl: number;
   recordedValue: number;
+  outOfControl?: boolean;
+  controlChartType?: string;
   status: 'ok' | 'warning' | 'out_of_control';
   measuredAt: string;
   measuredBy?: string;

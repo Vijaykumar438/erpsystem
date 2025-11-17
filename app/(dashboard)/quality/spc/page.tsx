@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Card, Tag, Select, Row, Col, Statistic, Button } from 'antd';
+import { Table, Card, Tag, Select, Row, Col, Statistic, Button, Space } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   CheckCircleOutlined,
@@ -44,9 +44,9 @@ export default function SPCMonitoringPage() {
     }
   };
 
-  const inControlCount = spcData.filter(s => s.status === 'ok').length;
+  const inControlCount = spcData.filter(s => s.status === 'ok' && !s.outOfControl).length;
   const warningCount = spcData.filter(s => s.status === 'warning').length;
-  const outOfControlCount = spcData.filter(s => s.status === 'out_of_control').length;
+  const outOfControlCount = spcData.filter(s => s.status === 'out_of_control' || s.outOfControl).length;
 
   const getStatusIcon = (status: string) => {
     if (status === 'ok') return <CheckCircleOutlined className="text-green-500" />;
@@ -74,6 +74,7 @@ export default function SPCMonitoringPage() {
     lcl: s.lcl,
     target: s.targetValue,
     time: dayjs(s.measuredAt).format('HH:mm'),
+    outOfControl: s.outOfControl || s.status === 'out_of_control',
   }));
 
   // Get control limits from first record
@@ -122,10 +123,15 @@ export default function SPCMonitoringPage() {
       title: 'Status',
       dataIndex: 'status',
       key: 'status',
-      render: (status) => (
-        <Tag color={getStatusColor(status)} icon={getStatusIcon(status)}>
-          {status.replace('_', ' ').toUpperCase()}
-        </Tag>
+      render: (status, record) => (
+        <Space direction="vertical" size="small">
+          <Tag color={getStatusColor(status)} icon={getStatusIcon(status)}>
+            {status.replace('_', ' ').toUpperCase()}
+          </Tag>
+          {record.outOfControl && (
+            <Tag color="red">OUT OF CONTROL</Tag>
+          )}
+        </Space>
       ),
       filters: [
         { text: 'In Control', value: 'ok' },
@@ -133,6 +139,12 @@ export default function SPCMonitoringPage() {
         { text: 'Out of Control', value: 'out_of_control' },
       ],
       onFilter: (value, record) => record.status === value,
+    },
+    {
+      title: 'Control Chart Type',
+      dataIndex: 'controlChartType',
+      key: 'controlChartType',
+      render: (type) => type ? <Tag>{type}</Tag> : '-',
     },
     {
       title: 'Time',
@@ -211,7 +223,26 @@ export default function SPCMonitoringPage() {
             <ReferenceLine y={limits.ucl} stroke="#f5222d" strokeDasharray="3 3" label="UCL" />
             <ReferenceLine y={limits.lcl} stroke="#f5222d" strokeDasharray="3 3" label="LCL" />
             <ReferenceLine y={limits.targetValue} stroke="#1890ff" strokeDasharray="5 5" label="Target" />
-            <Line type="monotone" dataKey="value" stroke="#52c41a" strokeWidth={2} name="Measured Value" dot={{ r: 4 }} />
+            <Line 
+              type="monotone" 
+              dataKey="value" 
+              stroke="#52c41a" 
+              strokeWidth={2} 
+              name="Measured Value"
+              dot={(props: any) => {
+                const isOutOfControl = chartData[props.payload?.index]?.outOfControl;
+                return (
+                  <circle
+                    cx={props.cx}
+                    cy={props.cy}
+                    r={4}
+                    fill={isOutOfControl ? '#f5222d' : '#52c41a'}
+                    stroke={isOutOfControl ? '#f5222d' : '#52c41a'}
+                    strokeWidth={isOutOfControl ? 2 : 1}
+                  />
+                );
+              }}
+            />
           </LineChart>
         </ResponsiveContainer>
 

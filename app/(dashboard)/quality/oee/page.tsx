@@ -19,6 +19,7 @@ export default function OEEDashboardPage() {
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedLine, setSelectedLine] = useState<string>('all');
+  const [selectedShift, setSelectedShift] = useState<string>('all');
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
 
@@ -73,19 +74,27 @@ export default function OEEDashboardPage() {
     }
   };
 
+  // Get unique shift IDs from OEE data
+  const uniqueShifts = Array.from(new Set(oeeData.map(o => o.shiftId).filter(Boolean)));
+
+  // Filter OEE data by shift if selected
+  const filteredOeeData = selectedShift === 'all' 
+    ? oeeData 
+    : oeeData.filter(o => o.shiftId === selectedShift);
+
   // Calculate current/average OEE
-  const currentOEE = oeeData.length > 0 ? oeeData[oeeData.length - 1] : null;
-  const avgOEE = oeeData.length > 0 
-    ? oeeData.reduce((sum, o) => sum + o.oeeValue, 0) / oeeData.length 
+  const currentOEE = filteredOeeData.length > 0 ? filteredOeeData[filteredOeeData.length - 1] : null;
+  const avgOEE = filteredOeeData.length > 0 
+    ? filteredOeeData.reduce((sum, o) => sum + o.oeeValue, 0) / filteredOeeData.length 
     : 0;
-  const avgAvailability = oeeData.length > 0
-    ? oeeData.reduce((sum, o) => sum + o.availability, 0) / oeeData.length
+  const avgAvailability = filteredOeeData.length > 0
+    ? filteredOeeData.reduce((sum, o) => sum + o.availability, 0) / filteredOeeData.length
     : 0;
-  const avgPerformance = oeeData.length > 0
-    ? oeeData.reduce((sum, o) => sum + o.performance, 0) / oeeData.length
+  const avgPerformance = filteredOeeData.length > 0
+    ? filteredOeeData.reduce((sum, o) => sum + o.performance, 0) / filteredOeeData.length
     : 0;
-  const avgQuality = oeeData.length > 0
-    ? oeeData.reduce((sum, o) => sum + o.quality, 0) / oeeData.length
+  const avgQuality = filteredOeeData.length > 0
+    ? filteredOeeData.reduce((sum, o) => sum + o.quality, 0) / filteredOeeData.length
     : 0;
 
   // Downtime breakdown data
@@ -97,7 +106,7 @@ export default function OEEDashboardPage() {
   ];
 
   // Trend data for chart
-  const trendData = oeeData.map((o, index) => ({
+  const trendData = filteredOeeData.map((o, index) => ({
     date: new Date(o.calculationDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
     availability: o.availability,
     performance: o.performance,
@@ -173,6 +182,14 @@ export default function OEEDashboardPage() {
         return oee ? `${oee.quality.toFixed(1)}%` : '-';
       },
     },
+    {
+      title: 'Shift ID',
+      key: 'shiftId',
+      render: (_, record) => {
+        const oee = oeeData.find(o => o.productionOrderId === record.productionOrderId);
+        return oee?.shiftId ? <Tag>{oee.shiftId}</Tag> : '-';
+      },
+    },
   ];
 
   return (
@@ -180,6 +197,16 @@ export default function OEEDashboardPage() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">OEE Dashboard</h1>
         <div className="flex gap-4">
+          <Select
+            value={selectedShift}
+            onChange={setSelectedShift}
+            style={{ width: 200 }}
+            options={[
+              { value: 'all', label: 'All Shifts' },
+              ...uniqueShifts.map(shift => ({ value: shift, label: `Shift ${shift}` })),
+            ]}
+            placeholder="Filter by Shift"
+          />
           <Select
             value={selectedLine}
             onChange={setSelectedLine}
