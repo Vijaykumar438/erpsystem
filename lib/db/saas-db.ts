@@ -202,48 +202,17 @@ export const saasDb = {
   },
 
   updateUser: async (userId: string, updates: any) => {
-    // Build dynamic update query
-    const updateFields: string[] = [];
-    const values: any[] = [];
-    let paramIndex = 1;
-
-    if (updates.fullName !== undefined) {
-      updateFields.push(`full_name = $${paramIndex}`);
-      values.push(updates.fullName);
-      paramIndex++;
-    }
-    if (updates.role !== undefined) {
-      updateFields.push(`role = $${paramIndex}`);
-      values.push(updates.role);
-      paramIndex++;
-    }
-    if (updates.status !== undefined) {
-      updateFields.push(`status = $${paramIndex}`);
-      values.push(updates.status);
-      paramIndex++;
-    }
-    if (updates.password !== undefined) {
-      updateFields.push(`password = $${paramIndex}`);
-      values.push(updates.password);
-      paramIndex++;
-    }
-
-    if (updateFields.length === 0) {
-      // No updates provided, return current user
-      return await saasDb.getUserById(userId);
-    }
-
-    updateFields.push(`last_updated = CURRENT_TIMESTAMP`);
-    values.push(userId);
-
-    const query = `
+    // Use COALESCE to only update fields that are provided
+    const result = await sql`
       UPDATE users SET
-        ${updateFields.join(', ')}
-      WHERE user_id = $${paramIndex}
+        full_name = COALESCE(${updates.fullName || null}, full_name),
+        role = COALESCE(${updates.role || null}, role),
+        status = COALESCE(${updates.status || null}, status),
+        password = COALESCE(${updates.password || null}, password),
+        last_updated = CURRENT_TIMESTAMP
+      WHERE user_id = ${userId}
       RETURNING *
     `;
-
-    const result = await sql.query(query, values);
     return result.rows[0];
   },
 
