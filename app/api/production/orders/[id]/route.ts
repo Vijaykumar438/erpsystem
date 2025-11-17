@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapProductionOrderResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(
@@ -57,7 +58,7 @@ export async function GET(
 
     return NextResponse.json({
       success: true,
-      data: orders[0],
+      data: mapProductionOrderResponse(orders[0]),
     });
   } catch (error: any) {
     console.error('Fetch production order error:', error);
@@ -140,7 +141,7 @@ export async function PUT(
 
     return NextResponse.json({
       success: true,
-      data: updated[0],
+      data: mapProductionOrderResponse(updated[0]),
       message: 'Production order updated successfully',
     });
   } catch (error: any) {

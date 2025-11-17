@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapShippingScheduleResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function PUT(
@@ -71,7 +72,7 @@ export async function PUT(
 
     return NextResponse.json({
       success: true,
-      data: updated[0],
+      data: mapShippingScheduleResponse(updated[0]),
       message: 'Shipment updated successfully',
     });
   } catch (error: any) {

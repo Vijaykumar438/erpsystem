@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapMaintenanceResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function PUT(
@@ -45,7 +46,7 @@ export async function PUT(
     });
 
     const [result]: any = await connection.execute(
-      `UPDATE maintenance_schedules SET 
+      `UPDATE maintenance SET 
         status = ?, assigned_technician = ?, description = ?
        WHERE maintenance_id = ?`,
       [
@@ -64,13 +65,13 @@ export async function PUT(
     }
 
     const [updated]: any = await connection.execute(
-      'SELECT * FROM maintenance_schedules WHERE maintenance_id = ?',
+      'SELECT * FROM maintenance WHERE maintenance_id = ?',
       [params.id]
     );
 
     return NextResponse.json({
       success: true,
-      data: updated[0],
+      data: mapMaintenanceResponse(updated[0]),
       message: 'Maintenance updated successfully',
     });
   } catch (error: any) {
