@@ -436,7 +436,7 @@ export async function initTenantDatabase(config: TenantConfig) {
       )
     `);
 
-    console.log('✅ Tenant database schema initialized - ALL 17 tables created');
+    console.log('✅ Tenant database schema initialized - ALL 20 tables created');
     return true;
   } catch (error) {
     console.error('Failed to initialize tenant database:', error);

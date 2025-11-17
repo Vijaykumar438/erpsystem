@@ -102,13 +102,19 @@ export async function POST(request: NextRequest) {
       connectTimeout: 30000,
     });
 
+    // Generate sales order ID if not provided
+    const [existing]: any = await connection.execute('SELECT COUNT(*) as count FROM sales_orders');
+    const count = existing[0]?.count || 0;
+    const salesOrderId = body.salesOrderId || `SO-${String(count + 1).padStart(3, '0')}`;
+
     await connection.execute(
       `INSERT INTO sales_orders (
-        customer_order_id, product_code, product_description, quantity,
+        sales_order_id, customer_order_id, product_code, product_description, quantity,
         manufacturing_plant, due_date, transport_mode, priority,
         production_notes, status, approved_by, approval_date, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
+        salesOrderId,
         body.customerOrderId,
         body.productCode,
         body.productDescription || null,
