@@ -122,8 +122,12 @@ export default function CustomerOrdersPage() {
 
   const saveDeliveryLocation = async (location: string) => {
     try {
-      const tenantId = session?.user?.tenantId;
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
       if (!tenantId) return;
+      
       await api.post('/api/delivery-locations', { tenantId, location });
     } catch (error) {
       console.error('Failed to save location');
@@ -158,7 +162,15 @@ export default function CustomerOrdersPage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const tenantId = session?.user?.tenantId;
+          const tenantId = session?.user?.role === 'super_admin' 
+            ? selectedTenantId 
+            : session?.user?.tenantId;
+          
+          if (!tenantId) {
+            message.error('Please select a tenant');
+            return;
+          }
+          
           const response = await api.delete(`/api/orders/customer-orders/${order.customerOrderId}?tenantId=${tenantId}`);
           const data = await response.json();
           if (data.success) {
@@ -177,9 +189,12 @@ export default function CustomerOrdersPage() {
   const handleSubmit = async (values: any) => {
     setLoading(true);
     try {
-      const tenantId = session?.user?.tenantId;
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
       if (!tenantId) {
-        message.error('Tenant ID not found in session');
+        message.error('Please select a tenant');
         setLoading(false);
         return;
       }
