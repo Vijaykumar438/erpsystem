@@ -14,10 +14,11 @@ export interface Tenant {
   email: string;
   contactPerson?: string;
   phone?: string;
-  dbHost: string;
-  dbName: string;
-  dbUsername: string;
-  dbPassword: string;
+  dbHost?: string;
+  dbName?: string;
+  dbUsername?: string;
+  dbPassword?: string;
+  dbPort?: number;
   status: Status;
   createdAt: string;
   createdBy?: string;
