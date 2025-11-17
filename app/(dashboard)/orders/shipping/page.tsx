@@ -15,8 +15,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { ShippingSchedule, SalesOrder } from '@/lib/types';
-import { useAuthStore } from '@/lib/store/authStore';
-import { useTenantStore } from '@/lib/store/tenantStore';
+import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
@@ -28,31 +27,20 @@ export default function ShippingPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingShipment, setEditingShipment] = useState<ShippingSchedule | null>(null);
   const [form] = Form.useForm();
-  const { session } = useAuthStore();
-  const { selectedTenantId } = useTenantStore();
+  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
 
   useEffect(() => {
-    fetchShipments();
-    fetchSalesOrders();
+    if (!tenantLoading && tenantId) {
+      fetchShipments();
+      fetchSalesOrders();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedTenantId]); // Re-fetch when tenant changes
+  }, [tenantId, tenantLoading]);
 
   const fetchShipments = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) {
-        if (session?.user?.role === 'super_admin') {
-          message.warning('Please select a tenant from the header dropdown');
-        } else {
-          message.error('Tenant ID not found in session');
-        }
-        return;
-      }
-
       const response = await api.get(`/api/orders/shipping?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
@@ -68,13 +56,8 @@ export default function ShippingPage() {
   };
 
   const fetchSalesOrders = async () => {
+    if (!tenantId) return;
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) return;
-
       const response = await api.get(`/api/orders/sales-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
@@ -115,10 +98,6 @@ export default function ShippingPage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const tenantId = session?.user?.role === 'super_admin' 
-            ? selectedTenantId 
-            : session?.user?.tenantId;
-          
           if (!tenantId) {
             message.error('Please select a tenant');
             return;
@@ -140,16 +119,12 @@ export default function ShippingPage() {
   };
 
   const handleDispatch = async (shipment: ShippingSchedule) => {
-    try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) {
-        message.error('Please select a tenant');
-        return;
-      }
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
 
+    try {
       const response = await api.put(`/api/orders/shipping/${shipment.shippingId}?tenantId=${tenantId}`, {
         status: 'in_transit',
         dispatchedAt: new Date().toISOString(),
@@ -168,17 +143,13 @@ export default function ShippingPage() {
   };
 
   const handleSubmit = async (values: any) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
     setLoading(true);
     try {
-      const tenantId = session?.user?.role === 'super_admin' 
-        ? selectedTenantId 
-        : session?.user?.tenantId;
-      
-      if (!tenantId) {
-        message.error('Please select a tenant');
-        setLoading(false);
-        return;
-      }
 
       const shipmentData = {
         ...values,
