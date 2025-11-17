@@ -10,7 +10,8 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { MaterialOrder, ProductionOrder, BOM, Inventory } from '@/lib/types';
-import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 export default function MaterialOrdersPage() {
   const [orders, setOrders] = useState<MaterialOrder[]>([]);
@@ -20,22 +21,28 @@ export default function MaterialOrdersPage() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
-  const { session } = useAuthStore();
+  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
 
   useEffect(() => {
-    fetchOrders();
-    fetchProductionOrders();
-    fetchBOMs();
-    fetchInventory();
-  }, []);
+    if (!tenantLoading && tenantId) {
+      fetchOrders();
+      fetchProductionOrders();
+      fetchBOMs();
+      fetchInventory();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
 
   const fetchOrders = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const response = await fetch('/api/production/material-orders');
+      const response = await api.get(`/api/production/material-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setOrders(data.data || []);
+      } else {
+        message.error(data.message || 'Failed to load material orders');
       }
     } catch (error) {
       message.error('Failed to load material orders');
@@ -45,8 +52,9 @@ export default function MaterialOrdersPage() {
   };
 
   const fetchProductionOrders = async () => {
+    if (!tenantId) return;
     try {
-      const response = await fetch('/api/production/orders');
+      const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setProductionOrders(data.data || []);
@@ -57,8 +65,9 @@ export default function MaterialOrdersPage() {
   };
 
   const fetchBOMs = async () => {
+    if (!tenantId) return;
     try {
-      const response = await fetch('/api/bom');
+      const response = await api.get(`/api/bom?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setBoms(data.data || []);
@@ -69,8 +78,9 @@ export default function MaterialOrdersPage() {
   };
 
   const fetchInventory = async () => {
+    if (!tenantId) return;
     try {
-      const response = await fetch('/api/inventory');
+      const response = await api.get(`/api/inventory?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setInventory(data.data || []);
@@ -102,6 +112,11 @@ export default function MaterialOrdersPage() {
       return;
     }
 
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
     setLoading(true);
     try {
       // Create material orders for each BOM item
@@ -109,18 +124,15 @@ export default function MaterialOrdersPage() {
         const materialInfo = inventory.find(i => i.materialCode === bomItem.materialCode);
         const quantityRequired = po.plannedQty * bomItem.quantityPerUnit;
 
-        await fetch('/api/production/material-orders', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            productionOrderId: po.productionOrderId,
-            materialCode: bomItem.materialCode,
-            materialDescription: materialInfo?.materialDescription,
-            quantityRequired: quantityRequired,
-            quantityIssued: 0,
-            status: 'draft',
-            createdBy: session?.user?.email,
-          }),
+        await api.post('/api/production/material-orders', {
+          tenantId,
+          productionOrderId: po.productionOrderId,
+          materialCode: bomItem.materialCode,
+          materialDescription: materialInfo?.materialDescription,
+          quantityRequired: quantityRequired,
+          quantityIssued: 0,
+          status: 'draft',
+          createdBy: session?.user?.email,
         });
       }
 

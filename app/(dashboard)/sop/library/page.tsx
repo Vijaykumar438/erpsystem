@@ -13,7 +13,8 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { SOP } from '@/lib/types';
-import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
 
@@ -23,11 +24,14 @@ export default function SOPLibraryPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [form] = Form.useForm();
-  const { session } = useAuthStore();
+  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
 
   useEffect(() => {
-    fetchSOPs();
-  }, []);
+    if (!tenantLoading && tenantId) {
+      fetchSOPs();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
 
   const fetchSOPs = async () => {
     setLoading(true);
@@ -57,21 +61,23 @@ export default function SOPLibraryPage() {
       return;
     }
 
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
     setLoading(true);
     try {
       const sopData = {
         ...values,
+        tenantId,
         fileName: fileList[0].name,
         filePath: `/sop-files/${fileList[0].name}`,
         fileSize: fileList[0].size,
         uploadedBy: session?.user?.email,
       };
 
-      const response = await fetch('/api/sop', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sopData),
-      });
+      const response = await api.post('/api/sop', sopData);
 
       const data = await response.json();
       if (data.success) {
@@ -96,9 +102,11 @@ export default function SOPLibraryPage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const response = await fetch(`/api/sop/${sop.sopId}`, {
-            method: 'DELETE',
-          });
+          if (!tenantId) {
+            message.error('Please select a tenant');
+            return;
+          }
+          const response = await api.delete(`/api/sop/${sop.sopId}?tenantId=${tenantId}`);
           const data = await response.json();
           if (data.success) {
             message.success('SOP deleted successfully');

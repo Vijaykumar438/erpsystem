@@ -14,7 +14,8 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { Maintenance } from '@/lib/types';
-import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
 
@@ -24,7 +25,7 @@ export default function MaintenancePage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingMaintenance, setEditingMaintenance] = useState<Maintenance | null>(null);
   const [form] = Form.useForm();
-  const { session } = useAuthStore();
+  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
 
   // Watch duration to calculate end date
   const startDate = Form.useWatch('startDate', form);
@@ -38,16 +39,22 @@ export default function MaintenancePage() {
   }, [startDate, duration, form]);
 
   useEffect(() => {
-    fetchMaintenances();
-  }, []);
+    if (!tenantLoading && tenantId) {
+      fetchMaintenances();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
 
   const fetchMaintenances = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const response = await fetch('/api/maintenance');
+      const response = await api.get(`/api/maintenance?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setMaintenances(data.data || []);
+      } else {
+        message.error(data.message || 'Failed to load maintenance schedules');
       }
     } catch (error) {
       message.error('Failed to load maintenance schedules');
@@ -84,9 +91,11 @@ export default function MaintenancePage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const response = await fetch(`/api/maintenance/${maintenance.maintenanceId}`, {
-            method: 'DELETE',
-          });
+          if (!tenantId) {
+            message.error('Please select a tenant');
+            return;
+          }
+          const response = await api.delete(`/api/maintenance/${maintenance.maintenanceId}?tenantId=${tenantId}`);
           const data = await response.json();
           if (data.success) {
             message.success('Maintenance deleted successfully');
@@ -102,24 +111,28 @@ export default function MaintenancePage() {
   };
 
   const handleSubmit = async (values: any) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
     setLoading(true);
     try {
       const maintenanceData = {
         ...values,
+        tenantId,
         startDate: values.startDate.toISOString(),
         endDate: values.endDate.toISOString(),
         createdBy: session?.user?.email,
       };
 
       const url = editingMaintenance
-        ? `/api/maintenance/${editingMaintenance.maintenanceId}`
+        ? `/api/maintenance/${editingMaintenance.maintenanceId}?tenantId=${tenantId}`
         : '/api/maintenance';
       
-      const response = await fetch(url, {
-        method: editingMaintenance ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(maintenanceData),
-      });
+      const response = editingMaintenance
+        ? await api.put(url, maintenanceData)
+        : await api.post(url, maintenanceData);
 
       const data = await response.json();
       if (data.success) {
