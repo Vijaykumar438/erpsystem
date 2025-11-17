@@ -1,45 +1,144 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { getTenantDbConfig } from '@/lib/db/db';
+import { mapBOMResponse } from '@/lib/utils/data-mapper';
+import mysql from 'mysql2/promise';
 
-// BOM data comes from tenant MySQL (will work when MySQL is accessible)
 export async function GET(request: NextRequest) {
+  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
       return unauthorizedResponse();
     }
 
-    // TODO: Query from tenant MySQL when connection works
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [boms]: any = await connection.execute(
+      'SELECT * FROM bom ORDER BY created_at DESC'
+    );
+
+    const mappedBoms = boms.map(mapBOMResponse);
+
     return NextResponse.json({
       success: true,
-      data: [], // Empty until tenant MySQL is connected
-      message: 'BOM data will load from tenant database when MySQL is configured',
+      data: mappedBoms,
+      source: 'mysql',
     });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'Failed to fetch BOMs' },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    console.error('Fetch BOMs error:', error);
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to fetch BOMs',
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
+  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
       return unauthorizedResponse();
     }
 
-    // TODO: Insert into tenant MySQL when connection works
+    const body = await request.json();
+    const tenantId = body.tenantId;
+
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    // Check for duplicate BOM entry
+    const [existing]: any = await connection.execute(
+      'SELECT * FROM bom WHERE product_code = ? AND material_code = ?',
+      [body.productCode, body.materialCode]
+    );
+
+    if (Array.isArray(existing) && existing.length > 0) {
+      return NextResponse.json(
+        { success: false, message: 'BOM item already exists for this product and material' },
+        { status: 409 }
+      );
+    }
+
+    await connection.execute(
+      'INSERT INTO bom (product_code, material_code, quantity_per_unit) VALUES (?, ?, ?)',
+      [body.productCode, body.materialCode, body.quantityPerUnit]
+    );
+
+    const [newBOM]: any = await connection.execute(
+      'SELECT * FROM bom WHERE product_code = ? AND material_code = ?',
+      [body.productCode, body.materialCode]
+    );
+
+    return NextResponse.json({
+      success: true,
+      data: mapBOMResponse(newBOM[0]),
+      message: 'BOM item added successfully',
+    });
+  } catch (error: any) {
+    console.error('Create BOM error:', error);
     return NextResponse.json({
       success: false,
-      message: 'BOM creation will work when tenant MySQL database is accessible',
-    }, { status: 503 });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'Failed to add BOM item' },
-      { status: 500 }
-    );
+      message: error.message || 'Failed to add BOM item',
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
