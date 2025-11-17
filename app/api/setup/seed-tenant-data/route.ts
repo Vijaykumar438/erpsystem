@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware';
 import mysql from 'mysql2/promise';
 
 // Seed initial data for a tenant (products, inventory, etc.)
 export async function POST(request: NextRequest) {
   let connection;
   try {
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
     const { tenantId } = await request.json();
 
     if (!tenantId) {
@@ -161,19 +168,33 @@ export async function POST(request: NextRequest) {
         );
 
         if (Array.isArray(existing) && existing.length === 0) {
+          // Calculate low_stock_flag and shortage_qty
+          const availableQty = item.availableQty || 0;
+          const reorderLevel = item.reorderLevel || 0;
+          const lowStockFlag = availableQty <= reorderLevel;
+          const shortageQty = availableQty < reorderLevel ? (reorderLevel - availableQty) : 0;
+          const maxStockLevel = item.maxStockLevel || (item.availableQty * 2); // Default to 2x available
+          const suggestedOrderQty = maxStockLevel - availableQty;
+
           await connection.execute(
             `INSERT INTO inventory (
               material_code, material_description, category, available_qty,
-              reorder_level, unit_of_measure, supplier_name, lead_time_days,
-              cost_per_unit, updated_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              reorder_level, max_stock_level, unit_of_measure, consumption_rate,
+              low_stock_flag, shortage_qty, suggested_order_qty,
+              supplier_name, lead_time_days, cost_per_unit, updated_by
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               item.materialCode,
               item.materialDescription,
               item.category,
-              item.availableQty,
-              item.reorderLevel,
+              availableQty,
+              reorderLevel,
+              maxStockLevel,
               item.unitOfMeasure,
+              item.consumptionRate || null,
+              lowStockFlag,
+              shortageQty,
+              suggestedOrderQty > 0 ? suggestedOrderQty : null,
               item.supplierName,
               item.leadTimeDays,
               item.costPerUnit,
@@ -203,13 +224,19 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// Allow GET for browser access
+// Allow GET for browser access (with authentication)
 export async function GET(request: NextRequest) {
+  // Verify authentication
+  const user = authenticate(request);
+  if (!user) {
+    return unauthorizedResponse();
+  }
+
   const tenantId = request.nextUrl.searchParams.get('tenantId');
   if (!tenantId) {
     return NextResponse.json({
       success: false,
-      message: 'Tenant ID is required as query parameter',
+      message: 'Tenant ID is required as query parameter (e.g., ?tenantId=TNT-001)',
     }, { status: 400 });
   }
 
