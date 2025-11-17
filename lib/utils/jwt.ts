@@ -23,12 +23,24 @@ export function generateToken(payload: JWTPayload): string {
 // Verify JWT token
 export function verifyToken(token: string): JWTPayload | null {
   try {
+    if (!JWT_SECRET) {
+      console.error('[JWT] JWT_SECRET is not configured');
+      return null;
+    }
+
     const decoded = jwt.verify(token, JWT_SECRET, {
       issuer: 'wondersys-erp',
     }) as JWTPayload;
+    
     return decoded;
-  } catch (error) {
-    console.error('JWT verification failed:', error);
+  } catch (error: any) {
+    if (error.name === 'TokenExpiredError') {
+      console.warn('[JWT] Token expired');
+    } else if (error.name === 'JsonWebTokenError') {
+      console.warn('[JWT] Invalid token:', error.message);
+    } else {
+      console.error('[JWT] Verification failed:', error);
+    }
     return null;
   }
 }

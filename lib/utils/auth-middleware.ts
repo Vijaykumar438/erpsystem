@@ -7,14 +7,33 @@ export interface AuthenticatedRequest extends NextRequest {
 
 // Verify authentication and return user payload
 export function authenticate(request: NextRequest): JWTPayload | null {
-  const authHeader = request.headers.get('Authorization');
-  const token = extractToken(authHeader);
-  
-  if (!token) {
+  try {
+    const authHeader = request.headers.get('Authorization');
+    
+    if (!authHeader) {
+      console.warn('[Auth] No Authorization header found');
+      return null;
+    }
+    
+    const token = extractToken(authHeader);
+    
+    if (!token) {
+      console.warn('[Auth] No token found in Authorization header');
+      return null;
+    }
+
+    const payload = verifyToken(token);
+    
+    if (!payload) {
+      console.warn('[Auth] Token verification failed');
+      return null;
+    }
+
+    return payload;
+  } catch (error) {
+    console.error('[Auth] Authentication error:', error);
     return null;
   }
-
-  return verifyToken(token);
 }
 
 // Create unauthorized response
