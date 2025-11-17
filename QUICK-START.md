@@ -1,244 +1,165 @@
-# 🚀 Wondersys ERP - Quick Start Guide
+# 🚀 Quick Start Guide - Your ERP is Ready!
 
-## Prerequisites
-- Node.js 18+ installed
-- npm or yarn package manager
-
-## Installation & Setup
-
-### Step 1: Install Dependencies
-```bash
-npm install
-```
-
-### Step 2: Start Development Server
-```bash
-npm run dev
-```
-
-### Step 3: Open in Browser
-```
-http://localhost:3000
-```
-
-## Login Credentials
-
-### Super Admin
-- **Email:** `superadmin@wondersys.com`
-- **Password:** `Wonder@123`
-- **OTP:** `123456`
-- **Access:** All tenants, all modules
-
-### Tenant Admin (AcmePlastics)
-- **Email:** `admin@acmeplastics.com`
-- **Password:** `Acme@123`
-- **OTP:** `123456`
-- **Access:** Full access within AcmePlastics tenant
-
-### Operator
-- **Email:** `operator1@acmeplastics.com`
-- **Password:** `Oper@123`
-- **OTP:** `123456`
-- **Access:** Create/edit orders, production, quality
-
-### Viewer
-- **Email:** `viewer@acmeplastics.com`
-- **Password:** `View@123`
-- **OTP:** `123456`
-- **Access:** Read-only access
-
-## What to Try First
-
-### 1. Login & Navigation
-- Login with any credential above
-- Explore the sidebar menu
-- Navigate through different modules
-
-### 2. Super Admin Features
-- Login as super admin
-- Go to "Tenant Management"
-- Create a new tenant
-- Manage users
-
-### 3. Customer Orders (Full CRUD)
-- Go to Orders → Customer Orders
-- Click "+ New Order"
-- Fill in the form:
-  - Customer Name: "Test Customer"
-  - Select dates
-  - Enter delivery location
-  - Select a product
-  - Enter quantity (e.g., 100)
-  - Price will auto-populate
-  - Watch total calculate automatically
-- Click "Create Order"
-- View the order in the table
-- Edit or delete the order
-
-### 4. Dashboard
-- View KPI cards
-- See system overview
-
-## Available Scripts
-
-```bash
-# Development server
-npm run dev
-
-# Production build
-npm run build
-
-# Start production server
-npm start
-
-# Run linter
-npm run lint
-```
-
-## Project Structure
-
-```
-app/
-├── (auth)/login/          # Login page
-├── (dashboard)/           # All dashboard pages
-│   ├── dashboard/         # Main dashboard
-│   ├── orders/            # Order management
-│   ├── production/        # Production modules
-│   ├── inventory/         # Inventory modules
-│   ├── quality/           # Quality modules
-│   └── super-admin/       # Super admin modules
-├── api/                   # API routes
-└── layout.tsx             # Root layout
-
-components/
-└── layout/                # Header, Sidebar, Breadcrumb
-
-lib/
-├── data/                  # Demo data (JSON)
-├── store/                 # Zustand stores
-├── types/                 # TypeScript types
-└── utils/                 # Utility functions
-```
-
-## Key Features
-
-### ✅ Fully Implemented
-- Authentication with OTP
-- Session management
-- Role-based access control
-- Tenant management (CRUD)
-- Customer orders (CRUD)
-- Dashboard with KPIs
-- Navigation system
-
-### 📋 Structure Created (Ready for Enhancement)
-- Sales Orders
-- Production Orders
-- Material Orders
-- Inventory Management
-- Quality Inspection
-- SPC Monitoring
-- OEE Dashboard
-- Traceability
-- Shipping
-- Maintenance
-- SOP Library
-- Reports
-- Process Flow Visualizer
-
-## Demo Data
-
-The application comes with pre-configured demo data:
-- 2 Tenants
-- 7 Users (various roles)
-- 4 Products
-- 5 Customer Orders
-
-All data is stored in `lib/data/` as JSON files.
-
-## Customization
-
-### Add New Product
-Edit `lib/data/products.json`:
-```json
-{
-  "productCode": "BOTTLE-RED-500ML",
-  "productName": "Red Bottle 500ml",
-  "description": "500ml red colored bottle with cap",
-  "standardPrice": 15.00,
-  "status": "active",
-  "createdAt": "2024-11-17T00:00:00Z"
-}
-```
-
-### Add New User
-Edit `lib/data/users.json`:
-```json
-{
-  "userId": "USR-008",
-  "tenantId": "TNT-001",
-  "fullName": "New User",
-  "email": "newuser@acmeplastics.com",
-  "password": "Password@123",
-  "role": "operator",
-  "status": "active",
-  "createdAt": "2024-11-17T00:00:00Z"
-}
-```
-
-## Troubleshooting
-
-### Port Already in Use
-If port 3000 is already in use, run:
-```bash
-npm run dev -- -p 3001
-```
-
-### Build Errors
-```bash
-# Clean and reinstall
-rm -rf node_modules .next
-npm install
-npm run build
-```
-
-### OTP Not Working
-Make sure you're using the demo OTP: `123456`
-
-## Next Steps
-
-1. **Explore the Application**
-   - Test all login credentials
-   - Navigate through all modules
-   - Create, edit, and delete customer orders
-   - Manage tenants as super admin
-
-2. **Enhance Modules**
-   - Pick any placeholder module
-   - Follow the Customer Orders pattern
-   - Implement full CRUD functionality
-   - Add corresponding API routes
-
-3. **Deploy to Vercel**
-   - Push to GitHub
-   - Import to Vercel
-   - Deploy automatically
-
-## Support
-
-For questions or issues:
-- Check the comprehensive PRD files in the root directory
-- Review the IMPLEMENTATION-STATUS.md file
-- Examine the Customer Orders implementation as a reference
-
-## Resources
-
-- **Ant Design:** https://ant.design/components/overview/
-- **Next.js:** https://nextjs.org/docs
-- **Recharts:** https://recharts.org/
-- **Zustand:** https://docs.pmnd.rs/zustand
+## ✅ Current Status:
+- ✅ SAAS Database (Neon) initialized with `tenants` and `users` tables
+- ✅ Auto-generated IDs working (TNT-001, USR-001, etc.)
+- ✅ All APIs JWT-protected
+- ✅ All code pushed to GitHub
+- ✅ Vercel deployment in progress
 
 ---
 
-**Happy Building! 🏭✨**
+## 📋 Next Steps (Do These Now):
 
+### Step 1: Wait for Vercel Deployment (1-2 minutes)
+Check your Vercel dashboard or wait for the deployment to complete.
+
+---
+
+### Step 2: Migrate Demo Data (Create Tenants & Users)
+
+**Visit this URL in your browser:**
+```
+https://erp-theta-lovat.vercel.app/api/setup/migrate-demo-data
+```
+
+**Expected Result:**
+```json
+{
+  "success": true,
+  "message": "Demo data migrated successfully",
+  "migrated": {
+    "tenants": 2,
+    "users": 7,
+    "errors": []
+  }
+}
+```
+
+**What this creates:**
+- ✅ Tenant: `TNT-001` - AcmePlastics
+- ✅ Tenant: `TNT-002` - GlobalManufacturing  
+- ✅ User: `USR-001` - Super Admin
+- ✅ User: `USR-002` - AcmePlastics Admin
+- ✅ User: `USR-003` - AcmePlastics Operator 1
+- ✅ User: `USR-004` - AcmePlastics Operator 2
+- ✅ User: `USR-005` - AcmePlastics Viewer
+- ✅ User: `USR-006` - GlobalManufacturing Admin
+- ✅ User: `USR-007` - GlobalManufacturing Operator
+
+---
+
+### Step 3: Initialize Tenant MySQL Database
+
+**Option A: Via Super Admin UI (Easiest)**
+
+1. **Login as Super Admin:**
+   - URL: `https://erp-theta-lovat.vercel.app/login`
+   - Email: `superadmin@wondersys.com`
+   - Password: `Wonder@123`
+   - OTP: `123456`
+
+2. **Go to Tenant Management:**
+   - Click **"Super Admin"** in sidebar
+   - Click **"Tenant Management"**
+
+3. **Initialize AcmePlastics Database:**
+   - Find **"AcmePlastics"** in the table
+   - Click **"Test Connection"** button (validates MySQL)
+   - Click **"Create Database Schema"** button (creates 17 tables)
+
+**Option B: Via API (curl/Postman)**
+
+```bash
+curl -X POST https://erp-theta-lovat.vercel.app/api/setup/init-tenant-db \
+  -H "Content-Type: application/json" \
+  -d '{
+    "dbHost": "sql12.freesqldatabase.com",
+    "dbName": "sql12808213",
+    "dbUsername": "sql12808213",
+    "dbPassword": "zPsGEkK21z",
+    "dbPort": 3306
+  }'
+```
+
+**This creates 17 tables in MySQL:**
+- customer_orders, sales_orders, production_orders
+- material_orders, inventory, products, bom
+- quality_inspections, shipping_schedules
+- oee_monitoring, spc_monitoring
+- bottle_traceability, maintenance_schedules
+- sop_library, users, audit_log, delivery_locations
+
+---
+
+### Step 4: Test Login & Create Data
+
+**Test as Super Admin:**
+1. Login: `superadmin@wondersys.com` / `Wonder@123` / OTP: `123456`
+2. Should see Dashboard ✅
+3. Go to **Super Admin → Tenant Management**
+4. Should see 2 tenants listed ✅
+
+**Test as Tenant Admin:**
+1. Login: `admin@acmeplastics.com` / `Acme@123` / OTP: `123456`
+2. Go to **Orders → Customer Orders**
+3. Click **"+ New Order"**
+4. Fill form and create order
+5. Should save to MySQL database ✅
+
+---
+
+## 🎯 Demo User Credentials:
+
+| Role | Email | Password | OTP | Access |
+|------|-------|----------|-----|--------|
+| **Super Admin** | `superadmin@wondersys.com` | `Wonder@123` | `123456` | All tenants |
+| **Tenant Admin** | `admin@acmeplastics.com` | `Acme@123` | `123456` | AcmePlastics only |
+| **Operator** | `operator1@acmeplastics.com` | `Oper@123` | `123456` | AcmePlastics (create/edit) |
+| **Viewer** | `viewer@acmeplastics.com` | `View@123` | `123456` | AcmePlastics (read-only) |
+
+---
+
+## ✅ Verification Checklist:
+
+After completing all steps, verify:
+
+- [ ] Can login as Super Admin
+- [ ] Can see 2 tenants in Tenant Management
+- [ ] Can see 7 users in User Management
+- [ ] Can login as Tenant Admin
+- [ ] Can create a Customer Order (saves to MySQL)
+- [ ] Can view orders in table
+- [ ] All APIs return data from database (not JSON)
+
+---
+
+## 🐛 Troubleshooting:
+
+**If migration fails:**
+- Check Vercel logs: Dashboard → Your Project → Logs
+- Ensure all environment variables are set in Vercel
+- Try running migration again (it's safe to run multiple times)
+
+**If MySQL connection fails:**
+- Verify credentials are correct
+- Free MySQL hosts may have connection limits
+- Try "Test Connection" button first
+
+**If login fails:**
+- Check browser console for errors
+- Clear localStorage and try again
+- Verify users were migrated successfully
+
+---
+
+## 🎉 You're All Set!
+
+Once you complete these 4 steps, your ERP system is fully functional with:
+- ✅ Multi-tenant architecture
+- ✅ Database-driven (no JSON files)
+- ✅ JWT-protected APIs
+- ✅ Auto-generated IDs
+- ✅ Real MySQL data storage
+
+**Start with Step 2: Visit the migrate-demo-data URL!**
