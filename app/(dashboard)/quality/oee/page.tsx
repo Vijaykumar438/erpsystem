@@ -11,6 +11,8 @@ import {
 } from '@ant-design/icons';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import { OEE, ProductionOrder, Product } from '@/lib/types';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 export default function OEEDashboardPage() {
   const [oeeData, setOeeData] = useState<OEE[]>([]);
@@ -18,17 +20,22 @@ export default function OEEDashboardPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedLine, setSelectedLine] = useState<string>('all');
   const [loading, setLoading] = useState(false);
+  const { tenantId, isLoading: tenantLoading } = useTenantId();
 
   useEffect(() => {
-    fetchOEEData();
-    fetchProductionOrders();
-    fetchProducts();
-  }, []);
+    if (!tenantLoading && tenantId) {
+      fetchOEEData();
+      fetchProductionOrders();
+      fetchProducts();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
 
   const fetchOEEData = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const response = await fetch('/api/quality/oee');
+      const response = await api.get(`/api/quality/oee?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setOeeData(data.data || []);
@@ -41,8 +48,9 @@ export default function OEEDashboardPage() {
   };
 
   const fetchProductionOrders = async () => {
+    if (!tenantId) return;
     try {
-      const response = await fetch('/api/production/orders');
+      const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setProductionOrders(data.data || []);
@@ -53,8 +61,9 @@ export default function OEEDashboardPage() {
   };
 
   const fetchProducts = async () => {
+    if (!tenantId) return;
     try {
-      const response = await fetch('/api/products');
+      const response = await api.get(`/api/products?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setProducts(data.data || []);

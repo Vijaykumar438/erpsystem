@@ -147,20 +147,24 @@ export default function MaterialOrdersPage() {
   };
 
   const handleIssue = async (order: MaterialOrder) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
     try {
-      const response = await fetch(`/api/production/material-orders/${order.materialOrderId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          quantityIssued: order.quantityRequired,
-          issueDate: new Date().toISOString(),
-          status: 'issued',
-        }),
+      const response = await api.put(`/api/production/material-orders/${order.materialOrderId}?tenantId=${tenantId}`, {
+        tenantId,
+        quantityIssued: order.quantityRequired,
+        issueDate: new Date().toISOString(),
+        status: 'issued',
       });
       const data = await response.json();
       if (data.success) {
         message.success('Material issued successfully');
         fetchOrders();
+      } else {
+        message.error(data.message || 'Failed to issue material');
       }
     } catch (error) {
       message.error('Failed to issue material');

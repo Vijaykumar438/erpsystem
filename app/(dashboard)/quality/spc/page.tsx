@@ -12,20 +12,27 @@ import {
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from 'recharts';
 import dayjs from 'dayjs';
 import { SPC } from '@/lib/types';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 export default function SPCMonitoringPage() {
   const [spcData, setSpcData] = useState<SPC[]>([]);
   const [selectedParameter, setSelectedParameter] = useState<string>('PARAM-001');
   const [loading, setLoading] = useState(false);
+  const { tenantId, isLoading: tenantLoading } = useTenantId();
 
   useEffect(() => {
-    fetchSPCData();
-  }, []);
+    if (!tenantLoading && tenantId) {
+      fetchSPCData();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
 
   const fetchSPCData = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const response = await fetch('/api/quality/spc');
+      const response = await api.get(`/api/quality/spc?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setSpcData(data.data || []);

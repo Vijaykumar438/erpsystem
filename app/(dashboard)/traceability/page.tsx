@@ -12,6 +12,8 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { BottleTraceability } from '@/lib/types';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 const { Search } = Input;
 
@@ -19,14 +21,19 @@ export default function TraceabilityPage() {
   const [allBottles, setAllBottles] = useState<BottleTraceability[]>([]);
   const [selectedBottle, setSelectedBottle] = useState<BottleTraceability | null>(null);
   const [loading, setLoading] = useState(false);
+  const { tenantId, isLoading: tenantLoading } = useTenantId();
 
   useEffect(() => {
-    fetchBottles();
-  }, []);
+    if (!tenantLoading && tenantId) {
+      fetchBottles();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
 
   const fetchBottles = async () => {
+    if (!tenantId) return;
     try {
-      const response = await fetch('/api/traceability');
+      const response = await api.get(`/api/traceability?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setAllBottles(data.data || []);
