@@ -140,17 +140,35 @@ export default function DashboardPage() {
       const dateStr = date.format('YYYY-MM-DD');
       const dateLabel = date.format('MMM DD');
       
-      // Filter production orders for this date
-      const ordersForDate = productionOrders.filter(po => {
-        const orderDate = dayjs(po.startDate || po.createdAt).format('YYYY-MM-DD');
-        return orderDate === dateStr;
+      // For planned: Include orders that were planned/active on this date
+      const plannedOrders = productionOrders.filter(po => {
+        const startDate = po.startDate ? dayjs(po.startDate).format('YYYY-MM-DD') : null;
+        const endDate = po.endDate ? dayjs(po.endDate).format('YYYY-MM-DD') : null;
+        const createdDate = po.createdAt ? dayjs(po.createdAt).format('YYYY-MM-DD') : null;
+        
+        // Include if order was active on this date (between start and end, or created on this date)
+        return (startDate && dateStr >= startDate && (!endDate || dateStr <= endDate)) ||
+               (!startDate && createdDate === dateStr);
+      });
+      
+      // For produced/good/rejected: Include orders that were completed or had production on this date
+      const productionOrdersForDate = productionOrders.filter(po => {
+        const endDate = po.endDate ? dayjs(po.endDate).format('YYYY-MM-DD') : null;
+        const createdDate = po.createdAt ? dayjs(po.createdAt).format('YYYY-MM-DD') : null;
+        const startDate = po.startDate ? dayjs(po.startDate).format('YYYY-MM-DD') : null;
+        
+        // Include if order ended on this date, or if it's in progress and started on/before this date
+        return endDate === dateStr || 
+               (po.status === 'completed' && endDate === dateStr) ||
+               (po.status === 'in_progress' && startDate && dateStr >= startDate) ||
+               (!endDate && createdDate === dateStr);
       });
       
       // Calculate totals for this date
-      const planned = ordersForDate.reduce((sum, po) => sum + (po.plannedQty || 0), 0);
-      const produced = ordersForDate.reduce((sum, po) => sum + (po.producedQty || 0), 0);
-      const good = ordersForDate.reduce((sum, po) => sum + (po.goodCount || 0), 0);
-      const rejected = ordersForDate.reduce((sum, po) => sum + (po.rejectCount || 0), 0);
+      const planned = plannedOrders.reduce((sum, po) => sum + (po.plannedQty || 0), 0);
+      const produced = productionOrdersForDate.reduce((sum, po) => sum + (po.producedQty || 0), 0);
+      const good = productionOrdersForDate.reduce((sum, po) => sum + (po.goodCount || 0), 0);
+      const rejected = productionOrdersForDate.reduce((sum, po) => sum + (po.rejectCount || 0), 0);
       
       return {
         date: dateLabel,
