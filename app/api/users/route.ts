@@ -1,30 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
-import usersData from '@/lib/data/users.json';
-import { User } from '@/lib/types';
+import { saasDb } from '@/lib/db/saas-db';
 
-// In-memory storage for demo
-let users: User[] = [...usersData] as User[];
+const useDatabase = process.env.POSTGRES_URL ? true : false;
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    if (!useDatabase) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const tenantId = request.nextUrl.searchParams.get('tenantId');
+    const users = await saasDb.getUsers(tenantId || undefined);
+
     return NextResponse.json({
       success: true,
       data: users,
+      source: 'database',
     });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'Failed to fetch users' },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to fetch users',
+    }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
+    if (!useDatabase) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
     const body = await request.json();
 
     // Check for duplicate email
-    if (users.find((u) => u.email === body.email)) {
+    const existing = await saasDb.getUserByEmail(body.email);
+    if (existing) {
       return NextResponse.json(
         { success: false, message: 'Email already exists' },
         { status: 409 }
@@ -32,32 +49,30 @@ export async function POST(request: NextRequest) {
     }
 
     // Generate user ID
-    const userId = `USR-${String(users.length + 1).padStart(3, '0')}`;
+    const allUsers = await saasDb.getUsers();
+    const userId = `USR-${String(allUsers.length + 1).padStart(3, '0')}`;
 
-    const newUser: User = {
-      userId: userId,
-      tenantId: body.tenantId,
+    const newUser = await saasDb.createUser({
+      userId,
+      tenantId: body.tenantId || null,
       fullName: body.fullName,
       email: body.email,
       password: body.password,
       role: body.role,
       status: body.status || 'active',
-      createdAt: new Date().toISOString(),
-    };
-
-    users.push(newUser);
+    });
 
     return NextResponse.json({
       success: true,
       data: newUser,
       message: 'User created successfully',
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Create user error:', error);
-    return NextResponse.json(
-      { success: false, message: 'Failed to create user' },
-      { status: 500 }
-    );
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to create user',
+    }, { status: 500 });
   }
 }
 

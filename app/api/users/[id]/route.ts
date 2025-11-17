@@ -1,40 +1,40 @@
 import { NextRequest, NextResponse } from 'next/server';
-import usersData from '@/lib/data/users.json';
-import { User } from '@/lib/types';
+import { saasDb } from '@/lib/db/saas-db';
 
-// In-memory storage for demo
-let users: User[] = [...usersData] as User[];
+const useDatabase = process.env.POSTGRES_URL ? true : false;
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
+    if (!useDatabase) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
     const body = await request.json();
-    const index = users.findIndex((u) => u.userId === params.id);
-    
-    if (index === -1) {
+    const updated = await saasDb.updateUser(params.id, body);
+
+    if (!updated) {
       return NextResponse.json(
         { success: false, message: 'User not found' },
         { status: 404 }
       );
     }
 
-    users[index] = {
-      ...users[index],
-      ...body,
-    };
-
     return NextResponse.json({
       success: true,
-      data: users[index],
+      data: updated,
       message: 'User updated successfully',
     });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'Failed to update user' },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to update user',
+    }, { status: 500 });
   }
 }
 
@@ -43,26 +43,24 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
-    const index = users.findIndex((u) => u.userId === params.id);
-    
-    if (index === -1) {
-      return NextResponse.json(
-        { success: false, message: 'User not found' },
-        { status: 404 }
-      );
+    if (!useDatabase) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
     }
 
-    users = users.filter((u) => u.userId !== params.id);
+    await saasDb.deleteUser(params.id);
 
     return NextResponse.json({
       success: true,
       message: 'User deleted successfully',
     });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'Failed to delete user' },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to delete user',
+    }, { status: 500 });
   }
 }
 

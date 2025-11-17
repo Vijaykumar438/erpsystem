@@ -85,16 +85,16 @@ export const saasDb = {
   updateTenant: async (tenantId: string, updates: any) => {
     const result = await sql`
       UPDATE tenants SET
-        tenant_name = COALESCE(${updates.tenantName}, tenant_name),
-        email = COALESCE(${updates.email}, email),
-        contact_person = COALESCE(${updates.contactPerson}, contact_person),
-        phone = COALESCE(${updates.phone}, phone),
-        db_host = COALESCE(${updates.dbHost}, db_host),
-        db_name = COALESCE(${updates.dbName}, db_name),
-        db_username = COALESCE(${updates.dbUsername}, db_username),
-        db_password = COALESCE(${updates.dbPassword}, db_password),
-        db_port = COALESCE(${updates.dbPort}, db_port),
-        status = COALESCE(${updates.status}, status),
+        tenant_name = ${updates.tenantName},
+        email = ${updates.email},
+        contact_person = ${updates.contactPerson},
+        phone = ${updates.phone},
+        db_host = ${updates.dbHost},
+        db_name = ${updates.dbName},
+        db_username = ${updates.dbUsername},
+        db_password = ${updates.dbPassword},
+        db_port = ${updates.dbPort},
+        status = ${updates.status},
         last_updated = CURRENT_TIMESTAMP
       WHERE tenant_id = ${tenantId}
       RETURNING *
