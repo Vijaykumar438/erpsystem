@@ -49,7 +49,36 @@ https://erp-theta-lovat.vercel.app/api/setup/migrate-demo-data
 
 ---
 
-### Step 3: Initialize Tenant MySQL Database
+### Step 3: Seed Tenant Data (Products & Inventory)
+
+**Visit this URL in your browser (replace TNT-001 with your actual tenant ID):**
+```
+https://erp-theta-lovat.vercel.app/api/setup/seed-tenant-data?tenantId=TNT-001
+```
+
+**What this creates:**
+- ✅ 5 sample products (Orange/Blue/Green/Clear bottles in 500ml and 1000ml)
+- ✅ 4 sample inventory items (PET Resin, Caps, Labels, Ink)
+- ✅ Safe to run multiple times (won't create duplicates)
+
+**Expected Result:**
+```json
+{
+  "success": true,
+  "message": "Tenant data seeded successfully",
+  "seeded": {
+    "products": 5,
+    "inventory": 4,
+    "errors": []
+  }
+}
+```
+
+**Note:** You need to know your tenant ID (TNT-001, TNT-002, etc.). Check it in Super Admin → Tenant Management after migration.
+
+---
+
+### Step 4: Initialize Tenant MySQL Database
 
 **Option A: Via Super Admin UI (Easiest)**
 
@@ -92,7 +121,7 @@ curl -X POST https://erp-theta-lovat.vercel.app/api/setup/init-tenant-db \
 
 ---
 
-### Step 4: Test Login & Create Data
+### Step 5: Test Login & Create Data
 
 **Test as Super Admin:**
 1. Login: `superadmin@wondersys.com` / `Wonder@123` / OTP: `123456`
