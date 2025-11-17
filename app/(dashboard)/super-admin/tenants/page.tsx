@@ -475,6 +475,18 @@ export default function TenantManagementPage() {
                  creatingSchema ? 'Creating Tables...' :
                  'Create Database Schema'}
               </Button>
+
+              <Button
+                type="default"
+                onClick={handleSeedData}
+                loading={seedingData}
+                disabled={schemaStatus !== 'success' || seedStatus === 'success'}
+                className={seedStatus === 'success' ? 'bg-green-500' : ''}
+              >
+                {seedStatus === 'success' ? '✅ Data Seeded' :
+                 seedingData ? 'Seeding Data...' :
+                 'Seed Initial Data'}
+              </Button>
             </div>
             
             {connectionStatus === 'success' && (
