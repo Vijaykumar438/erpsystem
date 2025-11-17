@@ -13,6 +13,8 @@ import {
 } from '@ant-design/icons';
 import { Inventory } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantStore } from '@/lib/store/tenantStore';
+import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
 
@@ -23,18 +25,35 @@ export default function InventoryManagementPage() {
   const [editingItem, setEditingItem] = useState<Inventory | null>(null);
   const [form] = Form.useForm();
   const { session } = useAuthStore();
+  const { selectedTenantId } = useTenantStore();
 
   useEffect(() => {
     fetchInventory();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTenantId]); // Re-fetch when tenant changes
 
   const fetchInventory = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/inventory');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) {
+        if (session?.user?.role === 'super_admin') {
+          message.warning('Please select a tenant from the header dropdown');
+        } else {
+          message.error('Tenant ID not found in session');
+        }
+        return;
+      }
+
+      const response = await api.get(`/api/inventory?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setInventory(data.data || []);
+      } else {
+        message.error(data.message || 'Failed to load inventory');
       }
     } catch (error) {
       message.error('Failed to load inventory');
@@ -58,21 +77,29 @@ export default function InventoryManagementPage() {
   const handleSubmit = async (values: any) => {
     setLoading(true);
     try {
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        setLoading(false);
+        return;
+      }
+
       const itemData = {
         ...values,
-        lastUpdated: new Date().toISOString(),
+        tenantId,
         updatedBy: session?.user?.email,
       };
 
       const url = editingItem
-        ? `/api/inventory/${editingItem.materialCode}`
+        ? `/api/inventory/${editingItem.materialCode}?tenantId=${tenantId}`
         : '/api/inventory';
       
-      const response = await fetch(url, {
-        method: editingItem ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(itemData),
-      });
+      const response = editingItem
+        ? await api.put(url, itemData)
+        : await api.post(url, itemData);
 
       const data = await response.json();
       if (data.success) {

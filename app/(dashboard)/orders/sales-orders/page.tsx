@@ -14,6 +14,8 @@ import {
 import dayjs from 'dayjs';
 import { SalesOrder, Product, CustomerOrder } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantStore } from '@/lib/store/tenantStore';
+import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
 
@@ -26,20 +28,37 @@ export default function SalesOrdersPage() {
   const [editingOrder, setEditingOrder] = useState<SalesOrder | null>(null);
   const [form] = Form.useForm();
   const { session } = useAuthStore();
+  const { selectedTenantId } = useTenantStore();
 
   useEffect(() => {
     fetchOrders();
     fetchProducts();
     fetchCustomerOrders();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTenantId]); // Re-fetch when tenant changes
 
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/orders/sales-orders');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) {
+        if (session?.user?.role === 'super_admin') {
+          message.warning('Please select a tenant from the header dropdown');
+        } else {
+          message.error('Tenant ID not found in session');
+        }
+        return;
+      }
+
+      const response = await api.get(`/api/orders/sales-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setOrders(data.data || []);
+      } else {
+        message.error(data.message || 'Failed to load sales orders');
       }
     } catch (error) {
       message.error('Failed to load sales orders');
@@ -50,7 +69,13 @@ export default function SalesOrdersPage() {
 
   const fetchProducts = async () => {
     try {
-      const response = await fetch('/api/products');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) return;
+
+      const response = await api.get(`/api/products?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setProducts(data.data || []);
@@ -62,7 +87,13 @@ export default function SalesOrdersPage() {
 
   const fetchCustomerOrders = async () => {
     try {
-      const response = await fetch('/api/orders/customer-orders');
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) return;
+
+      const response = await api.get(`/api/orders/customer-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         // Only show approved or in_production customer orders
@@ -99,9 +130,16 @@ export default function SalesOrdersPage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const response = await fetch(`/api/orders/sales-orders/${order.salesOrderId}`, {
-            method: 'DELETE',
-          });
+          const tenantId = session?.user?.role === 'super_admin' 
+            ? selectedTenantId 
+            : session?.user?.tenantId;
+          
+          if (!tenantId) {
+            message.error('Please select a tenant');
+            return;
+          }
+
+          const response = await api.delete(`/api/orders/sales-orders/${order.salesOrderId}?tenantId=${tenantId}`);
           const data = await response.json();
           if (data.success) {
             message.success('Sales order deleted successfully');
@@ -119,21 +157,30 @@ export default function SalesOrdersPage() {
   const handleSubmit = async (values: any) => {
     setLoading(true);
     try {
+      const tenantId = session?.user?.role === 'super_admin' 
+        ? selectedTenantId 
+        : session?.user?.tenantId;
+      
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        setLoading(false);
+        return;
+      }
+
       const orderData = {
         ...values,
+        tenantId,
         dueDate: values.dueDate.toISOString(),
         createdBy: session?.user?.email,
       };
 
       const url = editingOrder
-        ? `/api/orders/sales-orders/${editingOrder.salesOrderId}`
+        ? `/api/orders/sales-orders/${editingOrder.salesOrderId}?tenantId=${tenantId}`
         : '/api/orders/sales-orders';
       
-      const response = await fetch(url, {
-        method: editingOrder ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderData),
-      });
+      const response = editingOrder
+        ? await api.put(url, orderData)
+        : await api.post(url, orderData);
 
       const data = await response.json();
       if (data.success) {
