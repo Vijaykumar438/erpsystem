@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Progress, Card, Statistic, Row, Col } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Progress, Card, Statistic, Row, Col, Checkbox, AutoComplete } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   PlusOutlined,
@@ -20,6 +20,7 @@ export default function QualityInspectionPage() {
   const [inspections, setInspections] = useState<Quality[]>([]);
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [bottleIds, setBottleIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
@@ -45,9 +46,23 @@ export default function QualityInspectionPage() {
       fetchInspections();
       fetchProductionOrders();
       fetchProducts();
+      fetchBottleIds();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId, tenantLoading]);
+
+  const fetchBottleIds = async () => {
+    if (!tenantId) return;
+    try {
+      const response = await api.get(`/api/traceability?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        setBottleIds((data.data || []).map((b: any) => b.bottleId));
+      }
+    } catch (error) {
+      console.error('Failed to load bottle IDs');
+    }
+  };
 
   useEffect(() => {
     form.setFieldsValue({ 
@@ -373,6 +388,20 @@ export default function QualityInspectionPage() {
             />
           </Form.Item>
 
+          <Form.Item
+            name="bottleId"
+            label="Bottle ID (Optional)"
+            tooltip="For bottle-level inspection tracking"
+          >
+            <AutoComplete
+              placeholder="Enter or select bottle ID"
+              options={bottleIds.map(id => ({ value: id }))}
+              filterOption={(inputValue, option) =>
+                option!.value.toUpperCase().indexOf(inputValue.toUpperCase()) !== -1
+              }
+            />
+          </Form.Item>
+
           <Space className="w-full" size="large">
             <Form.Item
               name="inspectionDate"
@@ -453,6 +482,11 @@ export default function QualityInspectionPage() {
                   </Form.Item>
                 </Col>
                 <Col span={12}>
+                  <Form.Item name="visualDefectsText" label="Visual Defects Description" className="mb-2">
+                    <Input placeholder="Describe visual defects" />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
                   <Form.Item name="dimensionIssues" label="Dimension Issues" className="mb-2">
                     <InputNumber className="w-full" min={0} max={failed} />
                   </Form.Item>
@@ -468,6 +502,15 @@ export default function QualityInspectionPage() {
                   </Form.Item>
                 </Col>
                 <Col span={12}>
+                  <Form.Item name="capTightness" label="Cap Tightness" className="mb-2">
+                    <Select placeholder="Select result">
+                      <Select.Option value="Pass">Pass</Select.Option>
+                      <Select.Option value="Fail">Fail</Select.Option>
+                      <Select.Option value="Marginal">Marginal</Select.Option>
+                    </Select>
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
                   <Form.Item name="labelIssues" label="Label Issues" className="mb-2">
                     <InputNumber className="w-full" min={0} max={failed} />
                   </Form.Item>
@@ -479,9 +522,24 @@ export default function QualityInspectionPage() {
                 </Col>
               </Row>
 
+              <Space className="w-full" size="large">
+                <Form.Item name="ballCount" label="Ball Count" className="flex-1">
+                  <InputNumber className="w-full" min={0} placeholder="Number of balls" />
+                </Form.Item>
+                <Form.Item name="ballColorMatch" valuePropName="checked" className="flex-1" style={{ marginTop: 32 }}>
+                  <Checkbox>Ball Color Match</Checkbox>
+                </Form.Item>
+                <Form.Item name="leakTest" label="Leak Test" className="flex-1">
+                  <Select placeholder="Select result">
+                    <Select.Option value="Pass">Pass</Select.Option>
+                    <Select.Option value="Fail">Fail</Select.Option>
+                  </Select>
+                </Form.Item>
+              </Space>
+
               {otherDefects > 0 && (
                 <Form.Item name="otherDescription" label="Other Defects Description">
-                  <Input placeholder="Specify other defects" />
+                  <TextArea rows={2} placeholder="Specify other defects" />
                 </Form.Item>
               )}
             </div>
@@ -494,16 +552,45 @@ export default function QualityInspectionPage() {
             <TextArea rows={3} placeholder="Inspection remarks and observations" />
           </Form.Item>
 
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="inspectionResult"
+              label="Inspection Result"
+              className="flex-1"
+            >
+              <Select placeholder="Select result">
+                <Select.Option value="Pass">Pass</Select.Option>
+                <Select.Option value="Fail">Fail</Select.Option>
+                <Select.Option value="Conditional">Conditional</Select.Option>
+              </Select>
+            </Form.Item>
+
+            <Form.Item
+              name="disposition"
+              label="Disposition"
+              rules={[{ required: true }]}
+              className="flex-1"
+            >
+              <Select>
+                <Select.Option value="accept">Accept Batch</Select.Option>
+                <Select.Option value="conditional_accept">Conditional Accept</Select.Option>
+                <Select.Option value="reject">Reject Batch</Select.Option>
+              </Select>
+            </Form.Item>
+          </Space>
+
           <Form.Item
-            name="disposition"
-            label="Disposition"
-            rules={[{ required: true }]}
+            name="rejectionReason"
+            label="Rejection Reason (if rejected)"
           >
-            <Select>
-              <Select.Option value="accept">Accept Batch</Select.Option>
-              <Select.Option value="conditional_accept">Conditional Accept</Select.Option>
-              <Select.Option value="reject">Reject Batch</Select.Option>
-            </Select>
+            <TextArea rows={2} placeholder="Specify reason for rejection" />
+          </Form.Item>
+
+          <Form.Item
+            name="approvedForShipping"
+            valuePropName="checked"
+          >
+            <Checkbox>Approved for Shipping</Checkbox>
           </Form.Item>
 
           <Form.Item className="mb-0 mt-6">

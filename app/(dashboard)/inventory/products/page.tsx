@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Tabs, Card } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Tabs, Card, DatePicker, Checkbox } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   PlusOutlined,
@@ -10,6 +10,7 @@ import {
   AppstoreAddOutlined,
 } from '@ant-design/icons';
 import { Product, BOM, Inventory } from '@/lib/types';
+import dayjs from 'dayjs';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 
@@ -164,11 +165,22 @@ export default function ProductMasterPage() {
     }
 
     try {
-      const response = await api.post('/api/bom', {
+      const product = products.find(p => p.productCode === selectedProduct);
+      const bomData = {
         tenantId,
         productCode: selectedProduct,
-        ...values,
-      });
+        productDescription: product?.productName || product?.description,
+        materialCode: values.materialCode,
+        componentDescription: values.componentDescription,
+        quantityPerUnit: values.quantityPerUnit,
+        recipeId: values.recipeId || null,
+        effectiveDate: values.effectiveDate ? values.effectiveDate.format('YYYY-MM-DD') : null,
+        expiryDate: values.expiryDate ? values.expiryDate.format('YYYY-MM-DD') : null,
+        isActive: values.isActive !== undefined ? values.isActive : true,
+        createdBy: session?.user?.email,
+      };
+
+      const response = await api.post('/api/bom', bomData);
 
       const data = await response.json();
       if (data.success) {
@@ -177,6 +189,9 @@ export default function ProductMasterPage() {
         fetchBOMs();
       } else {
         message.error(data.message || 'Failed to add BOM item');
+        if (data.conflictingRecipes) {
+          message.warning('Overlapping active recipe detected. Please adjust dates or deactivate existing recipe.');
+        }
       }
     } catch (error) {
       message.error('Failed to add BOM item');
@@ -275,22 +290,51 @@ export default function ProductMasterPage() {
 
   const bomColumns: ColumnsType<BOM> = [
     {
+      title: 'Recipe ID',
+      dataIndex: 'recipeId',
+      key: 'recipeId',
+      render: (id) => id || '-',
+    },
+    {
       title: 'Material Code',
       dataIndex: 'materialCode',
       key: 'materialCode',
     },
     {
-      title: 'Material Description',
-      key: 'materialDescription',
-      render: (_, record) => {
+      title: 'Component Description',
+      dataIndex: 'componentDescription',
+      key: 'componentDescription',
+      render: (desc, record) => {
         const material = inventory.find(i => i.materialCode === record.materialCode);
-        return material?.materialDescription || record.materialCode;
+        return desc || material?.materialDescription || record.materialCode;
       },
     },
     {
       title: 'Qty Per Unit',
       dataIndex: 'quantityPerUnit',
       key: 'quantityPerUnit',
+    },
+    {
+      title: 'Effective Date',
+      dataIndex: 'effectiveDate',
+      key: 'effectiveDate',
+      render: (date) => date ? dayjs(date).format('MMM DD, YYYY') : '-',
+    },
+    {
+      title: 'Expiry Date',
+      dataIndex: 'expiryDate',
+      key: 'expiryDate',
+      render: (date) => date ? dayjs(date).format('MMM DD, YYYY') : '-',
+    },
+    {
+      title: 'Active',
+      dataIndex: 'isActive',
+      key: 'isActive',
+      render: (active) => (
+        <Tag color={active ? 'green' : 'red'}>
+          {active ? 'ACTIVE' : 'INACTIVE'}
+        </Tag>
+      ),
     },
     {
       title: 'Actions',
@@ -424,36 +468,89 @@ export default function ProductMasterPage() {
           <h3 className="text-lg font-semibold mt-6 mb-4">Add BOM Item</h3>
           <Form
             form={bomForm}
-            layout="inline"
+            layout="vertical"
             onFinish={handleAddBOMItem}
           >
+            <Space className="w-full" size="large">
+              <Form.Item
+                name="materialCode"
+                label="Material"
+                rules={[{ required: true, message: 'Material required' }]}
+                className="flex-1"
+              >
+                <Select
+                  placeholder="Select material"
+                  options={inventory.map(i => ({
+                    value: i.materialCode,
+                    label: `${i.materialDescription} (${i.materialCode})`,
+                  }))}
+                  onChange={(value) => {
+                    const material = inventory.find(i => i.materialCode === value);
+                    if (material) {
+                      bomForm.setFieldsValue({
+                        componentDescription: material.materialDescription,
+                      });
+                    }
+                  }}
+                />
+              </Form.Item>
+
+              <Form.Item
+                name="quantityPerUnit"
+                label="Quantity Per Unit"
+                rules={[{ required: true, message: 'Quantity required' }]}
+                className="flex-1"
+              >
+                <InputNumber
+                  className="w-full"
+                  placeholder="Qty per unit"
+                  min={1}
+                />
+              </Form.Item>
+            </Space>
+
             <Form.Item
-              name="materialCode"
-              rules={[{ required: true, message: 'Material required' }]}
-              style={{ width: '40%' }}
+              name="componentDescription"
+              label="Component Description"
             >
-              <Select
-                placeholder="Select material"
-                options={inventory.map(i => ({
-                  value: i.materialCode,
-                  label: `${i.materialDescription} (${i.materialCode})`,
-                }))}
-              />
+              <Input placeholder="Auto-filled from inventory" />
             </Form.Item>
 
             <Form.Item
-              name="quantityPerUnit"
-              rules={[{ required: true, message: 'Quantity required' }]}
-              style={{ width: '25%' }}
+              name="recipeId"
+              label="Recipe ID"
+              tooltip="Optional: Unique identifier for this recipe version"
             >
-              <InputNumber
-                className="w-full"
-                placeholder="Qty per unit"
-                min={1}
-              />
+              <Input placeholder="e.g., REC-001" />
             </Form.Item>
 
-            <Form.Item>
+            <Space className="w-full" size="large">
+              <Form.Item
+                name="effectiveDate"
+                label="Effective Date"
+                className="flex-1"
+              >
+                <DatePicker className="w-full" placeholder="Start date" />
+              </Form.Item>
+
+              <Form.Item
+                name="expiryDate"
+                label="Expiry Date"
+                className="flex-1"
+              >
+                <DatePicker className="w-full" placeholder="End date (optional)" />
+              </Form.Item>
+            </Space>
+
+            <Form.Item
+              name="isActive"
+              valuePropName="checked"
+              initialValue={true}
+            >
+              <Checkbox>Active Recipe</Checkbox>
+            </Form.Item>
+
+            <Form.Item className="mb-0">
               <Button type="primary" htmlType="submit">
                 Add to BOM
               </Button>

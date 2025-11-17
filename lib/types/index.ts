@@ -51,9 +51,17 @@ export interface Product {
 // BOM
 export interface BOM {
   bomId: number;
+  recipeId?: string;
   productCode: string;
+  productDescription?: string;
   materialCode: string;
+  componentDescription?: string;
   quantityPerUnit: number;
+  effectiveDate?: string;
+  expiryDate?: string;
+  isActive?: boolean;
+  createdBy?: string;
+  totalComponents?: number;
   createdAt: string;
 }
 
