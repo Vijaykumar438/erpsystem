@@ -461,6 +461,14 @@ export default function ProductMasterPage() {
       >
         <div className="mt-4">
           <h3 className="text-lg font-semibold mb-4">Current BOM Items</h3>
+          {inventory.length === 0 && (
+            <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded">
+              <p className="text-sm text-yellow-800">
+                <strong>Note:</strong> No materials found in inventory. Please add materials in{' '}
+                <a href="/inventory/management" className="underline font-semibold">Inventory Management</a> first.
+              </p>
+            </div>
+          )}
           <Table
             columns={bomColumns}
             dataSource={getProductBOMs(selectedProduct || '')}
