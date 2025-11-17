@@ -44,13 +44,15 @@ export async function initSaasDatabase() {
       $$ LANGUAGE plpgsql;
     `;
 
+    // Drop trigger if exists (separate statement)
+    await sql`DROP TRIGGER IF EXISTS tenant_id_trigger ON tenants`;
+    
     // Create trigger for tenant ID generation
     await sql`
-      DROP TRIGGER IF EXISTS tenant_id_trigger ON tenants;
       CREATE TRIGGER tenant_id_trigger
       BEFORE INSERT ON tenants
       FOR EACH ROW
-      EXECUTE FUNCTION generate_tenant_id();
+      EXECUTE FUNCTION generate_tenant_id()
     `;
 
     // Create Users table
@@ -81,13 +83,15 @@ export async function initSaasDatabase() {
       $$ LANGUAGE plpgsql;
     `;
 
+    // Drop trigger if exists (separate statement)
+    await sql`DROP TRIGGER IF EXISTS user_id_trigger ON users`;
+    
     // Create trigger for user ID generation
     await sql`
-      DROP TRIGGER IF EXISTS user_id_trigger ON users;
       CREATE TRIGGER user_id_trigger
       BEFORE INSERT ON users
       FOR EACH ROW
-      EXECUTE FUNCTION generate_user_id();
+      EXECUTE FUNCTION generate_user_id()
     `;
 
     console.log('✅ SAAS database tables initialized');
