@@ -12,6 +12,7 @@ import {
   LockOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useSearchParams } from 'next/navigation';
 import { User } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
 import { api } from '@/lib/utils/api-client';
@@ -23,24 +24,26 @@ export default function UserManagementPage() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [form] = Form.useForm();
   const { session } = useAuthStore();
+  const searchParams = useSearchParams();
+  const tenantIdFromUrl = searchParams.get('tenantId');
 
   useEffect(() => {
     fetchUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [tenantIdFromUrl]);
 
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const response = await api.get('/api/users');
+      // If tenantId is in URL (from tenant management), use it
+      // Otherwise, use session tenantId for non-super-admins
+      const tenantId = tenantIdFromUrl || (session?.user?.role !== 'super_admin' ? session?.user?.tenantId : undefined);
+      const url = tenantId ? `/api/users?tenantId=${tenantId}` : '/api/users';
+      
+      const response = await api.get(url);
       const data = await response.json();
       if (data.success) {
-        // Filter users by tenant (except for super admin)
-        let filteredUsers = data.data || [];
-        if (session?.user?.role !== 'super_admin' && session?.user?.tenantId) {
-          filteredUsers = filteredUsers.filter((u: User) => u.tenantId === session.user.tenantId);
-        }
-        setUsers(filteredUsers);
+        setUsers(data.data || []);
       } else {
         message.error(data.message || 'Failed to load users');
       }

@@ -29,6 +29,10 @@ export default function TenantManagementPage() {
   const [schemaStatus, setSchemaStatus] = useState<'idle' | 'success' | 'failed'>('idle');
   const [seedingData, setSeedingData] = useState(false);
   const [seedStatus, setSeedStatus] = useState<'idle' | 'success' | 'failed'>('idle');
+  const [viewDetailsModalOpen, setViewDetailsModalOpen] = useState(false);
+  const [viewingTenant, setViewingTenant] = useState<Tenant | null>(null);
+  const [testingConnectionFromDropdown, setTestingConnectionFromDropdown] = useState(false);
+  const [connectionTestResult, setConnectionTestResult] = useState<{ status: 'idle' | 'success' | 'failed'; message: string }>({ status: 'idle', message: '' });
   const [form] = Form.useForm();
   const { session } = useAuthStore();
 
@@ -234,12 +238,67 @@ export default function TenantManagementPage() {
     }
   };
 
+  const handleViewDetails = async (tenant: Tenant) => {
+    try {
+      const response = await api.get(`/api/super-admin/tenants/${tenant.tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        setViewingTenant(data.data);
+        setViewDetailsModalOpen(true);
+      } else {
+        message.error(data.message || 'Failed to load tenant details');
+      }
+    } catch (error) {
+      message.error('Failed to load tenant details');
+    }
+  };
+
+  const handleTestConnectionFromDropdown = async (tenant: Tenant) => {
+    if (!tenant.dbHost || !tenant.dbName || !tenant.dbUsername || !tenant.dbPassword) {
+      message.warning('Database credentials not configured for this tenant');
+      return;
+    }
+
+    setTestingConnectionFromDropdown(true);
+    setConnectionTestResult({ status: 'idle', message: '' });
+
+    try {
+      const response = await api.post('/api/setup/test-connection', {
+        dbHost: tenant.dbHost,
+        dbName: tenant.dbName,
+        dbUsername: tenant.dbUsername,
+        dbPassword: tenant.dbPassword,
+        dbPort: tenant.dbPort || 3306,
+      });
+
+      const data = await response.json();
+      
+      if (data.success) {
+        setConnectionTestResult({ status: 'success', message: 'Database connection successful!' });
+        message.success('✅ Database connection successful!');
+      } else {
+        setConnectionTestResult({ status: 'failed', message: data.message || 'Connection failed' });
+        message.error(`❌ Connection failed: ${data.message}`);
+      }
+    } catch (error: any) {
+      setConnectionTestResult({ status: 'failed', message: error.message || 'Connection failed' });
+      message.error('Failed to test connection');
+    } finally {
+      setTestingConnectionFromDropdown(false);
+    }
+  };
+
+  const handleManageUsers = (tenant: Tenant) => {
+    // Navigate to user management page with tenant filter
+    window.location.href = `/user-management?tenantId=${tenant.tenantId}`;
+  };
+
   const getActionMenuItems = (tenant: Tenant): MenuProps['items'] => [
     {
       key: 'view',
       icon: <EyeOutlined />,
       label: 'View Details',
-      onClick: () => message.info('View details coming soon'),
+      onClick: () => handleViewDetails(tenant),
     },
     {
       key: 'edit',
@@ -251,13 +310,13 @@ export default function TenantManagementPage() {
       key: 'users',
       icon: <TeamOutlined />,
       label: 'Manage Users',
-      onClick: () => message.info('User management coming soon'),
+      onClick: () => handleManageUsers(tenant),
     },
     {
       key: 'test',
       icon: <ApiOutlined />,
       label: 'Test DB Connection',
-      onClick: () => message.info('Connection test coming soon'),
+      onClick: () => handleTestConnectionFromDropdown(tenant),
     },
     { type: 'divider' },
     {
@@ -529,6 +588,109 @@ export default function TenantManagementPage() {
             </Space>
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* View Details Modal */}
+      <Modal
+        title="Tenant Details"
+        open={viewDetailsModalOpen}
+        onCancel={() => {
+          setViewDetailsModalOpen(false);
+          setViewingTenant(null);
+        }}
+        footer={[
+          <Button key="close" onClick={() => {
+            setViewDetailsModalOpen(false);
+            setViewingTenant(null);
+          }}>
+            Close
+          </Button>,
+          viewingTenant && (
+            <Button key="edit" type="primary" onClick={() => {
+              setViewDetailsModalOpen(false);
+              handleEdit(viewingTenant);
+            }}>
+              Edit Tenant
+            </Button>
+          ),
+        ]}
+        width={700}
+      >
+        {viewingTenant && (
+          <div className="mt-4">
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-lg font-semibold mb-4">Basic Information</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-sm text-gray-500">Tenant ID</label>
+                    <p className="font-medium">{viewingTenant.tenantId}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-500">Tenant Name</label>
+                    <p className="font-medium">{viewingTenant.tenantName}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-500">Email</label>
+                    <p className="font-medium">{viewingTenant.email}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-500">Contact Person</label>
+                    <p className="font-medium">{viewingTenant.contactPerson || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-500">Phone</label>
+                    <p className="font-medium">{viewingTenant.phone || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-500">Status</label>
+                    <p>
+                      <Tag color={viewingTenant.status === 'active' ? 'green' : 'gray'}>
+                        {viewingTenant.status === 'active' ? '✅ Active' : '⏸️ Inactive'}
+                      </Tag>
+                    </p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-500">Created Date</label>
+                    <p className="font-medium">
+                      {new Date(viewingTenant.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-500">Created By</label>
+                    <p className="font-medium">{viewingTenant.createdBy || 'N/A'}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-4">
+                <h3 className="text-lg font-semibold mb-4">Database Configuration</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-sm text-gray-500">Database Host</label>
+                    <p className="font-medium">{viewingTenant.dbHost || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-500">Database Name</label>
+                    <p className="font-medium">{viewingTenant.dbName || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-500">Database Username</label>
+                    <p className="font-medium">{viewingTenant.dbUsername || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-500">Database Port</label>
+                    <p className="font-medium">{viewingTenant.dbPort || 3306}</p>
+                  </div>
+                  <div className="col-span-2">
+                    <label className="text-sm text-gray-500">Database Password</label>
+                    <p className="font-medium">••••••••</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );
