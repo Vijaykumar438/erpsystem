@@ -23,6 +23,7 @@ const { TextArea } = Input;
 export default function ShippingPage() {
   const [shipments, setShipments] = useState<ShippingSchedule[]>([]);
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([]);
+  const [bottleIds, setBottleIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingShipment, setEditingShipment] = useState<ShippingSchedule | null>(null);
@@ -33,9 +34,23 @@ export default function ShippingPage() {
     if (!tenantLoading && tenantId) {
       fetchShipments();
       fetchSalesOrders();
+      fetchBottleIds();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId, tenantLoading]);
+
+  const fetchBottleIds = async () => {
+    if (!tenantId) return;
+    try {
+      const response = await api.get(`/api/traceability?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        setBottleIds((data.data || []).map((b: any) => b.bottleId));
+      }
+    } catch (error) {
+      console.error('Failed to load bottle IDs');
+    }
+  };
 
   const fetchShipments = async () => {
     if (!tenantId) return;
@@ -83,9 +98,16 @@ export default function ShippingPage() {
 
   const handleEdit = (shipment: ShippingSchedule) => {
     setEditingShipment(shipment);
+    const bottleIdsArray = shipment.bottleIdsShipped 
+      ? (shipment.bottleIdsShipped.includes(',') 
+          ? shipment.bottleIdsShipped.split(',').map(id => id.trim())
+          : [shipment.bottleIdsShipped])
+      : [];
     form.setFieldsValue({
       ...shipment,
       dispatchDate: dayjs(shipment.dispatchDate),
+      expectedDeliveryDate: shipment.expectedDeliveryDate ? dayjs(shipment.expectedDeliveryDate) : null,
+      bottleIdsShipped: bottleIdsArray,
     });
     setModalOpen(true);
   };
@@ -155,6 +177,10 @@ export default function ShippingPage() {
         ...values,
         tenantId,
         dispatchDate: values.dispatchDate.toISOString(),
+        expectedDeliveryDate: values.expectedDeliveryDate ? values.expectedDeliveryDate.toISOString() : null,
+        bottleIdsShipped: Array.isArray(values.bottleIdsShipped) 
+          ? values.bottleIdsShipped.join(',') 
+          : (values.bottleIdsShipped || null),
         createdBy: session?.user?.email,
       };
 
@@ -186,6 +212,8 @@ export default function ShippingPage() {
     if (so) {
       form.setFieldsValue({
         quantity: so.quantity,
+        customerOrderId: so.customerOrderId,
+        productCode: so.productCode,
       });
     }
   };
@@ -255,6 +283,18 @@ export default function ShippingPage() {
       width: 100,
     },
     {
+      title: 'Customer Order',
+      dataIndex: 'customerOrderId',
+      key: 'customerOrderId',
+      render: (id) => id || '-',
+    },
+    {
+      title: 'Product Code',
+      dataIndex: 'productCode',
+      key: 'productCode',
+      render: (code) => code || '-',
+    },
+    {
       title: 'Vehicle',
       dataIndex: 'vehicleNumber',
       key: 'vehicleNumber',
@@ -282,6 +322,31 @@ export default function ShippingPage() {
       key: 'dispatchDate',
       render: (date) => dayjs(date).format('MMM DD, YYYY HH:mm'),
       sorter: (a, b) => new Date(a.dispatchDate).getTime() - new Date(b.dispatchDate).getTime(),
+    },
+    {
+      title: 'Expected Delivery',
+      dataIndex: 'expectedDeliveryDate',
+      key: 'expectedDeliveryDate',
+      render: (date) => date ? dayjs(date).format('MMM DD, YYYY HH:mm') : '-',
+    },
+    {
+      title: 'Bottles Shipped',
+      dataIndex: 'bottleIdsShipped',
+      key: 'bottleIdsShipped',
+      render: (ids) => {
+        if (!ids) return '-';
+        const idArray = ids.includes(',') ? ids.split(',').slice(0, 2) : [ids];
+        return (
+          <Space wrap>
+            {idArray.map((id: string, idx: number) => (
+              <Tag key={idx} color="blue">{id.trim()}</Tag>
+            ))}
+            {ids.includes(',') && ids.split(',').length > 2 && (
+              <Tag>+{ids.split(',').length - 2} more</Tag>
+            )}
+          </Space>
+        );
+      },
     },
     {
       title: 'Status',
@@ -370,13 +435,46 @@ export default function ShippingPage() {
             />
           </Form.Item>
 
-          <Form.Item
-            name="dispatchDate"
-            label="Dispatch Date & Time"
-            rules={[{ required: true, message: 'Dispatch date is required' }]}
-          >
-            <DatePicker showTime className="w-full" />
-          </Form.Item>
+          <Space className="w-full" size="large">
+            <Form.Item
+              label="Customer Order ID"
+              className="flex-1"
+            >
+              <Input 
+                value={form.getFieldValue('customerOrderId') || '-'} 
+                disabled 
+                placeholder="Auto-filled from Sales Order"
+              />
+            </Form.Item>
+            <Form.Item
+              label="Product Code"
+              className="flex-1"
+            >
+              <Input 
+                value={form.getFieldValue('productCode') || '-'} 
+                disabled 
+                placeholder="Auto-filled from Sales Order"
+              />
+            </Form.Item>
+          </Space>
+
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="dispatchDate"
+              label="Dispatch Date & Time"
+              rules={[{ required: true, message: 'Dispatch date is required' }]}
+              className="flex-1"
+            >
+              <DatePicker showTime className="w-full" />
+            </Form.Item>
+            <Form.Item
+              name="expectedDeliveryDate"
+              label="Expected Delivery Date"
+              className="flex-1"
+            >
+              <DatePicker showTime className="w-full" placeholder="Expected delivery" />
+            </Form.Item>
+          </Space>
 
           <h3 className="text-md font-semibold mb-3 mt-6">Vehicle Information</h3>
           
@@ -425,6 +523,22 @@ export default function ShippingPage() {
             ]}
           >
             <InputNumber className="w-full" placeholder="Enter quantity" min={1} />
+          </Form.Item>
+
+          <Form.Item
+            name="bottleIdsShipped"
+            label="Bottle IDs Shipped"
+            tooltip="Enter bottle IDs (comma-separated) or select from traceability"
+          >
+            <Select
+              mode="tags"
+              placeholder="Enter or select bottle IDs (e.g., BOT-20241108-001, BOT-20241108-002)"
+              options={bottleIds.map(id => ({ value: id, label: id }))}
+              filterOption={(inputValue, option) =>
+                (option?.label || '').toUpperCase().indexOf(inputValue.toUpperCase()) !== -1
+              }
+              tokenSeparators={[',']}
+            />
           </Form.Item>
 
           <Form.Item

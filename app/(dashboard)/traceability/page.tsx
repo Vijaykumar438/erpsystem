@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Input, Button, Timeline, Tag, Descriptions, Empty, message } from 'antd';
+import { Card, Input, Button, Timeline, Tag, Descriptions, Empty, message, Space, Collapse } from 'antd';
 import {
   SearchOutlined,
   CheckCircleOutlined,
@@ -93,7 +93,10 @@ export default function TraceabilityPage() {
             <p className="text-sm">
               {selectedBottle.productionOrderId} | {selectedBottle.productionStation || 'Station 3'}
             </p>
-            <p className="text-sm text-gray-500">Operator: Production Team</p>
+            <p className="text-sm text-gray-500">
+              Operator: {selectedBottle.operatorName || 'Production Team'}
+              {selectedBottle.shiftId && ` | Shift: ${selectedBottle.shiftId}`}
+            </p>
           </div>
         ),
       },
@@ -129,7 +132,11 @@ export default function TraceabilityPage() {
         children: (
           <div>
             <h4 className="font-semibold">✅ Shipped</h4>
-            <p className="text-sm text-gray-600">Date: Nov 17, 2024 05:00 PM</p>
+            <p className="text-sm text-gray-600">
+              Date: {selectedBottle.shipmentDate 
+                ? dayjs(selectedBottle.shipmentDate).format('MMM DD, YYYY HH:mm')
+                : 'Nov 17, 2024 05:00 PM'}
+            </p>
             <p className="text-sm">
               {selectedBottle.shippingScheduleId || 'SH-XXX'} | Vehicle: TN-01-AB-1234
             </p>
@@ -221,10 +228,18 @@ export default function TraceabilityPage() {
               {selectedBottle.productCode}
             </Descriptions.Item>
             <Descriptions.Item label="Production Date">
-              {dayjs(selectedBottle.createdAt).format('MMM DD, YYYY HH:mm')}
+              {selectedBottle.productionDate 
+                ? dayjs(selectedBottle.productionDate).format('MMM DD, YYYY')
+                : dayjs(selectedBottle.createdAt).format('MMM DD, YYYY HH:mm')}
             </Descriptions.Item>
             <Descriptions.Item label="Production Station">
               {selectedBottle.productionStation || 'Station 3'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Shift ID">
+              {selectedBottle.shiftId ? <Tag>{selectedBottle.shiftId}</Tag> : '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Operator Name">
+              {selectedBottle.operatorName || '-'}
             </Descriptions.Item>
             <Descriptions.Item label="Quality Status">
               <Tag color={selectedBottle.qualityStatus === 'passed' ? 'green' : selectedBottle.qualityStatus === 'failed' ? 'red' : 'default'}>
@@ -238,7 +253,59 @@ export default function TraceabilityPage() {
                 {' '}{selectedBottle.shippingStatus.toUpperCase()}
               </Tag>
             </Descriptions.Item>
+            <Descriptions.Item label="Shipment Date">
+              {selectedBottle.shipmentDate 
+                ? dayjs(selectedBottle.shipmentDate).format('MMM DD, YYYY')
+                : '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Traceability Status">
+              {selectedBottle.traceabilityStatus ? (
+                <Tag color="blue">{selectedBottle.traceabilityStatus.toUpperCase()}</Tag>
+              ) : '-'}
+            </Descriptions.Item>
           </Descriptions>
+
+          {selectedBottle.materialsUsed && (
+            <Card title="Materials Used" className="mb-6">
+              <div className="space-y-2">
+                {(() => {
+                  try {
+                    const materialOrders = JSON.parse(selectedBottle.materialsUsed);
+                    return Array.isArray(materialOrders) ? (
+                      <Space wrap>
+                        {materialOrders.map((mo: any, index: number) => (
+                          <Tag 
+                            key={index}
+                            color="blue"
+                            className="cursor-pointer"
+                            onClick={() => {
+                              // Navigate to Material Orders page (can be implemented later)
+                              message.info(`Material Order: ${mo.material_order_id || mo}`);
+                            }}
+                          >
+                            {mo.material_order_id || mo}
+                          </Tag>
+                        ))}
+                      </Space>
+                    ) : (
+                      <Tag>{selectedBottle.materialsUsed}</Tag>
+                    );
+                  } catch {
+                    return <Tag>{selectedBottle.materialsUsed}</Tag>;
+                  }
+                })()}
+              </div>
+              <Button 
+                type="link" 
+                className="mt-2"
+                onClick={() => {
+                  message.info('Navigate to Material Orders page to view details');
+                }}
+              >
+                View Material Orders →
+              </Button>
+            </Card>
+          )}
 
           <Card title="Lifecycle Timeline" className="bg-gray-50">
             <Timeline

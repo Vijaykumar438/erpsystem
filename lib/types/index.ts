@@ -234,13 +234,19 @@ export interface BottleTraceability {
   bottleId: string;
   productionOrderId: string;
   productCode: string;
-  createdAt: string;
+  materialsUsed?: string; // JSON string of Material Order IDs
+  productionDate?: string;
+  shiftId?: string;
+  operatorName?: string;
   productionStation?: string;
   qualityStatus: 'pending' | 'passed' | 'failed';
   qualityInspectionId?: string;
   shippingStatus: 'pending' | 'shipped' | 'delivered';
   shippingScheduleId?: string;
+  shipmentDate?: string;
+  traceabilityStatus?: string;
   currentLocation?: string;
+  createdAt: string;
   lastUpdated?: string;
 }
 
@@ -248,12 +254,16 @@ export interface BottleTraceability {
 export interface ShippingSchedule {
   shippingId: string;
   salesOrderId: string;
+  customerOrderId?: string;
+  productCode?: string;
   dispatchDate: string;
+  expectedDeliveryDate?: string;
   vehicleNumber: string;
   driverName?: string;
   driverContact?: string;
   quantity: number;
   destination: string;
+  bottleIdsShipped?: string; // JSON string or comma-separated
   shippingNotes?: string;
   status: ShippingStatus;
   createdBy: string;
