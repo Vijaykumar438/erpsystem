@@ -18,11 +18,16 @@ import { useRouter } from 'next/navigation';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { CustomerOrder, ProductionOrder, Inventory, OEE, Product } from '@/lib/types';
+import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantStore } from '@/lib/store/tenantStore';
+import { api } from '@/lib/utils/api-client';
 
 dayjs.extend(relativeTime);
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { session } = useAuthStore();
+  const { selectedTenantId } = useTenantStore();
   const [customerOrders, setCustomerOrders] = useState<CustomerOrder[]>([]);
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
@@ -31,22 +36,43 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    fetchAllData();
-    
-    // Auto-refresh every 30 seconds
-    const interval = setInterval(fetchAllData, 30000);
-    return () => clearInterval(interval);
-  }, []);
+    // Only fetch if session is available
+    if (session) {
+      fetchAllData();
+      
+      // Auto-refresh every 30 seconds
+      const interval = setInterval(fetchAllData, 30000);
+      return () => clearInterval(interval);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, selectedTenantId]); // Re-fetch when session or tenant changes
 
   const fetchAllData = async () => {
+    // Get tenantId - super_admin uses selectedTenantId, others use session tenantId
+    const tenantId = session?.user?.role === 'super_admin' 
+      ? selectedTenantId 
+      : session?.user?.tenantId;
+    
+    // Don't fetch if no tenantId (unless super_admin hasn't selected a tenant yet)
+    if (!tenantId && session?.user?.role !== 'super_admin') {
+      console.warn('[Dashboard] No tenantId available, skipping fetch');
+      return;
+    }
+
+    // For super_admin, wait for tenant selection
+    if (session?.user?.role === 'super_admin' && !selectedTenantId) {
+      console.warn('[Dashboard] Super admin: Please select a tenant');
+      return;
+    }
+
     setLoading(true);
     try {
       const [coRes, poRes, invRes, oeeRes, prodRes] = await Promise.all([
-        fetch('/api/orders/customer-orders'),
-        fetch('/api/production/orders'),
-        fetch('/api/inventory'),
-        fetch('/api/quality/oee'),
-        fetch('/api/products'),
+        api.get(`/api/orders/customer-orders?tenantId=${tenantId}`),
+        api.get(`/api/production/orders?tenantId=${tenantId}`),
+        api.get(`/api/inventory?tenantId=${tenantId}`),
+        api.get(`/api/quality/oee?tenantId=${tenantId}`),
+        api.get(`/api/products?tenantId=${tenantId}`),
       ]);
 
       const [coData, poData, invData, oeeDataRes, prodData] = await Promise.all([
@@ -63,7 +89,7 @@ export default function DashboardPage() {
       if (oeeDataRes.success) setOeeData(oeeDataRes.data || []);
       if (prodData.success) setProducts(prodData.data || []);
     } catch (error) {
-      console.error('Failed to load dashboard data');
+      console.error('Failed to load dashboard data:', error);
     } finally {
       setLoading(false);
     }
