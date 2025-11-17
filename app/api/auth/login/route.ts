@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import users from '@/lib/data/users.json';
-import tenants from '@/lib/data/tenants.json';
 import { saasDb } from '@/lib/db/saas-db';
 
 const useDatabase = process.env.POSTGRES_URL ? true : false;
@@ -9,13 +7,15 @@ export async function POST(request: NextRequest) {
   try {
     const { email, password } = await request.json();
 
-    // Find user by email
-    let user;
-    if (useDatabase) {
-      user = await saasDb.getUserByEmail(email);
-    } else {
-      user = users.find((u) => u.email === email);
+    if (!useDatabase) {
+      return NextResponse.json(
+        { success: false, message: 'Database not configured' },
+        { status: 500 }
+      );
     }
+
+    // Find user by email from database
+    const user = await saasDb.getUserByEmail(email);
 
     if (!user) {
       return NextResponse.json(
@@ -42,19 +42,12 @@ export async function POST(request: NextRequest) {
 
     // Get tenant info if user has tenantId
     let tenantName = 'Wondersys';
-    const userTenantId = (user as any).tenant_id || user.tenantId;
+    const userTenantId = user.tenant_id;
     
     if (userTenantId) {
-      if (useDatabase) {
-        const tenant = await saasDb.getTenant(userTenantId);
-        if (tenant) {
-          tenantName = tenant.tenant_name || tenant.tenantName;
-        }
-      } else {
-        const tenant = tenants.find((t) => t.tenantId === userTenantId);
-        if (tenant) {
-          tenantName = tenant.tenantName;
-        }
+      const tenant = await saasDb.getTenant(userTenantId);
+      if (tenant) {
+        tenantName = tenant.tenant_name;
       }
     }
 

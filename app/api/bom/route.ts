@@ -1,15 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import bomData from '@/lib/data/bom.json';
-import { BOM } from '@/lib/types';
+import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware';
 
-// In-memory storage for demo
-let boms: BOM[] = [...bomData] as BOM[];
-
-export async function GET() {
+// BOM data comes from tenant MySQL (will work when MySQL is accessible)
+export async function GET(request: NextRequest) {
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    // TODO: Query from tenant MySQL when connection works
     return NextResponse.json({
       success: true,
-      data: boms,
+      data: [], // Empty until tenant MySQL is connected
+      message: 'BOM data will load from tenant database when MySQL is configured',
     });
   } catch (error) {
     return NextResponse.json(
@@ -21,23 +25,16 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
 
-    const newBOM: BOM = {
-      bomId: boms.length > 0 ? Math.max(...boms.map(b => b.bomId)) + 1 : 1,
-      productCode: body.productCode,
-      materialCode: body.materialCode,
-      quantityPerUnit: body.quantityPerUnit,
-      createdAt: new Date().toISOString(),
-    };
-
-    boms.push(newBOM);
-
+    // TODO: Insert into tenant MySQL when connection works
     return NextResponse.json({
-      success: true,
-      data: newBOM,
-      message: 'BOM item added successfully',
-    });
+      success: false,
+      message: 'BOM creation will work when tenant MySQL database is accessible',
+    }, { status: 503 });
   } catch (error) {
     return NextResponse.json(
       { success: false, message: 'Failed to add BOM item' },
