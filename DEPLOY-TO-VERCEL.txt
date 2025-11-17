@@ -1,0 +1,111 @@
+DEPLOY WONDERSYS ERP TO VERCEL
+================================
+
+STEP 1: Push to GitHub
+-----------------------
+1. Create new repository on GitHub: https://github.com/new
+   Name: wondersys-erp
+   Visibility: Private (recommended)
+
+2. Copy the commands GitHub shows you, OR run:
+   
+   git remote add origin https://github.com/YOUR-USERNAME/wondersys-erp.git
+   git branch -M main
+   git push -u origin main
+
+STEP 2: Deploy to Vercel
+-------------------------
+1. Go to: https://vercel.com/new
+2. Click "Import Git Repository"
+3. Select your GitHub account
+4. Find "wondersys-erp" repository
+5. Click "Import"
+
+STEP 3: Add Environment Variables
+----------------------------------
+Before deploying, add these in Vercel:
+
+1. Click "Environment Variables"
+2. Add each variable:
+
+   POSTGRES_URL
+   Value: postgresql://neondb_owner:npg_aZp0lWERYPv3@ep-withered-glade-a1be738g-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
+
+   POSTGRES_PRISMA_URL
+   Value: postgresql://neondb_owner:npg_aZp0lWERYPv3@ep-withered-glade-a1be738g-pooler.ap-southeast-1.aws.neon.tech/neondb?connect_timeout=15&sslmode=require
+
+   POSTGRES_URL_NO_SSL
+   Value: postgresql://neondb_owner:npg_aZp0lWERYPv3@ep-withered-glade-a1be738g-pooler.ap-southeast-1.aws.neon.tech/neondb
+
+   POSTGRES_URL_NON_POOLING
+   Value: postgresql://neondb_owner:npg_aZp0lWERYPv3@ep-withered-glade-a1be738g.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
+
+   POSTGRES_USER
+   Value: neondb_owner
+
+   POSTGRES_HOST
+   Value: ep-withered-glade-a1be738g-pooler.ap-southeast-1.aws.neon.tech
+
+   POSTGRES_PASSWORD
+   Value: npg_aZp0lWERYPv3
+
+   POSTGRES_DATABASE
+   Value: neondb
+
+3. Click "Deploy"
+
+STEP 4: After Deployment
+-------------------------
+1. Wait for build to complete (~2-3 minutes)
+2. Click on the deployment URL (e.g., wondersys-erp.vercel.app)
+3. You'll see the login page!
+
+STEP 5: Initialize Database on Production
+------------------------------------------
+Open these URLs in browser to set up production database:
+
+1. https://YOUR-APP.vercel.app/api/setup/init-saas-db
+   - Creates tenants and users tables
+
+2. https://YOUR-APP.vercel.app/api/setup/migrate-demo-data
+   - Migrates demo tenants and users
+
+STEP 6: Test MySQL Connection from Vercel
+------------------------------------------
+1. Login as super admin
+2. Go to Tenant Management
+3. Edit TNT-001
+4. Add MySQL config:
+   Host: sql12.freesqldatabase.com
+   Database: sql12808213
+   Username: sql12808213
+   Password: zPsGEkK21z
+   Port: 3306
+5. Click "Test Connection"
+6. Click "Create Database Schema"
+
+If it works from Vercel, customer orders will load from MySQL!
+
+ALTERNATIVE: Deploy with Vercel CLI
+====================================
+1. Install Vercel CLI:
+   npm i -g vercel
+
+2. Login:
+   vercel login
+
+3. Deploy:
+   vercel
+
+4. Follow prompts
+5. Done!
+
+CURRENT STATUS:
+===============
+✅ Git repository initialized
+✅ All files committed
+✅ Ready to push to GitHub
+✅ Ready to import to Vercel
+
+NEXT STEP: Push to GitHub or use Vercel CLI!
+
