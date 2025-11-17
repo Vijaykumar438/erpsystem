@@ -76,13 +76,18 @@ export default function CustomerOrdersPage() {
 
   const fetchProducts = async () => {
     try {
-      const response = await api.get('/api/products');
+      const tenantId = session?.user?.tenantId;
+      if (!tenantId) {
+        console.error('Tenant ID not found in session');
+        return;
+      }
+      const response = await api.get(`/api/products?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setProducts(data.data || []);
       }
     } catch (error) {
-      console.error('Failed to load products');
+      console.error('Failed to load products', error);
     }
   };
 
