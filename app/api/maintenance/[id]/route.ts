@@ -45,14 +45,56 @@ export async function PUT(
       connectTimeout: 30000,
     });
 
+    // Get current maintenance to check status change
+    const [current]: any = await connection.execute(
+      'SELECT status FROM maintenance WHERE maintenance_id = ?',
+      [params.id]
+    );
+
+    const currentStatus = current[0]?.status;
+    const newStatus = body.status;
+    
+    // Set actual_start_date when status changes to "in_progress"
+    let actualStartDate = body.actualStartDate;
+    if (newStatus === 'in_progress' && currentStatus !== 'in_progress' && !actualStartDate) {
+      actualStartDate = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    }
+
+    // Set actual_end_date and completed_at when status changes to "completed"
+    let actualEndDate = body.actualEndDate;
+    let completedAt = body.completedAt;
+    if (newStatus === 'completed' && currentStatus !== 'completed') {
+      if (!actualEndDate) {
+        actualEndDate = new Date().toISOString().slice(0, 19).replace('T', ' ');
+      }
+      if (!completedAt) {
+        completedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+      }
+    }
+
     const [result]: any = await connection.execute(
       `UPDATE maintenance SET 
-        status = ?, assigned_technician = ?, description = ?
+        equipment_id = ?, equipment_name = ?, maintenance_type = ?,
+        planned_start_date = ?, planned_end_date = ?,
+        actual_start_date = ?, actual_end_date = ?,
+        start_date = ?, end_date = ?, estimated_duration = ?,
+        description = ?, assigned_technician = ?, status = ?, completed_at = ?
        WHERE maintenance_id = ?`,
       [
-        body.status,
-        body.assignedTechnician || null,
+        body.equipmentId || null,
+        body.equipmentName || null,
+        body.maintenanceType || null,
+        body.plannedStartDate || null,
+        body.plannedEndDate || null,
+        actualStartDate || null,
+        actualEndDate || null,
+        body.startDate || null,
+        body.endDate || null,
+        body.estimatedDuration || null,
         body.description || null,
+        body.assignedTechnician || null,
+        body.status || null,
+        completedAt || null,
         params.id,
       ]
     );
@@ -126,7 +168,7 @@ export async function DELETE(
     });
 
     const [result]: any = await connection.execute(
-      'DELETE FROM maintenance_schedules WHERE maintenance_id = ?',
+      'DELETE FROM maintenance WHERE maintenance_id = ?',
       [params.id]
     );
 

@@ -104,21 +104,28 @@ export async function POST(request: NextRequest) {
 
     await connection.execute(
       `INSERT INTO shipping_schedules (
-        sales_order_id, dispatch_date, vehicle_number, driver_name,
-        driver_contact, quantity, destination, shipping_notes, status, created_by, dispatched_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        shipping_id, sales_order_id, customer_order_id, product_code,
+        dispatch_date, expected_delivery_date, vehicle_number, driver_name,
+        driver_contact, quantity, destination, bottle_ids_shipped,
+        shipping_notes, status, created_by, dispatched_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
+        body.shippingId || `SHIP-${Date.now()}`,
         body.salesOrderId,
+        body.customerOrderId || null,
+        body.productCode || null,
         body.dispatchDate,
+        body.expectedDeliveryDate || null,
         body.vehicleNumber || null,
         body.driverName || null,
         body.driverContact || null,
         body.quantity,
         body.destination,
+        body.bottleIdsShipped || null,
         body.shippingNotes || null,
-        body.dispatchNow ? 'in_transit' : 'planned',
+        body.dispatchNow ? 'in_transit' : (body.status || 'planned'),
         body.createdBy || user.email,
-        body.dispatchNow ? new Date() : null,
+        body.dispatchNow ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null,
       ]
     );
 

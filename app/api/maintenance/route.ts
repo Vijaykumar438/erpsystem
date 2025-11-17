@@ -104,12 +104,20 @@ export async function POST(request: NextRequest) {
 
     await connection.execute(
       `INSERT INTO maintenance (
-        equipment_name, maintenance_type, start_date, end_date,
-        estimated_duration, description, assigned_technician, status, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        maintenance_id, equipment_id, equipment_name, maintenance_type,
+        planned_start_date, planned_end_date, actual_start_date, actual_end_date,
+        start_date, end_date, estimated_duration, description,
+        assigned_technician, status, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
+        body.maintenanceId || `MNT-${Date.now()}`,
+        body.equipmentId || null,
         body.equipmentName,
         body.maintenanceType,
+        body.plannedStartDate || null,
+        body.plannedEndDate || null,
+        body.actualStartDate || null,
+        body.actualEndDate || null,
         body.startDate,
         body.endDate,
         body.estimatedDuration || null,

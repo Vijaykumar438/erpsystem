@@ -45,15 +45,41 @@ export async function PUT(
       connectTimeout: 30000,
     });
 
+    // Get current shipment to check status change
+    const [current]: any = await connection.execute(
+      'SELECT status FROM shipping_schedules WHERE shipping_id = ?',
+      [params.id]
+    );
+
+    const currentStatus = current[0]?.status;
+    const newStatus = body.status;
+    
+    // Set dispatched_at when status changes to "in_transit"
+    let dispatchedAt = body.dispatchedAt;
+    if (newStatus === 'in_transit' && currentStatus !== 'in_transit' && !dispatchedAt) {
+      dispatchedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    }
+
+    // Set delivered_at when status changes to "delivered"
+    let deliveredAt = body.deliveredAt;
+    if (newStatus === 'delivered' && currentStatus !== 'delivered' && !deliveredAt) {
+      deliveredAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    }
+
     const [result]: any = await connection.execute(
       `UPDATE shipping_schedules SET 
-        status = ?, vehicle_number = ?, driver_name = ?, driver_contact = ?
+        status = ?, vehicle_number = ?, driver_name = ?, driver_contact = ?,
+        expected_delivery_date = ?, bottle_ids_shipped = ?, dispatched_at = ?, delivered_at = ?
        WHERE shipping_id = ?`,
       [
         body.status,
         body.vehicleNumber || null,
         body.driverName || null,
         body.driverContact || null,
+        body.expectedDeliveryDate || null,
+        body.bottleIdsShipped || null,
+        dispatchedAt || null,
+        deliveredAt || null,
         params.id,
       ]
     );
