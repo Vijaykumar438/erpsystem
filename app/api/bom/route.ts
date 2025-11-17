@@ -135,6 +135,50 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Recipe Versioning: Prevent overlapping active recipes for the same product_code
+    // Two recipes overlap if: (newStart <= existingEnd) AND (existingStart <= newEnd)
+    // Handle NULL dates: NULL means "no limit" (infinite range)
+    if (body.isActive !== false) {
+      const effectiveDate = body.effectiveDate ? new Date(body.effectiveDate).toISOString().slice(0, 10) : null;
+      const expiryDate = body.expiryDate ? new Date(body.expiryDate).toISOString().slice(0, 10) : null;
+
+      // Query all active recipes for this product
+      const [allActive]: any = await connection.execute(
+        `SELECT bom_id, recipe_id, effective_date, expiry_date 
+         FROM bom 
+         WHERE product_code = ? AND is_active = TRUE`,
+        [body.productCode]
+      );
+
+      // Check for date overlap with each active recipe
+      for (const existing of allActive) {
+        const existingStart = existing.effective_date;
+        const existingEnd = existing.expiry_date;
+
+        // Check if date ranges overlap
+        // Overlap condition: (newStart <= existingEnd OR existingEnd IS NULL OR newStart IS NULL)
+        //                AND (existingStart <= newEnd OR newEnd IS NULL OR existingStart IS NULL)
+        const startOverlaps = !effectiveDate || !existingEnd || effectiveDate <= existingEnd;
+        const endOverlaps = !expiryDate || !existingStart || existingStart <= expiryDate;
+
+        if (startOverlaps && endOverlaps) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: 'Cannot create overlapping active recipe. Deactivate existing recipe first or adjust date ranges.',
+              conflictingRecipe: {
+                bomId: existing.bom_id,
+                recipeId: existing.recipe_id,
+                effectiveDate: existing.effective_date,
+                expiryDate: existing.expiry_date,
+              },
+            },
+            { status: 409 }
+          );
+        }
+      }
+    }
+
     await connection.execute(
       `INSERT INTO bom (
         recipe_id, product_code, product_description, material_code,

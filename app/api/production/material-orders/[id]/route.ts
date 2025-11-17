@@ -66,14 +66,43 @@ export async function PUT(
     // Auto-deduct inventory when material is issued
     if (qtyDifference > 0 && (body.status === 'issued' || currentOrder.status !== 'issued')) {
       try {
-        await connection.execute(
-          `UPDATE inventory 
-           SET available_qty = available_qty - ?, 
-               last_updated = CURRENT_TIMESTAMP,
-               updated_by = ?
-           WHERE material_code = ?`,
-          [qtyDifference, user.email, currentOrder.material_code]
+        // Get current inventory to recalculate low_stock_flag
+        const [inventoryData]: any = await connection.execute(
+          'SELECT available_qty, reorder_level, max_stock_level FROM inventory WHERE material_code = ?',
+          [currentOrder.material_code]
         );
+        
+        if (inventoryData && inventoryData.length > 0) {
+          const inv = inventoryData[0];
+          const newAvailableQty = inv.available_qty - qtyDifference;
+          const reorderLevel = inv.reorder_level || 0;
+          const maxStockLevel = inv.max_stock_level || null;
+          const lowStockFlag = newAvailableQty <= reorderLevel;
+          const shortageQty = newAvailableQty < reorderLevel ? (reorderLevel - newAvailableQty) : 0;
+          const suggestedOrderQty = maxStockLevel ? (maxStockLevel - newAvailableQty) : null;
+
+          await connection.execute(
+            `UPDATE inventory 
+             SET available_qty = ?, 
+                 low_stock_flag = ?,
+                 shortage_qty = ?,
+                 suggested_order_qty = ?,
+                 last_updated = CURRENT_TIMESTAMP,
+                 updated_by = ?
+             WHERE material_code = ?`,
+            [newAvailableQty, lowStockFlag, shortageQty, suggestedOrderQty, user.email, currentOrder.material_code]
+          );
+        } else {
+          // Fallback: just deduct if inventory record doesn't exist
+          await connection.execute(
+            `UPDATE inventory 
+             SET available_qty = available_qty - ?, 
+                 last_updated = CURRENT_TIMESTAMP,
+                 updated_by = ?
+             WHERE material_code = ?`,
+            [qtyDifference, user.email, currentOrder.material_code]
+          );
+        }
       } catch (invError: any) {
         console.error('Error deducting inventory:', invError);
         // Continue even if inventory update fails
