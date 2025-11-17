@@ -27,17 +27,6 @@ export default function Header() {
   const { selectedTenantId, setSelectedTenantId } = useTenantStore();
   const [tenants, setTenants] = useState<Tenant[]>([]);
   
-  // Initialize selected tenant from session or store
-  useEffect(() => {
-    if (session?.user?.tenantId) {
-      // Regular user - use their tenantId
-      setSelectedTenantId(session.user.tenantId);
-    } else if (session?.user?.role === 'super_admin' && !selectedTenantId) {
-      // Super admin - fetch tenants and select first one
-      fetchTenants();
-    }
-  }, [session, selectedTenantId, setSelectedTenantId]);
-
   const fetchTenants = async () => {
     try {
       const response = await api.get('/api/super-admin/tenants');

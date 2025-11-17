@@ -74,12 +74,11 @@ export default function TenantManagementPage() {
 
     try {
       const response = await api.post('/api/setup/test-connection', {
-          dbHost: values.dbHost,
-          dbName: values.dbName,
-          dbUsername: values.dbUsername,
-          dbPassword: values.dbPassword,
-          dbPort: values.dbPort || 3306,
-        }),
+        dbHost: values.dbHost,
+        dbName: values.dbName,
+        dbUsername: values.dbUsername,
+        dbPassword: values.dbPassword,
+        dbPort: values.dbPort || 3306,
       });
 
       const data = await response.json();
@@ -112,12 +111,11 @@ export default function TenantManagementPage() {
 
     try {
       const response = await api.post('/api/setup/init-tenant-db', {
-          dbHost: values.dbHost,
-          dbName: values.dbName,
-          dbUsername: values.dbUsername,
-          dbPassword: values.dbPassword,
-          dbPort: values.dbPort || 3306,
-        }),
+        dbHost: values.dbHost,
+        dbName: values.dbName,
+        dbUsername: values.dbUsername,
+        dbPassword: values.dbPassword,
+        dbPort: values.dbPort || 3306,
       });
 
       const data = await response.json();
