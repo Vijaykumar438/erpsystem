@@ -1,6 +1,6 @@
 // API Client with JWT authentication
 
-// Get JWT token from localStorage
+// Get JWT token from localStorage (Zustand persist format)
 function getToken(): string | null {
   if (typeof window === 'undefined') return null;
   
@@ -13,24 +13,31 @@ function getToken(): string | null {
     
     const parsed = JSON.parse(storage);
     
-    // Debug: Log the structure to help diagnose
-    if (process.env.NODE_ENV === 'development') {
-      console.log('[API Client] Storage structure:', {
-        hasState: !!parsed.state,
-        hasSession: !!parsed.state?.session,
-        hasToken: !!parsed.state?.session?.token,
-        fullStructure: parsed,
-      });
+    // Zustand persist stores data as: { state: { session, isAuthenticated }, version: number }
+    // The session object has: { user, token, expiresAt }
+    let token: string | null = null;
+    
+    // Try Zustand persist structure first (most common)
+    if (parsed.state?.session?.token) {
+      token = parsed.state.session.token;
+    }
+    // Fallback: direct session access
+    else if (parsed.session?.token) {
+      token = parsed.session.token;
+    }
+    // Fallback: direct token
+    else if (parsed.token) {
+      token = parsed.token;
     }
     
-    // Try multiple possible paths for the token
-    const token = parsed.state?.session?.token 
-      || parsed.session?.token 
-      || parsed.token
-      || null;
-    
     if (!token) {
-      console.warn('[API Client] No token found in storage. Structure:', parsed);
+      console.warn('[API Client] No token found. Storage structure:', {
+        hasState: !!parsed.state,
+        hasSession: !!parsed.state?.session,
+        hasDirectSession: !!parsed.session,
+        keys: Object.keys(parsed),
+        stateKeys: parsed.state ? Object.keys(parsed.state) : [],
+      });
       return null;
     }
 
