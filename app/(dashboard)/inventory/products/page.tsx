@@ -158,14 +158,16 @@ export default function ProductMasterPage() {
   };
 
   const handleAddBOMItem = async (values: any) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
     try {
-      const response = await fetch('/api/bom', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productCode: selectedProduct,
-          ...values,
-        }),
+      const response = await api.post('/api/bom', {
+        tenantId,
+        productCode: selectedProduct,
+        ...values,
       });
 
       const data = await response.json();
