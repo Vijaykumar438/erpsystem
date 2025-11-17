@@ -12,10 +12,25 @@ function getToken(): string | null {
     }
     
     const parsed = JSON.parse(storage);
-    const token = parsed.state?.session?.token || null;
+    
+    // Debug: Log the structure to help diagnose
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[API Client] Storage structure:', {
+        hasState: !!parsed.state,
+        hasSession: !!parsed.state?.session,
+        hasToken: !!parsed.state?.session?.token,
+        fullStructure: parsed,
+      });
+    }
+    
+    // Try multiple possible paths for the token
+    const token = parsed.state?.session?.token 
+      || parsed.session?.token 
+      || parsed.token
+      || null;
     
     if (!token) {
-      console.warn('[API Client] No token found in storage');
+      console.warn('[API Client] No token found in storage. Structure:', parsed);
       return null;
     }
 
