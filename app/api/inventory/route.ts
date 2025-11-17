@@ -1,63 +1,154 @@
 import { NextRequest, NextResponse } from 'next/server';
-import inventoryData from '@/lib/data/inventory.json';
-import { Inventory } from '@/lib/types';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { getTenantDbConfig } from '@/lib/db/db';
+import mysql from 'mysql2/promise';
 
-// In-memory storage for demo
-let inventory: Inventory[] = [...inventoryData] as Inventory[];
-
-export async function GET() {
+export async function GET(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [inventory] = await connection.execute(
+      'SELECT * FROM inventory ORDER BY last_updated DESC'
+    );
+
     return NextResponse.json({
       success: true,
       data: inventory,
+      source: 'mysql',
     });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'Failed to fetch inventory' },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    console.error('Fetch inventory error:', error);
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to fetch inventory',
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
+  let connection;
   try {
-    const body = await request.json();
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
 
-    // Check for duplicate material code
-    if (inventory.find((i) => i.materialCode === body.materialCode)) {
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const body = await request.json();
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    // Check for duplicate
+    const [existing]: any = await connection.execute(
+      'SELECT * FROM inventory WHERE material_code = ?',
+      [body.materialCode]
+    );
+
+    if (Array.isArray(existing) && existing.length > 0) {
       return NextResponse.json(
         { success: false, message: 'Material code already exists' },
         { status: 409 }
       );
     }
 
-    const newItem: Inventory = {
-      materialCode: body.materialCode,
-      materialDescription: body.materialDescription,
-      category: body.category,
-      availableQty: body.availableQty,
-      reorderLevel: body.reorderLevel,
-      unitOfMeasure: body.unitOfMeasure,
-      supplierName: body.supplierName,
-      leadTimeDays: body.leadTimeDays,
-      costPerUnit: body.costPerUnit,
-      lastUpdated: new Date().toISOString(),
-      updatedBy: body.updatedBy,
-    };
+    await connection.execute(
+      `INSERT INTO inventory (
+        material_code, material_description, category, available_qty,
+        reorder_level, unit_of_measure, supplier_name, lead_time_days,
+        cost_per_unit, updated_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        body.materialCode,
+        body.materialDescription,
+        body.category,
+        body.availableQty,
+        body.reorderLevel,
+        body.unitOfMeasure,
+        body.supplierName || null,
+        body.leadTimeDays || null,
+        body.costPerUnit || null,
+        body.updatedBy || user.email,
+      ]
+    );
 
-    inventory.push(newItem);
+    const [newItem]: any = await connection.execute(
+      'SELECT * FROM inventory WHERE material_code = ?',
+      [body.materialCode]
+    );
 
     return NextResponse.json({
       success: true,
-      data: newItem,
+      data: newItem[0],
       message: 'Material added successfully',
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Create inventory error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to add material' },
+      { success: false, message: error.message || 'Failed to add material' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
 

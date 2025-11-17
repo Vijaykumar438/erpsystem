@@ -1,60 +1,140 @@
 import { NextRequest, NextResponse } from 'next/server';
-import shippingData from '@/lib/data/shipping.json';
-import { ShippingSchedule } from '@/lib/types';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { getTenantDbConfig } from '@/lib/db/db';
+import mysql from 'mysql2/promise';
 
-// In-memory storage for demo
-let shipments: ShippingSchedule[] = [...shippingData] as ShippingSchedule[];
-
-export async function GET() {
+export async function GET(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [shipments] = await connection.execute(
+      'SELECT * FROM shipping_schedules ORDER BY dispatch_date DESC'
+    );
+
     return NextResponse.json({
       success: true,
       data: shipments,
+      source: 'mysql',
     });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'Failed to fetch shipments' },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    console.error('Fetch shipments error:', error);
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to fetch shipments',
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
     const body = await request.json();
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
 
-    // Generate shipping ID
-    const shipId = `SH-${String(shipments.length + 1).padStart(3, '0')}`;
+    await connection.execute(
+      `INSERT INTO shipping_schedules (
+        sales_order_id, dispatch_date, vehicle_number, driver_name,
+        driver_contact, quantity, destination, shipping_notes, status, created_by, dispatched_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        body.salesOrderId,
+        body.dispatchDate,
+        body.vehicleNumber || null,
+        body.driverName || null,
+        body.driverContact || null,
+        body.quantity,
+        body.destination,
+        body.shippingNotes || null,
+        body.dispatchNow ? 'in_transit' : 'planned',
+        body.createdBy || user.email,
+        body.dispatchNow ? new Date() : null,
+      ]
+    );
 
-    const newShipment: ShippingSchedule = {
-      shippingId: shipId,
-      salesOrderId: body.salesOrderId,
-      dispatchDate: body.dispatchDate,
-      vehicleNumber: body.vehicleNumber,
-      driverName: body.driverName,
-      driverContact: body.driverContact,
-      quantity: body.quantity,
-      destination: body.destination,
-      shippingNotes: body.shippingNotes,
-      status: body.dispatchNow ? 'in_transit' : 'planned',
-      createdBy: body.createdBy,
-      createdAt: new Date().toISOString(),
-      dispatchedAt: body.dispatchNow ? new Date().toISOString() : undefined,
-    };
-
-    shipments.push(newShipment);
+    const [newShipment]: any = await connection.execute(
+      'SELECT * FROM shipping_schedules ORDER BY created_at DESC LIMIT 1'
+    );
 
     return NextResponse.json({
       success: true,
-      data: newShipment,
+      data: newShipment[0],
       message: 'Shipping schedule created successfully',
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Create shipment error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to create shipment' },
+      { success: false, message: error.message || 'Failed to create shipment' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
 

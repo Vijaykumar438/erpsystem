@@ -1,60 +1,141 @@
 import { NextRequest, NextResponse } from 'next/server';
-import ordersData from '@/lib/data/sales-orders.json';
-import { SalesOrder } from '@/lib/types';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { getTenantDbConfig } from '@/lib/db/db';
+import mysql from 'mysql2/promise';
 
-// In-memory storage for demo
-let orders: SalesOrder[] = [...ordersData] as SalesOrder[];
-
-export async function GET() {
+export async function GET(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [orders] = await connection.execute(
+      'SELECT * FROM sales_orders ORDER BY created_at DESC'
+    );
+
     return NextResponse.json({
       success: true,
       data: orders,
+      source: 'mysql',
     });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'Failed to fetch sales orders' },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    console.error('Fetch sales orders error:', error);
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to fetch sales orders',
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
     const body = await request.json();
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
 
-    // Generate sales order ID
-    const orderId = `SO-${String(orders.length + 1).padStart(3, '0')}`;
+    await connection.execute(
+      `INSERT INTO sales_orders (
+        customer_order_id, product_code, product_description, quantity,
+        manufacturing_plant, due_date, transport_mode, priority,
+        production_notes, status, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        body.customerOrderId,
+        body.productCode,
+        body.productDescription || null,
+        body.quantity,
+        body.manufacturingPlant || null,
+        body.dueDate,
+        body.transportMode || null,
+        body.priority || 'normal',
+        body.productionNotes || null,
+        body.status || 'pending',
+        body.createdBy || user.email,
+      ]
+    );
 
-    const newOrder: SalesOrder = {
-      salesOrderId: orderId,
-      customerOrderId: body.customerOrderId,
-      productCode: body.productCode,
-      productDescription: body.productDescription,
-      quantity: body.quantity,
-      manufacturingPlant: body.manufacturingPlant,
-      dueDate: body.dueDate,
-      transportMode: body.transportMode,
-      priority: body.priority || 'normal',
-      productionNotes: body.productionNotes,
-      status: 'pending',
-      createdBy: body.createdBy,
-      createdAt: new Date().toISOString(),
-    };
-
-    orders.push(newOrder);
+    const [newOrder]: any = await connection.execute(
+      'SELECT * FROM sales_orders ORDER BY created_at DESC LIMIT 1'
+    );
 
     return NextResponse.json({
       success: true,
-      data: newOrder,
+      data: newOrder[0],
       message: 'Sales order created successfully',
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Create sales order error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to create sales order' },
+      { success: false, message: error.message || 'Failed to create sales order' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
 

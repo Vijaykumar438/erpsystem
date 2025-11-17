@@ -1,38 +1,76 @@
 import { NextRequest, NextResponse } from 'next/server';
-import locationsData from '@/lib/data/delivery-locations.json';
-
-// In-memory storage for demo (will use tenant DB when connected)
-let locations: Record<string, string[]> = { ...locationsData };
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { getTenantDbConfig } from '@/lib/db/db';
+import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
+  let connection;
   try {
-    const tenantId = request.nextUrl.searchParams.get('tenantId');
-    
-    if (!tenantId) {
-      return NextResponse.json(
-        { success: false, message: 'Tenant ID is required' },
-        { status: 400 }
-      );
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
     }
 
-    // TODO: Use tenant-specific database when connected
-    // For now, use JSON data
-    const tenantLocations = locations[tenantId] || [];
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [locations]: any = await connection.execute(
+      'SELECT DISTINCT location FROM delivery_locations WHERE tenant_id = ? ORDER BY location',
+      [tenantId]
+    );
+
+    const locationList = locations.map((row: any) => row.location);
+
     return NextResponse.json({
       success: true,
-      data: tenantLocations,
+      data: locationList,
+      source: 'mysql',
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Fetch locations error:', error);
     return NextResponse.json({
-      success: true,
-      data: locations[request.nextUrl.searchParams.get('tenantId') || ''] || [],
-    });
+      success: false,
+      message: error.message || 'Failed to fetch locations',
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
     const { tenantId, location } = await request.json();
 
     if (!tenantId || !location) {
@@ -42,30 +80,58 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // TODO: Save to tenant DB when connected
-    // For now, use in-memory storage
-    if (!locations[tenantId]) {
-      locations[tenantId] = [];
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
     }
 
-    const locationExists = locations[tenantId].some(
-      loc => loc.toLowerCase() === location.toLowerCase()
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    // Check if location exists
+    const [existing]: any = await connection.execute(
+      'SELECT * FROM delivery_locations WHERE tenant_id = ? AND LOWER(location) = LOWER(?)',
+      [tenantId, location]
     );
 
-    if (!locationExists) {
-      locations[tenantId].push(location);
+    if (Array.isArray(existing) && existing.length === 0) {
+      await connection.execute(
+        'INSERT INTO delivery_locations (tenant_id, location) VALUES (?, ?)',
+        [tenantId, location]
+      );
     }
+
+    const [allLocations]: any = await connection.execute(
+      'SELECT DISTINCT location FROM delivery_locations WHERE tenant_id = ? ORDER BY location',
+      [tenantId]
+    );
 
     return NextResponse.json({
       success: true,
-      data: locations[tenantId],
+      data: allLocations.map((row: any) => row.location),
       message: 'Location saved',
     });
-  } catch (error) {
+  } catch (error: any) {
+    console.error('Save location error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to save location' },
+      { success: false, message: error.message || 'Failed to save location' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
 

@@ -1,58 +1,138 @@
 import { NextRequest, NextResponse } from 'next/server';
-import maintenanceData from '@/lib/data/maintenance.json';
-import { Maintenance } from '@/lib/types';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { getTenantDbConfig } from '@/lib/db/db';
+import mysql from 'mysql2/promise';
 
-// In-memory storage for demo
-let maintenances: Maintenance[] = [...maintenanceData] as Maintenance[];
-
-export async function GET() {
+export async function GET(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [maintenances] = await connection.execute(
+      'SELECT * FROM maintenance_schedules ORDER BY start_date DESC'
+    );
+
     return NextResponse.json({
       success: true,
       data: maintenances,
+      source: 'mysql',
     });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'Failed to fetch maintenance schedules' },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    console.error('Fetch maintenance error:', error);
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to fetch maintenance schedules',
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
     const body = await request.json();
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
 
-    // Generate maintenance ID
-    const maintId = `M-${String(maintenances.length + 1).padStart(3, '0')}`;
+    await connection.execute(
+      `INSERT INTO maintenance_schedules (
+        equipment_name, maintenance_type, start_date, end_date,
+        estimated_duration, description, assigned_technician, status, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        body.equipmentName,
+        body.maintenanceType,
+        body.startDate,
+        body.endDate,
+        body.estimatedDuration || null,
+        body.description || null,
+        body.assignedTechnician || null,
+        body.status || 'scheduled',
+        body.createdBy || user.email,
+      ]
+    );
 
-    const newMaintenance: Maintenance = {
-      maintenanceId: maintId,
-      equipmentName: body.equipmentName,
-      maintenanceType: body.maintenanceType,
-      startDate: body.startDate,
-      endDate: body.endDate,
-      estimatedDuration: body.estimatedDuration,
-      description: body.description,
-      assignedTechnician: body.assignedTechnician,
-      status: 'scheduled',
-      createdBy: body.createdBy,
-      createdAt: new Date().toISOString(),
-    };
-
-    maintenances.push(newMaintenance);
+    const [newMaintenance]: any = await connection.execute(
+      'SELECT * FROM maintenance_schedules ORDER BY created_at DESC LIMIT 1'
+    );
 
     return NextResponse.json({
       success: true,
-      data: newMaintenance,
+      data: newMaintenance[0],
       message: 'Maintenance scheduled successfully',
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Create maintenance error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to schedule maintenance' },
+      { success: false, message: error.message || 'Failed to schedule maintenance' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
 

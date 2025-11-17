@@ -1,60 +1,141 @@
 import { NextRequest, NextResponse } from 'next/server';
-import sopData from '@/lib/data/sop.json';
-import { SOP } from '@/lib/types';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { getTenantDbConfig } from '@/lib/db/db';
+import mysql from 'mysql2/promise';
 
-// In-memory storage for demo
-let sops: SOP[] = [...sopData] as SOP[];
-
-export async function GET() {
+export async function GET(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [sops] = await connection.execute(
+      'SELECT * FROM sop_library ORDER BY uploaded_at DESC'
+    );
+
     return NextResponse.json({
       success: true,
       data: sops,
+      source: 'mysql',
     });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'Failed to fetch SOPs' },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    console.error('Fetch SOPs error:', error);
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to fetch SOPs',
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
     const body = await request.json();
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
 
-    // Generate SOP ID
-    const sopId = `SOP-${String(sops.length + 1).padStart(3, '0')}`;
+    await connection.execute(
+      `INSERT INTO sop_library (
+        sop_code, title, category, linked_entity, version,
+        file_name, file_path, file_size, description, status, uploaded_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        body.sopCode,
+        body.title,
+        body.category || null,
+        body.linkedEntity || null,
+        body.version || '1.0',
+        body.fileName,
+        body.filePath || null,
+        body.fileSize || null,
+        body.description || null,
+        body.status || 'active',
+        body.uploadedBy || user.email,
+      ]
+    );
 
-    const newSOP: SOP = {
-      sopId: sopId,
-      sopCode: body.sopCode,
-      title: body.title,
-      category: body.category,
-      linkedEntity: body.linkedEntity,
-      version: body.version,
-      fileName: body.fileName,
-      filePath: body.filePath,
-      fileSize: body.fileSize,
-      description: body.description,
-      status: body.status || 'active',
-      uploadedBy: body.uploadedBy,
-      uploadedAt: new Date().toISOString(),
-    };
-
-    sops.push(newSOP);
+    const [newSOP]: any = await connection.execute(
+      'SELECT * FROM sop_library WHERE sop_code = ? ORDER BY uploaded_at DESC LIMIT 1',
+      [body.sopCode]
+    );
 
     return NextResponse.json({
       success: true,
-      data: newSOP,
+      data: newSOP[0],
       message: 'SOP uploaded successfully',
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Upload SOP error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to upload SOP' },
+      { success: false, message: error.message || 'Failed to upload SOP' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
 

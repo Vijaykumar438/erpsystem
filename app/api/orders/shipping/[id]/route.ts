@@ -1,40 +1,87 @@
 import { NextRequest, NextResponse } from 'next/server';
-import shippingData from '@/lib/data/shipping.json';
-import { ShippingSchedule } from '@/lib/types';
-
-// In-memory storage for demo
-let shipments: ShippingSchedule[] = [...shippingData] as ShippingSchedule[];
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { getTenantDbConfig } from '@/lib/db/db';
+import mysql from 'mysql2/promise';
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
     const body = await request.json();
-    const index = shipments.findIndex((s) => s.shippingId === params.id);
-    
-    if (index === -1) {
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [result]: any = await connection.execute(
+      `UPDATE shipping_schedules SET 
+        status = ?, vehicle_number = ?, driver_name = ?, driver_contact = ?
+       WHERE shipping_id = ?`,
+      [
+        body.status,
+        body.vehicleNumber || null,
+        body.driverName || null,
+        body.driverContact || null,
+        params.id,
+      ]
+    );
+
+    if (result.affectedRows === 0) {
       return NextResponse.json(
         { success: false, message: 'Shipment not found' },
         { status: 404 }
       );
     }
 
-    shipments[index] = {
-      ...shipments[index],
-      ...body,
-    };
+    const [updated]: any = await connection.execute(
+      'SELECT * FROM shipping_schedules WHERE shipping_id = ?',
+      [params.id]
+    );
 
     return NextResponse.json({
       success: true,
-      data: shipments[index],
+      data: updated[0],
       message: 'Shipment updated successfully',
     });
-  } catch (error) {
+  } catch (error: any) {
+    console.error('Update shipment error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to update shipment' },
+      { success: false, message: error.message || 'Failed to update shipment' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
@@ -42,27 +89,65 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  let connection;
   try {
-    const index = shipments.findIndex((s) => s.shippingId === params.id);
-    
-    if (index === -1) {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [result]: any = await connection.execute(
+      'DELETE FROM shipping_schedules WHERE shipping_id = ?',
+      [params.id]
+    );
+
+    if (result.affectedRows === 0) {
       return NextResponse.json(
         { success: false, message: 'Shipment not found' },
         { status: 404 }
       );
     }
 
-    shipments = shipments.filter((s) => s.shippingId !== params.id);
-
     return NextResponse.json({
       success: true,
       message: 'Shipment deleted successfully',
     });
-  } catch (error) {
+  } catch (error: any) {
+    console.error('Delete shipment error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to delete shipment' },
+      { success: false, message: error.message || 'Failed to delete shipment' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
-

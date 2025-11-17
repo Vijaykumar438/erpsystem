@@ -1,57 +1,137 @@
 import { NextRequest, NextResponse } from 'next/server';
-import materialOrdersData from '@/lib/data/material-orders.json';
-import { MaterialOrder } from '@/lib/types';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { getTenantDbConfig } from '@/lib/db/db';
+import mysql from 'mysql2/promise';
 
-// In-memory storage for demo
-let orders: MaterialOrder[] = [...materialOrdersData] as MaterialOrder[];
-
-export async function GET() {
+export async function GET(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [orders] = await connection.execute(
+      'SELECT * FROM material_orders ORDER BY created_at DESC'
+    );
+
     return NextResponse.json({
       success: true,
       data: orders,
+      source: 'mysql',
     });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'Failed to fetch material orders' },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    console.error('Fetch material orders error:', error);
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to fetch material orders',
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
     const body = await request.json();
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
 
-    // Generate material order ID
-    const orderId = `MO-${String(orders.length + 1).padStart(3, '0')}`;
+    await connection.execute(
+      `INSERT INTO material_orders (
+        production_order_id, material_code, material_description,
+        quantity_required, quantity_issued, issue_date, status, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        body.productionOrderId,
+        body.materialCode,
+        body.materialDescription || null,
+        body.quantityRequired,
+        body.quantityIssued || 0,
+        body.issueDate,
+        body.status || 'draft',
+        body.createdBy || user.email,
+      ]
+    );
 
-    const newOrder: MaterialOrder = {
-      materialOrderId: orderId,
-      productionOrderId: body.productionOrderId,
-      materialCode: body.materialCode,
-      materialDescription: body.materialDescription,
-      quantityRequired: body.quantityRequired,
-      quantityIssued: body.quantityIssued || 0,
-      issueDate: body.issueDate,
-      status: body.status || 'draft',
-      createdBy: body.createdBy,
-      createdAt: new Date().toISOString(),
-    };
-
-    orders.push(newOrder);
+    const [newOrder]: any = await connection.execute(
+      'SELECT * FROM material_orders ORDER BY created_at DESC LIMIT 1'
+    );
 
     return NextResponse.json({
       success: true,
-      data: newOrder,
+      data: newOrder[0],
       message: 'Material order created successfully',
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Create material order error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to create material order' },
+      { success: false, message: error.message || 'Failed to create material order' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
 

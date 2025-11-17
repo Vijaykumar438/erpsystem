@@ -1,18 +1,54 @@
 import { NextRequest, NextResponse } from 'next/server';
-import ordersData from '@/lib/data/sales-orders.json';
-import { SalesOrder } from '@/lib/types';
-
-// In-memory storage for demo
-let orders: SalesOrder[] = [...ordersData] as SalesOrder[];
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { getTenantDbConfig } from '@/lib/db/db';
+import mysql from 'mysql2/promise';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  let connection;
   try {
-    const order = orders.find((o) => o.salesOrderId === params.id);
-    
-    if (!order) {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [orders]: any = await connection.execute(
+      'SELECT * FROM sales_orders WHERE sales_order_id = ?',
+      [params.id]
+    );
+
+    if (!orders || orders.length === 0) {
       return NextResponse.json(
         { success: false, message: 'Sales order not found' },
         { status: 404 }
@@ -21,13 +57,16 @@ export async function GET(
 
     return NextResponse.json({
       success: true,
-      data: order,
+      data: orders[0],
     });
-  } catch (error) {
+  } catch (error: any) {
+    console.error('Fetch sales order error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to fetch sales order' },
+      { success: false, message: error.message || 'Failed to fetch sales order' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
@@ -35,34 +74,80 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  let connection;
   try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
     const body = await request.json();
-    const index = orders.findIndex((o) => o.salesOrderId === params.id);
-    
-    if (index === -1) {
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [result]: any = await connection.execute(
+      `UPDATE sales_orders SET 
+        status = ?, priority = ?, production_notes = ?
+       WHERE sales_order_id = ?`,
+      [
+        body.status,
+        body.priority,
+        body.productionNotes || null,
+        params.id,
+      ]
+    );
+
+    if (result.affectedRows === 0) {
       return NextResponse.json(
         { success: false, message: 'Sales order not found' },
         { status: 404 }
       );
     }
 
-    // Update order
-    orders[index] = {
-      ...orders[index],
-      ...body,
-      lastUpdated: new Date().toISOString(),
-    };
+    const [updated]: any = await connection.execute(
+      'SELECT * FROM sales_orders WHERE sales_order_id = ?',
+      [params.id]
+    );
 
     return NextResponse.json({
       success: true,
-      data: orders[index],
+      data: updated[0],
       message: 'Sales order updated successfully',
     });
-  } catch (error) {
+  } catch (error: any) {
+    console.error('Update sales order error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to update sales order' },
+      { success: false, message: error.message || 'Failed to update sales order' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
 
@@ -70,27 +155,65 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  let connection;
   try {
-    const index = orders.findIndex((o) => o.salesOrderId === params.id);
-    
-    if (index === -1) {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    const [result]: any = await connection.execute(
+      'DELETE FROM sales_orders WHERE sales_order_id = ?',
+      [params.id]
+    );
+
+    if (result.affectedRows === 0) {
       return NextResponse.json(
         { success: false, message: 'Sales order not found' },
         { status: 404 }
       );
     }
 
-    orders = orders.filter((o) => o.salesOrderId !== params.id);
-
     return NextResponse.json({
       success: true,
       message: 'Sales order deleted successfully',
     });
-  } catch (error) {
+  } catch (error: any) {
+    console.error('Delete sales order error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to delete sales order' },
+      { success: false, message: error.message || 'Failed to delete sales order' },
       { status: 500 }
     );
+  } finally {
+    if (connection) await connection.end();
   }
 }
-
