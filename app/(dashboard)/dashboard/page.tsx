@@ -131,16 +131,38 @@ export default function DashboardPage() {
   // Material shortage alerts
   const materialShortages = materialOrders.filter(mo => mo.shortageFlag).length;
 
-  // Production trend data (last 7 days)
-  const productionTrendData = [
-    { date: 'Nov 11', planned: 1200, produced: 1150, good: 1100, rejected: 50 },
-    { date: 'Nov 12', planned: 1500, produced: 1480, good: 1420, rejected: 60 },
-    { date: 'Nov 13', planned: 1300, produced: 1250, good: 1200, rejected: 50 },
-    { date: 'Nov 14', planned: 1400, produced: 1390, good: 1350, rejected: 40 },
-    { date: 'Nov 15', planned: 1600, produced: 1550, good: 1500, rejected: 50 },
-    { date: 'Nov 16', planned: 1800, produced: 1750, good: 1680, rejected: 70 },
-    { date: 'Nov 17', planned: 1700, produced: productionOrders.reduce((sum, po) => sum + po.producedQty, 0), good: productionOrders.reduce((sum, po) => sum + po.goodCount, 0), rejected: productionOrders.reduce((sum, po) => sum + po.rejectCount, 0) },
-  ];
+  // Production trend data (last 7 days) - Calculate from actual database data
+  const calculateProductionTrend = () => {
+    const today = dayjs();
+    const last7Days = Array.from({ length: 7 }, (_, i) => today.subtract(i, 'day'));
+    
+    return last7Days.reverse().map(date => {
+      const dateStr = date.format('YYYY-MM-DD');
+      const dateLabel = date.format('MMM DD');
+      
+      // Filter production orders for this date
+      const ordersForDate = productionOrders.filter(po => {
+        const orderDate = dayjs(po.startDate || po.createdAt).format('YYYY-MM-DD');
+        return orderDate === dateStr;
+      });
+      
+      // Calculate totals for this date
+      const planned = ordersForDate.reduce((sum, po) => sum + (po.plannedQty || 0), 0);
+      const produced = ordersForDate.reduce((sum, po) => sum + (po.producedQty || 0), 0);
+      const good = ordersForDate.reduce((sum, po) => sum + (po.goodCount || 0), 0);
+      const rejected = ordersForDate.reduce((sum, po) => sum + (po.rejectCount || 0), 0);
+      
+      return {
+        date: dateLabel,
+        planned,
+        produced,
+        good,
+        rejected,
+      };
+    });
+  };
+
+  const productionTrendData = calculateProductionTrend();
 
   // Top products by production
   const topProducts = productionOrders.reduce((acc: any[], po) => {
