@@ -107,6 +107,21 @@ export async function POST(request: NextRequest) {
     const count = existing[0]?.count || 0;
     const salesOrderId = body.salesOrderId || `SO-${String(count + 1).padStart(3, '0')}`;
 
+    // Convert undefined to null for SQL parameters
+    const customerOrderId = body.customerOrderId !== undefined ? body.customerOrderId : null;
+    const productCode = body.productCode !== undefined ? body.productCode : null;
+    const productDescription = body.productDescription !== undefined ? (body.productDescription || null) : null;
+    const quantity = body.quantity !== undefined ? body.quantity : null;
+    const manufacturingPlant = body.manufacturingPlant !== undefined ? (body.manufacturingPlant || null) : null;
+    const dueDate = body.dueDate !== undefined ? body.dueDate : null;
+    const transportMode = body.transportMode !== undefined ? (body.transportMode || null) : null;
+    const priority = body.priority !== undefined ? (body.priority || 'normal') : 'normal';
+    const productionNotes = body.productionNotes !== undefined ? (body.productionNotes || null) : null;
+    const status = body.status !== undefined ? (body.status || 'pending') : 'pending';
+    const approvedBy = body.approvedBy !== undefined ? (body.approvedBy || null) : null;
+    const approvalDate = body.approvalDate !== undefined ? (body.approvalDate || null) : null;
+    const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
+
     await connection.execute(
       `INSERT INTO sales_orders (
         sales_order_id, customer_order_id, product_code, product_description, quantity,
@@ -115,19 +130,19 @@ export async function POST(request: NextRequest) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         salesOrderId,
-        body.customerOrderId,
-        body.productCode,
-        body.productDescription || null,
-        body.quantity,
-        body.manufacturingPlant || null,
-        body.dueDate,
-        body.transportMode || null,
-        body.priority || 'normal',
-        body.productionNotes || null,
-        body.status || 'pending',
-        body.approvedBy || null,
-        body.approvalDate || null,
-        body.createdBy || user.email,
+        customerOrderId,
+        productCode,
+        productDescription,
+        quantity,
+        manufacturingPlant,
+        dueDate,
+        transportMode,
+        priority,
+        productionNotes,
+        status,
+        approvedBy,
+        approvalDate,
+        createdBy,
       ]
     );
 

@@ -140,19 +140,45 @@ export async function PUT(
       }
     }
 
+    // Build dynamic UPDATE query - only update fields that are provided
+    const updateFields: string[] = [];
+    const updateValues: any[] = [];
+
+    if (body.status !== undefined) {
+      updateFields.push('status = ?');
+      updateValues.push(body.status);
+    }
+    if (body.priority !== undefined) {
+      updateFields.push('priority = ?');
+      updateValues.push(body.priority);
+    }
+    if (body.productionNotes !== undefined) {
+      updateFields.push('production_notes = ?');
+      updateValues.push(body.productionNotes || null);
+    }
+    if (approvedBy !== undefined) {
+      updateFields.push('approved_by = ?');
+      updateValues.push(approvedBy || null);
+    }
+    if (approvalDate !== undefined) {
+      updateFields.push('approval_date = ?');
+      updateValues.push(approvalDate || null);
+    }
+
+    // Always update last_updated
+    updateFields.push('last_updated = CURRENT_TIMESTAMP');
+    updateValues.push(params.id);
+
+    if (updateFields.length === 1) {
+      return NextResponse.json({
+        success: false,
+        message: 'No fields to update',
+      }, { status: 400 });
+    }
+
     const [result]: any = await connection.execute(
-      `UPDATE sales_orders SET 
-        status = ?, priority = ?, production_notes = ?,
-        approved_by = ?, approval_date = ?, last_updated = CURRENT_TIMESTAMP
-       WHERE sales_order_id = ?`,
-      [
-        body.status,
-        body.priority,
-        body.productionNotes || null,
-        approvedBy || null,
-        approvalDate || null,
-        params.id,
-      ]
+      `UPDATE sales_orders SET ${updateFields.join(', ')} WHERE sales_order_id = ?`,
+      updateValues
     );
 
     // Auto-Create Production Order from Sales Order when status changes to "released"

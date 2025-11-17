@@ -112,24 +112,61 @@ export async function PUT(
       connectTimeout: 30000,
     });
 
+    // Build dynamic UPDATE query - only update fields that are provided
+    const updateFields: string[] = [];
+    const updateValues: any[] = [];
+
+    if (body.productionOrderId !== undefined) {
+      updateFields.push('production_order_id = ?');
+      updateValues.push(body.productionOrderId || null);
+    }
+    if (body.stationId !== undefined) {
+      updateFields.push('station_id = ?');
+      updateValues.push(body.stationId || null);
+    }
+    if (body.operatorName !== undefined) {
+      updateFields.push('operator_name = ?');
+      updateValues.push(body.operatorName || null);
+    }
+    if (body.startTime !== undefined) {
+      updateFields.push('start_time = ?');
+      updateValues.push(body.startTime || null);
+    }
+    if (body.endTime !== undefined) {
+      updateFields.push('end_time = ?');
+      updateValues.push(body.endTime || null);
+    }
+    if (body.plannedCycleTime !== undefined) {
+      updateFields.push('planned_cycle_time = ?');
+      updateValues.push(body.plannedCycleTime || null);
+    }
+    if (body.actualCycleTime !== undefined) {
+      updateFields.push('actual_cycle_time = ?');
+      updateValues.push(body.actualCycleTime || null);
+    }
+    if (body.status !== undefined) {
+      updateFields.push('status = ?');
+      updateValues.push(body.status || null);
+    }
+    if (body.downtimeMinutes !== undefined) {
+      updateFields.push('downtime_minutes = ?');
+      updateValues.push(body.downtimeMinutes || null);
+    }
+
+    // Always update last_updated
+    updateFields.push('last_updated = CURRENT_TIMESTAMP');
+    updateValues.push(params.id);
+
+    if (updateFields.length === 1) {
+      return NextResponse.json({
+        success: false,
+        message: 'No fields to update',
+      }, { status: 400 });
+    }
+
     const [result]: any = await connection.execute(
-      `UPDATE operations SET 
-        production_order_id = ?, station_id = ?, operator_name = ?,
-        start_time = ?, end_time = ?, planned_cycle_time = ?,
-        actual_cycle_time = ?, status = ?, downtime_minutes = ?
-       WHERE operation_id = ?`,
-      [
-        body.productionOrderId || null,
-        body.stationId || null,
-        body.operatorName || null,
-        body.startTime || null,
-        body.endTime || null,
-        body.plannedCycleTime || null,
-        body.actualCycleTime || null,
-        body.status || null,
-        body.downtimeMinutes || null,
-        params.id,
-      ]
+      `UPDATE operations SET ${updateFields.join(', ')} WHERE operation_id = ?`,
+      updateValues
     );
 
     if (result.affectedRows === 0) {

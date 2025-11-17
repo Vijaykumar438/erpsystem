@@ -179,6 +179,19 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Convert undefined to null for SQL parameters
+    const recipeId = body.recipeId !== undefined ? (body.recipeId || null) : null;
+    const productCode = body.productCode !== undefined ? body.productCode : null;
+    const productDescription = body.productDescription !== undefined ? (body.productDescription || null) : null;
+    const materialCode = body.materialCode !== undefined ? body.materialCode : null;
+    const componentDescription = body.componentDescription !== undefined ? (body.componentDescription || null) : null;
+    const quantityPerUnit = body.quantityPerUnit !== undefined ? body.quantityPerUnit : null;
+    const effectiveDate = body.effectiveDate !== undefined ? (body.effectiveDate || null) : null;
+    const expiryDate = body.expiryDate !== undefined ? (body.expiryDate || null) : null;
+    const isActive = body.isActive !== undefined ? body.isActive : true;
+    const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
+    const totalComponents = body.totalComponents !== undefined ? (body.totalComponents || null) : null;
+
     await connection.execute(
       `INSERT INTO bom (
         recipe_id, product_code, product_description, material_code,
@@ -186,17 +199,17 @@ export async function POST(request: NextRequest) {
         expiry_date, is_active, created_by, total_components
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        body.recipeId || null,
-        body.productCode,
-        body.productDescription || null,
-        body.materialCode,
-        body.componentDescription || null,
-        body.quantityPerUnit,
-        body.effectiveDate || null,
-        body.expiryDate || null,
-        body.isActive !== undefined ? body.isActive : true,
-        body.createdBy || user.email,
-        body.totalComponents || null,
+        recipeId,
+        productCode,
+        productDescription,
+        materialCode,
+        componentDescription,
+        quantityPerUnit,
+        effectiveDate,
+        expiryDate,
+        isActive,
+        createdBy,
+        totalComponents,
       ]
     );
 

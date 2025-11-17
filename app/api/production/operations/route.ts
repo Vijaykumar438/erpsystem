@@ -115,6 +115,17 @@ export async function POST(request: NextRequest) {
     const count = existing[0]?.count || 0;
     const operationId = body.operationId || `OP-${String(count + 1).padStart(3, '0')}`;
 
+    // Convert undefined to null for SQL parameters
+    const productionOrderId = body.productionOrderId !== undefined ? (body.productionOrderId || null) : null;
+    const stationId = body.stationId !== undefined ? (body.stationId || null) : null;
+    const operatorName = body.operatorName !== undefined ? (body.operatorName || null) : null;
+    const startTime = body.startTime !== undefined ? (body.startTime || null) : null;
+    const endTime = body.endTime !== undefined ? (body.endTime || null) : null;
+    const plannedCycleTime = body.plannedCycleTime !== undefined ? (body.plannedCycleTime || null) : null;
+    const actualCycleTime = body.actualCycleTime !== undefined ? (body.actualCycleTime || null) : null;
+    const status = body.status !== undefined ? (body.status || null) : null;
+    const downtimeMinutes = body.downtimeMinutes !== undefined ? (body.downtimeMinutes || null) : null;
+
     await connection.execute(
       `INSERT INTO operations (
         operation_id, production_order_id, station_id, operator_name,
@@ -123,15 +134,15 @@ export async function POST(request: NextRequest) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         operationId,
-        body.productionOrderId || null,
-        body.stationId || null,
-        body.operatorName || null,
-        body.startTime || null,
-        body.endTime || null,
-        body.plannedCycleTime || null,
-        body.actualCycleTime || null,
-        body.status || null,
-        body.downtimeMinutes || null,
+        productionOrderId,
+        stationId,
+        operatorName,
+        startTime,
+        endTime,
+        plannedCycleTime,
+        actualCycleTime,
+        status,
+        downtimeMinutes,
       ]
     );
 

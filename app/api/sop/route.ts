@@ -102,23 +102,36 @@ export async function POST(request: NextRequest) {
       connectTimeout: 30000,
     });
 
+    // Convert undefined to null for SQL parameters
+    const sopCode = body.sopCode !== undefined ? body.sopCode : null;
+    const title = body.title !== undefined ? body.title : null;
+    const category = body.category !== undefined ? (body.category || null) : null;
+    const linkedEntity = body.linkedEntity !== undefined ? (body.linkedEntity || null) : null;
+    const version = body.version !== undefined ? (body.version || '1.0') : '1.0';
+    const fileName = body.fileName !== undefined ? body.fileName : null;
+    const filePath = body.filePath !== undefined ? (body.filePath || null) : null;
+    const fileSize = body.fileSize !== undefined ? (body.fileSize || null) : null;
+    const description = body.description !== undefined ? (body.description || null) : null;
+    const status = body.status !== undefined ? (body.status || 'active') : 'active';
+    const uploadedBy = body.uploadedBy !== undefined ? (body.uploadedBy || user.email) : user.email;
+
     await connection.execute(
       `INSERT INTO sop_library (
         sop_code, title, category, linked_entity, version,
         file_name, file_path, file_size, description, status, uploaded_by
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        body.sopCode,
-        body.title,
-        body.category || null,
-        body.linkedEntity || null,
-        body.version || '1.0',
-        body.fileName,
-        body.filePath || null,
-        body.fileSize || null,
-        body.description || null,
-        body.status || 'active',
-        body.uploadedBy || user.email,
+        sopCode,
+        title,
+        category,
+        linkedEntity,
+        version,
+        fileName,
+        filePath,
+        fileSize,
+        description,
+        status,
+        uploadedBy,
       ]
     );
 

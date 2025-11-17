@@ -115,15 +115,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Convert undefined to null for SQL parameters
+    const productCode = body.productCode !== undefined ? body.productCode : null;
+    const productName = body.productName !== undefined ? body.productName : null;
+    const description = body.description !== undefined ? (body.description || null) : null;
+    const standardPrice = body.standardPrice !== undefined ? body.standardPrice : null;
+    const status = body.status !== undefined ? (body.status || 'active') : 'active';
+
     await connection.execute(
       `INSERT INTO products (product_code, product_name, description, standard_price, status)
        VALUES (?, ?, ?, ?, ?)`,
       [
-        body.productCode,
-        body.productName,
-        body.description || null,
-        body.standardPrice,
-        body.status || 'active',
+        productCode,
+        productName,
+        description,
+        standardPrice,
+        status,
       ]
     );
 

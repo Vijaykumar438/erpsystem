@@ -102,6 +102,36 @@ export async function POST(request: NextRequest) {
       connectTimeout: 30000,
     });
 
+    // Convert undefined to null for SQL parameters
+    const qualityId = body.qualityId !== undefined ? body.qualityId : `QI-${Date.now()}`;
+    const productionOrderId = body.productionOrderId !== undefined ? body.productionOrderId : null;
+    const bottleId = body.bottleId !== undefined ? (body.bottleId || null) : null;
+    const inspectionDate = body.inspectionDate !== undefined ? body.inspectionDate : null;
+    const inspector = body.inspector !== undefined ? body.inspector : null;
+    const inspectedQty = body.inspectedQty !== undefined ? body.inspectedQty : null;
+    const passed = body.passed !== undefined ? body.passed : null;
+    const failed = body.failed !== undefined ? body.failed : null;
+    const passRate = body.passRate !== undefined ? body.passRate : null;
+    const capTightness = body.capTightness !== undefined ? (body.capTightness || null) : null;
+    const ballCount = body.ballCount !== undefined ? (body.ballCount || null) : null;
+    const ballColorMatch = body.ballColorMatch !== undefined ? body.ballColorMatch : null;
+    const leakTest = body.leakTest !== undefined ? (body.leakTest || null) : null;
+    const visualDefects = body.visualDefects !== undefined ? (body.visualDefects || 0) : 0;
+    const visualDefectsText = body.visualDefectsText !== undefined ? (body.visualDefectsText || null) : null;
+    const dimensionIssues = body.dimensionIssues !== undefined ? (body.dimensionIssues || 0) : 0;
+    const weightDeviation = body.weightDeviation !== undefined ? (body.weightDeviation || 0) : 0;
+    const capDefects = body.capDefects !== undefined ? (body.capDefects || 0) : 0;
+    const labelIssues = body.labelIssues !== undefined ? (body.labelIssues || 0) : 0;
+    const otherDefects = body.otherDefects !== undefined ? (body.otherDefects || 0) : 0;
+    const otherDescription = body.otherDescription !== undefined ? (body.otherDescription || null) : null;
+    const inspectionResult = body.inspectionResult !== undefined ? (body.inspectionResult || null) : null;
+    const rejectionReason = body.rejectionReason !== undefined ? (body.rejectionReason || null) : null;
+    const approvedForShipping = body.approvedForShipping !== undefined ? body.approvedForShipping : false;
+    const remarks = body.remarks !== undefined ? (body.remarks || null) : null;
+    const disposition = body.disposition !== undefined ? (body.disposition || null) : null;
+    const status = body.status !== undefined ? (body.status || 'completed') : 'completed';
+    const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
+
     await connection.execute(
       `INSERT INTO quality_inspections (
         quality_id, production_order_id, bottle_id, inspection_date, inspector,
@@ -112,34 +142,34 @@ export async function POST(request: NextRequest) {
         approved_for_shipping, remarks, disposition, status, created_by
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        body.qualityId || `QI-${Date.now()}`,
-        body.productionOrderId,
-        body.bottleId || null,
-        body.inspectionDate,
-        body.inspector,
-        body.inspectedQty,
-        body.passed,
-        body.failed,
-        body.passRate,
-        body.capTightness || null,
-        body.ballCount || null,
-        body.ballColorMatch !== undefined ? body.ballColorMatch : null,
-        body.leakTest || null,
-        body.visualDefects || 0,
-        body.visualDefectsText || null,
-        body.dimensionIssues || 0,
-        body.weightDeviation || 0,
-        body.capDefects || 0,
-        body.labelIssues || 0,
-        body.otherDefects || 0,
-        body.otherDescription || null,
-        body.inspectionResult || null,
-        body.rejectionReason || null,
-        body.approvedForShipping !== undefined ? body.approvedForShipping : false,
-        body.remarks || null,
-        body.disposition || null,
-        body.status || 'completed',
-        body.createdBy || user.email,
+        qualityId,
+        productionOrderId,
+        bottleId,
+        inspectionDate,
+        inspector,
+        inspectedQty,
+        passed,
+        failed,
+        passRate,
+        capTightness,
+        ballCount,
+        ballColorMatch,
+        leakTest,
+        visualDefects,
+        visualDefectsText,
+        dimensionIssues,
+        weightDeviation,
+        capDefects,
+        labelIssues,
+        otherDefects,
+        otherDescription,
+        inspectionResult,
+        rejectionReason,
+        approvedForShipping,
+        remarks,
+        disposition,
+        status,
+        createdBy,
       ]
     );
 

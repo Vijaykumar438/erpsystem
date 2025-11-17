@@ -102,6 +102,24 @@ export async function POST(request: NextRequest) {
       connectTimeout: 30000,
     });
 
+    // Convert undefined to null for SQL parameters
+    const shippingId = body.shippingId !== undefined ? body.shippingId : `SHIP-${Date.now()}`;
+    const salesOrderId = body.salesOrderId !== undefined ? body.salesOrderId : null;
+    const customerOrderId = body.customerOrderId !== undefined ? (body.customerOrderId || null) : null;
+    const productCode = body.productCode !== undefined ? (body.productCode || null) : null;
+    const dispatchDate = body.dispatchDate !== undefined ? body.dispatchDate : null;
+    const expectedDeliveryDate = body.expectedDeliveryDate !== undefined ? (body.expectedDeliveryDate || null) : null;
+    const vehicleNumber = body.vehicleNumber !== undefined ? (body.vehicleNumber || null) : null;
+    const driverName = body.driverName !== undefined ? (body.driverName || null) : null;
+    const driverContact = body.driverContact !== undefined ? (body.driverContact || null) : null;
+    const quantity = body.quantity !== undefined ? body.quantity : null;
+    const destination = body.destination !== undefined ? body.destination : null;
+    const bottleIdsShipped = body.bottleIdsShipped !== undefined ? (body.bottleIdsShipped || null) : null;
+    const shippingNotes = body.shippingNotes !== undefined ? (body.shippingNotes || null) : null;
+    const status = body.dispatchNow ? 'in_transit' : (body.status !== undefined ? (body.status || 'planned') : 'planned');
+    const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
+    const dispatchedAt = body.dispatchNow ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null;
+
     await connection.execute(
       `INSERT INTO shipping_schedules (
         shipping_id, sales_order_id, customer_order_id, product_code,
@@ -110,22 +128,22 @@ export async function POST(request: NextRequest) {
         shipping_notes, status, created_by, dispatched_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        body.shippingId || `SHIP-${Date.now()}`,
-        body.salesOrderId,
-        body.customerOrderId || null,
-        body.productCode || null,
-        body.dispatchDate,
-        body.expectedDeliveryDate || null,
-        body.vehicleNumber || null,
-        body.driverName || null,
-        body.driverContact || null,
-        body.quantity,
-        body.destination,
-        body.bottleIdsShipped || null,
-        body.shippingNotes || null,
-        body.dispatchNow ? 'in_transit' : (body.status || 'planned'),
-        body.createdBy || user.email,
-        body.dispatchNow ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null,
+        shippingId,
+        salesOrderId,
+        customerOrderId,
+        productCode,
+        dispatchDate,
+        expectedDeliveryDate,
+        vehicleNumber,
+        driverName,
+        driverContact,
+        quantity,
+        destination,
+        bottleIdsShipped,
+        shippingNotes,
+        status,
+        createdBy,
+        dispatchedAt,
       ]
     );
 

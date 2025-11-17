@@ -45,17 +45,41 @@ export async function PUT(
       connectTimeout: 30000,
     });
 
+    // Build dynamic UPDATE query - only update fields that are provided
+    const updateFields: string[] = [];
+    const updateValues: any[] = [];
+
+    if (body.productName !== undefined) {
+      updateFields.push('product_name = ?');
+      updateValues.push(body.productName);
+    }
+    if (body.description !== undefined) {
+      updateFields.push('description = ?');
+      updateValues.push(body.description || null);
+    }
+    if (body.standardPrice !== undefined) {
+      updateFields.push('standard_price = ?');
+      updateValues.push(body.standardPrice);
+    }
+    if (body.status !== undefined) {
+      updateFields.push('status = ?');
+      updateValues.push(body.status);
+    }
+
+    // Always update last_updated
+    updateFields.push('last_updated = CURRENT_TIMESTAMP');
+    updateValues.push(params.id);
+
+    if (updateFields.length === 1) {
+      return NextResponse.json({
+        success: false,
+        message: 'No fields to update',
+      }, { status: 400 });
+    }
+
     const [result]: any = await connection.execute(
-      `UPDATE products SET 
-        product_name = ?, description = ?, standard_price = ?, status = ?
-       WHERE product_code = ?`,
-      [
-        body.productName,
-        body.description || null,
-        body.standardPrice,
-        body.status,
-        params.id,
-      ]
+      `UPDATE products SET ${updateFields.join(', ')} WHERE product_code = ?`,
+      updateValues
     );
 
     if (result.affectedRows === 0) {

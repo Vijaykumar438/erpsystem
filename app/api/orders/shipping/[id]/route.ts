@@ -66,22 +66,57 @@ export async function PUT(
       deliveredAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
     }
 
+    // Build dynamic UPDATE query - only update fields that are provided
+    const updateFields: string[] = [];
+    const updateValues: any[] = [];
+
+    if (body.status !== undefined) {
+      updateFields.push('status = ?');
+      updateValues.push(body.status);
+    }
+    if (body.vehicleNumber !== undefined) {
+      updateFields.push('vehicle_number = ?');
+      updateValues.push(body.vehicleNumber || null);
+    }
+    if (body.driverName !== undefined) {
+      updateFields.push('driver_name = ?');
+      updateValues.push(body.driverName || null);
+    }
+    if (body.driverContact !== undefined) {
+      updateFields.push('driver_contact = ?');
+      updateValues.push(body.driverContact || null);
+    }
+    if (body.expectedDeliveryDate !== undefined) {
+      updateFields.push('expected_delivery_date = ?');
+      updateValues.push(body.expectedDeliveryDate || null);
+    }
+    if (body.bottleIdsShipped !== undefined) {
+      updateFields.push('bottle_ids_shipped = ?');
+      updateValues.push(body.bottleIdsShipped || null);
+    }
+    if (dispatchedAt !== undefined) {
+      updateFields.push('dispatched_at = ?');
+      updateValues.push(dispatchedAt || null);
+    }
+    if (deliveredAt !== undefined) {
+      updateFields.push('delivered_at = ?');
+      updateValues.push(deliveredAt || null);
+    }
+
+    // Always update last_updated
+    updateFields.push('last_updated = CURRENT_TIMESTAMP');
+    updateValues.push(params.id);
+
+    if (updateFields.length === 1) {
+      return NextResponse.json({
+        success: false,
+        message: 'No fields to update',
+      }, { status: 400 });
+    }
+
     const [result]: any = await connection.execute(
-      `UPDATE shipping_schedules SET 
-        status = ?, vehicle_number = ?, driver_name = ?, driver_contact = ?,
-        expected_delivery_date = ?, bottle_ids_shipped = ?, dispatched_at = ?, delivered_at = ?
-       WHERE shipping_id = ?`,
-      [
-        body.status,
-        body.vehicleNumber || null,
-        body.driverName || null,
-        body.driverContact || null,
-        body.expectedDeliveryDate || null,
-        body.bottleIdsShipped || null,
-        dispatchedAt || null,
-        deliveredAt || null,
-        params.id,
-      ]
+      `UPDATE shipping_schedules SET ${updateFields.join(', ')} WHERE shipping_id = ?`,
+      updateValues
     );
 
     if (result.affectedRows === 0) {

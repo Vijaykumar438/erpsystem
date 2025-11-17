@@ -119,6 +119,20 @@ export async function POST(request: NextRequest) {
     const count = existing[0]?.count || 0;
     const orderId = `CO-${String(count + 1).padStart(3, '0')}`;
 
+    // Convert undefined to null for SQL parameters
+    const customerName = body.customerName !== undefined ? body.customerName : null;
+    const orderDate = body.orderDate !== undefined ? body.orderDate : null;
+    const deliveryDate = body.deliveryDate !== undefined ? body.deliveryDate : null;
+    const deliveryLocation = body.deliveryLocation !== undefined ? body.deliveryLocation : null;
+    const productCode = body.productCode !== undefined ? body.productCode : null;
+    const quantity = body.quantity !== undefined ? body.quantity : null;
+    const price = body.price !== undefined ? body.price : null;
+    const tax = body.tax !== undefined ? body.tax : null;
+    const total = body.total !== undefined ? body.total : null;
+    const paymentTerms = body.paymentTerms !== undefined ? body.paymentTerms : null;
+    const internalNotes = body.internalNotes !== undefined ? (body.internalNotes || null) : null;
+    const createdBy = body.createdBy !== undefined ? body.createdBy : null;
+
     // Insert into tenant's MySQL
     await connection.execute(
       `INSERT INTO customer_orders (
@@ -128,19 +142,19 @@ export async function POST(request: NextRequest) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderId,
-        body.customerName,
-        body.orderDate,
-        body.deliveryDate,
-        body.deliveryLocation,
-        body.productCode,
-        body.quantity,
-        body.price,
-        body.tax,
-        body.total,
-        body.paymentTerms,
-        body.internalNotes || null,
+        customerName,
+        orderDate,
+        deliveryDate,
+        deliveryLocation,
+        productCode,
+        quantity,
+        price,
+        tax,
+        total,
+        paymentTerms,
+        internalNotes,
         'draft',
-        body.createdBy,
+        createdBy,
       ]
     );
 
