@@ -22,6 +22,9 @@ function UserManagementContent() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [resetPasswordModalOpen, setResetPasswordModalOpen] = useState(false);
+  const [resettingPasswordFor, setResettingPasswordFor] = useState<User | null>(null);
+  const [resetPasswordForm] = Form.useForm();
   const [form] = Form.useForm();
   const { session } = useAuthStore();
   const searchParams = useSearchParams();
@@ -63,8 +66,41 @@ function UserManagementContent() {
 
   const handleEdit = (user: User) => {
     setEditingUser(user);
-    form.setFieldsValue(user);
+    // Don't set password field when editing
+    const { password, ...userWithoutPassword } = user;
+    form.setFieldsValue(userWithoutPassword);
     setModalOpen(true);
+  };
+
+  const handleResetPassword = (user: User) => {
+    setResettingPasswordFor(user);
+    resetPasswordForm.resetFields();
+    setResetPasswordModalOpen(true);
+  };
+
+  const handleResetPasswordSubmit = async (values: any) => {
+    if (!resettingPasswordFor) return;
+
+    setLoading(true);
+    try {
+      const response = await api.put(`/api/users/${resettingPasswordFor.userId}`, {
+        password: values.newPassword,
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        message.success('Password reset successfully');
+        setResetPasswordModalOpen(false);
+        resetPasswordForm.resetFields();
+        setResettingPasswordFor(null);
+      } else {
+        message.error(data.message || 'Failed to reset password');
+      }
+    } catch (error) {
+      message.error('Failed to reset password');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDelete = (user: User) => {
@@ -93,10 +129,22 @@ function UserManagementContent() {
   const handleSubmit = async (values: any) => {
     setLoading(true);
     try {
-      const userData = {
-        ...values,
-        tenantId: session?.user?.tenantId,
+      const userData: any = {
+        fullName: values.fullName,
+        email: values.email,
+        role: values.role,
+        status: values.status,
       };
+
+      // Only include password if provided (for create or when admin wants to change it)
+      if (values.password) {
+        userData.password = values.password;
+      }
+
+      // Only include tenantId for new users or if super admin is editing
+      if (!editingUser) {
+        userData.tenantId = tenantIdFromUrl || session?.user?.tenantId;
+      }
 
       const url = editingUser
         ? `/api/users/${editingUser.userId}`
@@ -110,6 +158,7 @@ function UserManagementContent() {
       if (data.success) {
         message.success(`User ${editingUser ? 'updated' : 'created'} successfully`);
         setModalOpen(false);
+        form.resetFields();
         fetchUsers();
       } else {
         message.error(data.message || 'Operation failed');
@@ -142,7 +191,7 @@ function UserManagementContent() {
       key: 'reset',
       icon: <LockOutlined />,
       label: 'Reset Password',
-      onClick: () => message.info('Password reset coming soon'),
+      onClick: () => handleResetPassword(user),
     },
     { type: 'divider' },
     {
@@ -350,6 +399,77 @@ function UserManagementContent() {
             </Space>
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* Reset Password Modal */}
+      <Modal
+        title="Reset Password"
+        open={resetPasswordModalOpen}
+        onCancel={() => {
+          setResetPasswordModalOpen(false);
+          resetPasswordForm.resetFields();
+          setResettingPasswordFor(null);
+        }}
+        footer={null}
+        width={500}
+      >
+        {resettingPasswordFor && (
+          <div>
+            <p className="mb-4 text-gray-600">
+              Reset password for <strong>{resettingPasswordFor.fullName}</strong> ({resettingPasswordFor.email})
+            </p>
+            <Form
+              form={resetPasswordForm}
+              layout="vertical"
+              onFinish={handleResetPasswordSubmit}
+            >
+              <Form.Item
+                name="newPassword"
+                label="New Password"
+                rules={[
+                  { required: true, message: 'New password is required' },
+                  { min: 8, message: 'Password must be at least 8 characters' },
+                ]}
+              >
+                <Input.Password placeholder="Enter new password" />
+              </Form.Item>
+
+              <Form.Item
+                name="confirmPassword"
+                label="Confirm New Password"
+                dependencies={['newPassword']}
+                rules={[
+                  { required: true, message: 'Please confirm password' },
+                  ({ getFieldValue }) => ({
+                    validator(_, value) {
+                      if (!value || getFieldValue('newPassword') === value) {
+                        return Promise.resolve();
+                      }
+                      return Promise.reject(new Error('Passwords do not match'));
+                    },
+                  }),
+                ]}
+              >
+                <Input.Password placeholder="Confirm new password" />
+              </Form.Item>
+
+              <Form.Item className="mb-0 mt-6">
+                <Space className="w-full justify-end">
+                  <Button onClick={() => {
+                    setResetPasswordModalOpen(false);
+                    resetPasswordForm.resetFields();
+                    setResettingPasswordFor(null);
+                  }}>
+                    Cancel
+                  </Button>
+                  <Button type="primary" htmlType="submit" loading={loading}>
+                    Reset Password
+                  </Button>
+                </Space>
+              </Form.Item>
+            </Form>
+          </div>
+        )}
       </Modal>
     </div>
   );
