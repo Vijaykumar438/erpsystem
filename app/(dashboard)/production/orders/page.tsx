@@ -525,6 +525,34 @@ export default function ProductionOrdersPage() {
             </Form.Item>
           </Space>
 
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="shiftId"
+              label="Shift ID"
+              className="flex-1"
+            >
+              <Input placeholder="e.g., SHIFT-A, SHIFT-B" />
+            </Form.Item>
+
+            <Form.Item
+              name="operatorName"
+              label="Operator Name"
+              className="flex-1"
+            >
+              <Input placeholder="Enter operator name" />
+            </Form.Item>
+          </Space>
+
+          {editingOrder && (
+            <Form.Item
+              name="actualCycleTime"
+              label="Actual Cycle Time (seconds)"
+              tooltip="Measured cycle time during production"
+            >
+              <InputNumber className="w-full" placeholder="e.g., 28.5" min={0} step={0.1} />
+            </Form.Item>
+          )}
+
           <Form.Item
             name="notes"
             label="Production Notes"

@@ -90,6 +90,8 @@ export interface SalesOrder {
   priority: 'low' | 'normal' | 'high';
   productionNotes?: string;
   status: string;
+  approvedBy?: string;
+  approvalDate?: string;
   createdBy: string;
   createdAt: string;
   lastUpdated?: string;
@@ -112,6 +114,8 @@ export interface ProductionOrder {
   priority: 'low' | 'normal' | 'high';
   notes?: string;
   status: ProductionStatus;
+  shiftId?: string;
+  operatorName?: string;
   createdBy: string;
   createdAt: string;
   lastUpdated?: string;
@@ -122,10 +126,14 @@ export interface MaterialOrder {
   materialOrderId: string;
   productionOrderId: string;
   materialCode: string;
+  materialName?: string;
   materialDescription?: string;
+  unitOfMeasure?: string;
   quantityRequired: number;
   quantityIssued: number;
+  shortageFlag?: boolean;
   issueDate?: string;
+  issuedBy?: string;
   status: string;
   createdBy: string;
   createdAt: string;
@@ -139,7 +147,12 @@ export interface Inventory {
   category: string;
   availableQty: number;
   reorderLevel: number;
+  maxStockLevel?: number;
   unitOfMeasure: string;
+  consumptionRate?: number;
+  lowStockFlag?: boolean;
+  shortageQty?: number;
+  suggestedOrderQty?: number;
   supplierName?: string;
   leadTimeDays?: number;
   costPerUnit?: number;

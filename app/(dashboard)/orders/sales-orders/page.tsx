@@ -310,6 +310,18 @@ export default function SalesOrdersPage() {
       onFilter: (value, record) => record.status === value,
     },
     {
+      title: 'Approved By',
+      dataIndex: 'approvedBy',
+      key: 'approvedBy',
+      render: (approvedBy) => approvedBy || '-',
+    },
+    {
+      title: 'Approval Date',
+      dataIndex: 'approvalDate',
+      key: 'approvalDate',
+      render: (date) => date ? dayjs(date).format('MMM DD, YYYY HH:mm') : '-',
+    },
+    {
       title: 'Actions',
       key: 'actions',
       width: 80,
@@ -483,19 +495,42 @@ export default function SalesOrdersPage() {
           </Form.Item>
 
           {editingOrder && (
-            <Form.Item
-              name="status"
-              label="Status"
-              rules={[{ required: true }]}
-            >
-              <Select>
-                <Select.Option value="pending">Pending</Select.Option>
-                <Select.Option value="approved">Approved</Select.Option>
-                <Select.Option value="in_production">In Production</Select.Option>
-                <Select.Option value="completed">Completed</Select.Option>
-                <Select.Option value="cancelled">Cancelled</Select.Option>
-              </Select>
-            </Form.Item>
+            <>
+              <Form.Item
+                name="status"
+                label="Status"
+                rules={[{ required: true }]}
+              >
+                <Select>
+                  <Select.Option value="pending">Pending</Select.Option>
+                  <Select.Option value="approved">Approved</Select.Option>
+                  <Select.Option value="released">Released</Select.Option>
+                  <Select.Option value="in_production">In Production</Select.Option>
+                  <Select.Option value="completed">Completed</Select.Option>
+                  <Select.Option value="cancelled">Cancelled</Select.Option>
+                </Select>
+              </Form.Item>
+
+              {editingOrder.approvedBy && (
+                <Space className="w-full" size="large">
+                  <Form.Item
+                    label="Approved By"
+                    className="flex-1"
+                  >
+                    <Input value={editingOrder.approvedBy} disabled />
+                  </Form.Item>
+                  <Form.Item
+                    label="Approval Date"
+                    className="flex-1"
+                  >
+                    <Input 
+                      value={editingOrder.approvalDate ? dayjs(editingOrder.approvalDate).format('YYYY-MM-DD HH:mm') : 'N/A'} 
+                      disabled 
+                    />
+                  </Form.Item>
+                </Space>
+              )}
+            </>
           )}
 
           <Form.Item className="mb-0 mt-6">
