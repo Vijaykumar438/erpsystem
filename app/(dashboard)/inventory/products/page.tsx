@@ -10,7 +10,8 @@ import {
   AppstoreAddOutlined,
 } from '@ant-design/icons';
 import { Product, BOM, Inventory } from '@/lib/types';
-import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 const { TextArea } = Input;
 
@@ -25,27 +26,27 @@ export default function ProductMasterPage() {
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
   const [productForm] = Form.useForm();
   const [bomForm] = Form.useForm();
-  const { session } = useAuthStore();
+  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
 
   useEffect(() => {
-    fetchProducts();
-    fetchBOMs();
-    fetchInventory();
+    if (!tenantLoading && tenantId) {
+      fetchProducts();
+      fetchBOMs();
+      fetchInventory();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [tenantId, tenantLoading]);
 
   const fetchProducts = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const tenantId = session?.user?.tenantId;
-      if (!tenantId) {
-        message.error('Tenant ID not found in session');
-        return;
-      }
-      const response = await fetch(`/api/products?tenantId=${tenantId}`);
+      const response = await api.get(`/api/products?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setProducts(data.data || []);
+      } else {
+        message.error(data.message || 'Failed to load products');
       }
     } catch (error) {
       message.error('Failed to load products');
@@ -55,10 +56,9 @@ export default function ProductMasterPage() {
   };
 
   const fetchBOMs = async () => {
+    if (!tenantId) return;
     try {
-      const tenantId = session?.user?.tenantId;
-      if (!tenantId) return;
-      const response = await fetch(`/api/bom?tenantId=${tenantId}`);
+      const response = await api.get(`/api/bom?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setBoms(data.data || []);
@@ -69,10 +69,9 @@ export default function ProductMasterPage() {
   };
 
   const fetchInventory = async () => {
+    if (!tenantId) return;
     try {
-      const tenantId = session?.user?.tenantId;
-      if (!tenantId) return;
-      const response = await fetch(`/api/inventory?tenantId=${tenantId}`);
+      const response = await api.get(`/api/inventory?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setInventory(data.data || []);
@@ -103,9 +102,11 @@ export default function ProductMasterPage() {
       okType: 'danger',
       onOk: async () => {
         try {
-          const response = await fetch(`/api/products/${product.productCode}`, {
-            method: 'DELETE',
-          });
+          if (!tenantId) {
+            message.error('Please select a tenant');
+            return;
+          }
+          const response = await api.delete(`/api/products/${product.productCode}?tenantId=${tenantId}`);
           const data = await response.json();
           if (data.success) {
             message.success('Product deleted successfully');
@@ -121,17 +122,20 @@ export default function ProductMasterPage() {
   };
 
   const handleProductSubmit = async (values: any) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
     setLoading(true);
     try {
       const url = editingProduct
-        ? `/api/products/${editingProduct.productCode}`
+        ? `/api/products/${editingProduct.productCode}?tenantId=${tenantId}`
         : '/api/products';
       
-      const response = await fetch(url, {
-        method: editingProduct ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
+      const response = editingProduct
+        ? await api.put(url, { ...values, tenantId })
+        : await api.post(url, { ...values, tenantId });
 
       const data = await response.json();
       if (data.success) {
@@ -179,9 +183,12 @@ export default function ProductMasterPage() {
 
   const handleDeleteBOMItem = async (bomId: number) => {
     try {
-      const response = await fetch(`/api/bom/${bomId}`, {
-        method: 'DELETE',
-      });
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        return;
+      }
+
+      const response = await api.delete(`/api/bom/${bomId}?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         message.success('BOM item deleted');
