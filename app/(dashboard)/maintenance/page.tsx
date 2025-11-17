@@ -79,6 +79,10 @@ export default function MaintenancePage() {
       ...maintenance,
       startDate: dayjs(maintenance.startDate),
       endDate: dayjs(maintenance.endDate),
+      plannedStartDate: maintenance.plannedStartDate ? dayjs(maintenance.plannedStartDate) : null,
+      plannedEndDate: maintenance.plannedEndDate ? dayjs(maintenance.plannedEndDate) : null,
+      actualStartDate: maintenance.actualStartDate ? dayjs(maintenance.actualStartDate) : null,
+      actualEndDate: maintenance.actualEndDate ? dayjs(maintenance.actualEndDate) : null,
     });
     setModalOpen(true);
   };
@@ -123,6 +127,10 @@ export default function MaintenancePage() {
         tenantId,
         startDate: values.startDate.toISOString(),
         endDate: values.endDate.toISOString(),
+        plannedStartDate: values.plannedStartDate ? values.plannedStartDate.toISOString() : null,
+        plannedEndDate: values.plannedEndDate ? values.plannedEndDate.toISOString() : null,
+        actualStartDate: values.actualStartDate ? values.actualStartDate.toISOString() : null,
+        actualEndDate: values.actualEndDate ? values.actualEndDate.toISOString() : null,
         createdBy: session?.user?.email,
       };
 
@@ -309,6 +317,14 @@ export default function MaintenancePage() {
           className="mt-6"
         >
           <Form.Item
+            name="equipmentId"
+            label="Equipment ID"
+            tooltip="Optional: Unique identifier for the equipment"
+          >
+            <Input placeholder="e.g., EQ-001" />
+          </Form.Item>
+
+          <Form.Item
             name="equipmentName"
             label="Equipment/Line"
             rules={[{ required: true, message: 'Equipment is required' }]}
@@ -340,10 +356,29 @@ export default function MaintenancePage() {
             />
           </Form.Item>
 
+          <h3 className="text-md font-semibold mb-3 mt-4">Planned Schedule</h3>
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="plannedStartDate"
+              label="Planned Start Date"
+              className="flex-1"
+            >
+              <DatePicker showTime className="w-full" placeholder="Planned start" />
+            </Form.Item>
+            <Form.Item
+              name="plannedEndDate"
+              label="Planned End Date"
+              className="flex-1"
+            >
+              <DatePicker showTime className="w-full" placeholder="Planned end" />
+            </Form.Item>
+          </Space>
+
+          <h3 className="text-md font-semibold mb-3 mt-4">Actual Schedule</h3>
           <Space className="w-full" size="large">
             <Form.Item
               name="startDate"
-              label="Start Date & Time"
+              label="Actual Start Date & Time"
               rules={[{ required: true, message: 'Start date is required' }]}
               className="flex-1"
             >
@@ -362,10 +397,31 @@ export default function MaintenancePage() {
 
           <Form.Item
             name="endDate"
-            label="End Date & Time (Auto-calculated)"
+            label="Actual End Date & Time (Auto-calculated)"
           >
             <DatePicker showTime className="w-full" disabled />
           </Form.Item>
+
+          {editingMaintenance && (
+            <>
+              <Space className="w-full" size="large">
+                <Form.Item
+                  name="actualStartDate"
+                  label="Actual Start Date"
+                  className="flex-1"
+                >
+                  <DatePicker showTime className="w-full" disabled placeholder="Set when status changes to in_progress" />
+                </Form.Item>
+                <Form.Item
+                  name="actualEndDate"
+                  label="Actual End Date"
+                  className="flex-1"
+                >
+                  <DatePicker showTime className="w-full" disabled placeholder="Set when status changes to completed" />
+                </Form.Item>
+              </Space>
+            </>
+          )}
 
           <Form.Item
             name="description"

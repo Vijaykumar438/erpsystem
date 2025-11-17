@@ -275,8 +275,13 @@ export interface ShippingSchedule {
 // Maintenance
 export interface Maintenance {
   maintenanceId: string;
+  equipmentId?: string;
   equipmentName: string;
   maintenanceType: 'preventive' | 'corrective' | 'predictive';
+  plannedStartDate?: string;
+  plannedEndDate?: string;
+  actualStartDate?: string;
+  actualEndDate?: string;
   startDate: string;
   endDate: string;
   estimatedDuration?: number; // minutes
