@@ -371,6 +371,24 @@ export default function ProductionOrdersPage() {
       onFilter: (value, record) => record.status === value,
     },
     {
+      title: 'Shift ID',
+      dataIndex: 'shiftId',
+      key: 'shiftId',
+      render: (shiftId) => shiftId || '-',
+    },
+    {
+      title: 'Operator',
+      dataIndex: 'operatorName',
+      key: 'operatorName',
+      render: (operatorName) => operatorName || '-',
+    },
+    {
+      title: 'Actual Cycle Time',
+      dataIndex: 'actualCycleTime',
+      key: 'actualCycleTime',
+      render: (time) => time ? `${time}s` : '-',
+    },
+    {
       title: 'Actions',
       key: 'actions',
       width: 80,

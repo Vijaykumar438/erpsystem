@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Select, Input, message, Tag, Space, Card, Statistic } from 'antd';
+import { Table, Button, Modal, Form, Select, Input, message, Tag, Space, Card, Statistic, Alert } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   PlusOutlined,
   ThunderboltOutlined,
   CheckCircleOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { MaterialOrder, ProductionOrder, BOM, Inventory } from '@/lib/types';
@@ -199,8 +200,15 @@ export default function MaterialOrdersPage() {
     },
     {
       title: 'Material',
-      dataIndex: 'materialDescription',
-      key: 'materialDescription',
+      key: 'material',
+      render: (_, record) => (
+        <div>
+          <div className="font-medium">{record.materialName || record.materialDescription || record.materialCode}</div>
+          {record.materialDescription && record.materialName && (
+            <div className="text-xs text-gray-500">{record.materialDescription}</div>
+          )}
+        </div>
+      ),
     },
     {
       title: 'Material Code',
@@ -208,22 +216,40 @@ export default function MaterialOrdersPage() {
       key: 'materialCode',
     },
     {
+      title: 'Unit',
+      dataIndex: 'unitOfMeasure',
+      key: 'unitOfMeasure',
+      render: (unit) => unit || '-',
+    },
+    {
       title: 'Required',
       dataIndex: 'quantityRequired',
       key: 'quantityRequired',
-      render: (qty) => qty.toLocaleString(),
+      render: (qty, record) => `${qty.toLocaleString()} ${record.unitOfMeasure || ''}`,
     },
     {
       title: 'Issued',
       dataIndex: 'quantityIssued',
       key: 'quantityIssued',
-      render: (qty) => qty.toLocaleString(),
+      render: (qty, record) => `${qty.toLocaleString()} ${record.unitOfMeasure || ''}`,
+    },
+    {
+      title: 'Shortage',
+      dataIndex: 'shortageFlag',
+      key: 'shortageFlag',
+      render: (flag) => flag ? <Tag color="red">SHORTAGE</Tag> : <Tag color="green">OK</Tag>,
     },
     {
       title: 'Issue Date',
       dataIndex: 'issueDate',
       key: 'issueDate',
       render: (date) => date ? dayjs(date).format('MMM DD, YYYY') : '-',
+    },
+    {
+      title: 'Issued By',
+      dataIndex: 'issuedBy',
+      key: 'issuedBy',
+      render: (issuedBy) => issuedBy || '-',
     },
     {
       title: 'Status',
@@ -236,6 +262,7 @@ export default function MaterialOrdersPage() {
       ),
       filters: [
         { text: 'Draft', value: 'draft' },
+        { text: 'Shortage', value: 'shortage' },
         { text: 'Partial', value: 'partial' },
         { text: 'Issued', value: 'issued' },
       ],
@@ -297,6 +324,18 @@ export default function MaterialOrdersPage() {
         </Card>
       </div>
 
+      {orders.some(o => o.shortageFlag) && (
+        <Alert
+          message="Material Shortages Detected"
+          description={`${orders.filter(o => o.shortageFlag).length} material order(s) have insufficient inventory. Please review and restock.`}
+          type="warning"
+          showIcon
+          icon={<WarningOutlined />}
+          className="mb-4"
+          closable
+        />
+      )}
+
       <div className="bg-white rounded-lg shadow">
         <Table
           columns={columns}
@@ -306,7 +345,9 @@ export default function MaterialOrdersPage() {
           pagination={{
             showSizeChanger: true,
             showTotal: (total) => `Total ${total} material orders`,
+            pageSizeOptions: ['10', '25', '50', '100'],
           }}
+          rowClassName={(record) => record.shortageFlag ? 'bg-red-50' : ''}
         />
       </div>
 

@@ -175,9 +175,14 @@ export default function InventoryManagementPage() {
       render: (_, record) => {
         const stockStatus = getStockStatus(record);
         return (
-          <Tag color={stockStatus.color}>
-            {stockStatus.text}
-          </Tag>
+          <Space direction="vertical" size="small">
+            <Tag color={stockStatus.color}>
+              {stockStatus.text}
+            </Tag>
+            {record.lowStockFlag && (
+              <Tag color="red">LOW STOCK</Tag>
+            )}
+          </Space>
         );
       },
       filters: [
@@ -186,6 +191,32 @@ export default function InventoryManagementPage() {
         { text: 'Adequate', value: 'adequate' },
       ],
       onFilter: (value, record) => getStockStatus(record).status === value,
+    },
+    {
+      title: 'Max Stock',
+      dataIndex: 'maxStockLevel',
+      key: 'maxStockLevel',
+      render: (max, record) => max ? `${max.toLocaleString()} ${record.unitOfMeasure}` : '-',
+    },
+    {
+      title: 'Consumption Rate',
+      dataIndex: 'consumptionRate',
+      key: 'consumptionRate',
+      render: (rate, record) => rate ? `${rate.toFixed(2)} ${record.unitOfMeasure}/day` : '-',
+    },
+    {
+      title: 'Shortage Qty',
+      dataIndex: 'shortageQty',
+      key: 'shortageQty',
+      render: (qty, record) => qty > 0 ? (
+        <Tag color="red">{qty.toLocaleString()} {record.unitOfMeasure}</Tag>
+      ) : '-',
+    },
+    {
+      title: 'Suggested Order',
+      dataIndex: 'suggestedOrderQty',
+      key: 'suggestedOrderQty',
+      render: (qty, record) => qty ? `${qty.toLocaleString()} ${record.unitOfMeasure}` : '-',
     },
     {
       title: 'Supplier',
@@ -343,6 +374,53 @@ export default function InventoryManagementPage() {
               <InputNumber className="w-full" placeholder="Minimum stock" min={1} />
             </Form.Item>
           </Space>
+
+          <Space className="w-full" size="large">
+            <Form.Item
+              name="maxStockLevel"
+              label="Max Stock Level"
+              tooltip="Maximum stock capacity for this material"
+              className="flex-1"
+            >
+              <InputNumber className="w-full" placeholder="Maximum stock" min={0} />
+            </Form.Item>
+
+            <Form.Item
+              name="consumptionRate"
+              label="Consumption Rate (per day)"
+              tooltip="Auto-calculated from material order history"
+              className="flex-1"
+            >
+              <InputNumber className="w-full" placeholder="Auto-calculated" disabled />
+            </Form.Item>
+          </Space>
+
+          {editingItem && (
+            <>
+              <Space className="w-full" size="large">
+                <Form.Item
+                  label="Low Stock Flag"
+                  className="flex-1"
+                >
+                  <Tag color={editingItem.lowStockFlag ? 'red' : 'green'}>
+                    {editingItem.lowStockFlag ? 'LOW STOCK' : 'OK'}
+                  </Tag>
+                </Form.Item>
+                <Form.Item
+                  label="Shortage Quantity"
+                  className="flex-1"
+                >
+                  <Input value={editingItem.shortageQty || 0} disabled />
+                </Form.Item>
+              </Space>
+              <Form.Item
+                label="Suggested Order Quantity"
+                tooltip="Recommended quantity to order to reach max stock level"
+              >
+                <Input value={editingItem.suggestedOrderQty || '-'} disabled />
+              </Form.Item>
+            </>
+          )}
 
           <Form.Item
             name="supplierName"
