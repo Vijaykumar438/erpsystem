@@ -31,6 +31,7 @@ export default function ProductMasterPage() {
     fetchProducts();
     fetchBOMs();
     fetchInventory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchProducts = async () => {
@@ -60,7 +61,7 @@ export default function ProductMasterPage() {
       const response = await fetch(`/api/bom?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        setBOMs(data.data || []);
+        setBoms(data.data || []);
       }
     } catch (error) {
       console.error('Failed to load BOMs', error);
