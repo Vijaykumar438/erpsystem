@@ -117,8 +117,24 @@ export async function POST(request: NextRequest) {
     }
 
     await connection.execute(
-      'INSERT INTO bom (product_code, material_code, quantity_per_unit) VALUES (?, ?, ?)',
-      [body.productCode, body.materialCode, body.quantityPerUnit]
+      `INSERT INTO bom (
+        recipe_id, product_code, product_description, material_code,
+        component_description, quantity_per_unit, effective_date,
+        expiry_date, is_active, created_by, total_components
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        body.recipeId || null,
+        body.productCode,
+        body.productDescription || null,
+        body.materialCode,
+        body.componentDescription || null,
+        body.quantityPerUnit,
+        body.effectiveDate || null,
+        body.expiryDate || null,
+        body.isActive !== undefined ? body.isActive : true,
+        body.createdBy || user.email,
+        body.totalComponents || null,
+      ]
     );
 
     const [newBOM]: any = await connection.execute(

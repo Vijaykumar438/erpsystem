@@ -115,19 +115,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Calculate low_stock_flag and shortage_qty
+    const availableQty = body.availableQty || 0;
+    const reorderLevel = body.reorderLevel || 0;
+    const lowStockFlag = availableQty <= reorderLevel;
+    const shortageQty = availableQty < reorderLevel ? (reorderLevel - availableQty) : 0;
+    const suggestedOrderQty = body.suggestedOrderQty || (body.maxStockLevel ? (body.maxStockLevel - availableQty) : null);
+
     await connection.execute(
       `INSERT INTO inventory (
         material_code, material_description, category, available_qty,
-        reorder_level, unit_of_measure, supplier_name, lead_time_days,
-        cost_per_unit, updated_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        reorder_level, max_stock_level, unit_of_measure, consumption_rate,
+        low_stock_flag, shortage_qty, suggested_order_qty,
+        supplier_name, lead_time_days, cost_per_unit, updated_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         body.materialCode,
         body.materialDescription,
         body.category,
-        body.availableQty,
-        body.reorderLevel,
+        availableQty,
+        reorderLevel,
+        body.maxStockLevel || null,
         body.unitOfMeasure,
+        body.consumptionRate || null,
+        lowStockFlag,
+        shortageQty,
+        suggestedOrderQty,
         body.supplierName || null,
         body.leadTimeDays || null,
         body.costPerUnit || null,
