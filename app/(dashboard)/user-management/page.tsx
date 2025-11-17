@@ -379,6 +379,19 @@ function UserManagementContent() {
             </>
           )}
 
+          {editingUser && (
+            <Form.Item
+              name="password"
+              label="Change Password (Optional)"
+              tooltip="Leave blank to keep current password. Enter new password to change it."
+              rules={[
+                { min: 8, message: 'Password must be at least 8 characters' },
+              ]}
+            >
+              <Input.Password placeholder="Enter new password (optional)" />
+            </Form.Item>
+          )}
+
           <Form.Item
             name="status"
             label="Status"
