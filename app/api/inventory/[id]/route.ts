@@ -121,6 +121,21 @@ export async function PUT(
       ? body.suggestedOrderQty 
       : (body.maxStockLevel ? (body.maxStockLevel - availableQty) : null);
 
+    // Calculate consumption_rate from Material Order history (last 30 days)
+    let consumptionRate = body.consumptionRate;
+    if (consumptionRate === undefined) {
+      const [consumptionData]: any = await connection.execute(
+        `SELECT SUM(quantity_issued) as total_issued
+         FROM material_orders
+         WHERE material_code = ? 
+         AND issue_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+         AND status = 'issued'`,
+        [params.id]
+      );
+      const totalIssued = consumptionData[0]?.total_issued || 0;
+      consumptionRate = totalIssued > 0 ? parseFloat((totalIssued / 30).toFixed(2)) : null;
+    }
+
     const [result]: any = await connection.execute(
       `UPDATE inventory SET 
         material_description = ?, category = ?, available_qty = ?,
@@ -136,7 +151,7 @@ export async function PUT(
         reorderLevel,
         body.maxStockLevel || null,
         body.unitOfMeasure,
-        body.consumptionRate || null,
+        consumptionRate,
         lowStockFlag,
         shortageQty,
         suggestedOrderQty,

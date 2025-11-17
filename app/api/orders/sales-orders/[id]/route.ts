@@ -114,17 +114,30 @@ export async function PUT(
 
     // Get current order to check status change
     const [current]: any = await connection.execute(
-      'SELECT status FROM sales_orders WHERE sales_order_id = ?',
+      'SELECT status, product_code, quantity, due_date FROM sales_orders WHERE sales_order_id = ?',
       [params.id]
     );
+
+    if (!current || current.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Sales order not found' },
+        { status: 404 }
+      );
+    }
 
     const currentStatus = current[0]?.status;
     const newStatus = body.status;
     
-    // Set approval_date when status changes to "released"
+    // Sales Order Auto-Approval Logic: Set approved_by and approval_date when status changes to "released"
+    let approvedBy = body.approvedBy;
     let approvalDate = body.approvalDate;
-    if (newStatus === 'released' && currentStatus !== 'released' && !approvalDate) {
-      approvalDate = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    if (newStatus === 'released' && currentStatus !== 'released') {
+      if (!approvedBy) {
+        approvedBy = user.email;
+      }
+      if (!approvalDate) {
+        approvalDate = new Date().toISOString().slice(0, 19).replace('T', ' ');
+      }
     }
 
     const [result]: any = await connection.execute(
@@ -136,11 +149,113 @@ export async function PUT(
         body.status,
         body.priority,
         body.productionNotes || null,
-        body.approvedBy || null,
+        approvedBy || null,
         approvalDate || null,
         params.id,
       ]
     );
+
+    // Auto-Create Production Order from Sales Order when status changes to "released"
+    if (newStatus === 'released' && currentStatus !== 'released') {
+      try {
+        const salesOrder = current[0];
+        
+        // Generate production order ID
+        const [existing]: any = await connection.execute('SELECT COUNT(*) as count FROM production_orders');
+        const count = existing[0]?.count || 0;
+        const productionOrderId = `PO-${String(count + 1).padStart(3, '0')}`;
+
+        // Calculate dates
+        const dueDate = new Date(salesOrder.due_date);
+        const startDate = new Date();
+        const endDate = new Date(dueDate);
+
+        await connection.execute(
+          `INSERT INTO production_orders (
+            production_order_id, sales_order_id, product_code, planned_qty,
+            start_date, end_date, tact_time, status, created_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            productionOrderId,
+            params.id,
+            salesOrder.product_code,
+            salesOrder.quantity,
+            startDate.toISOString().slice(0, 19).replace('T', ' '),
+            endDate.toISOString().slice(0, 19).replace('T', ' '),
+            0, // Default tact_time, can be updated later
+            'draft',
+            user.email,
+          ]
+        );
+
+        // Auto-generate Material Orders (same logic as in production orders POST)
+        const [bomItems]: any = await connection.execute(
+          `SELECT bom.material_code, bom.quantity_per_unit, bom.component_description,
+                  inv.material_description, inv.unit_of_measure, inv.available_qty
+           FROM bom
+           LEFT JOIN inventory inv ON bom.material_code = inv.material_code
+           WHERE bom.product_code = ? AND bom.is_active = TRUE
+           AND (bom.effective_date IS NULL OR bom.effective_date <= CURDATE())
+           AND (bom.expiry_date IS NULL OR bom.expiry_date >= CURDATE())`,
+          [salesOrder.product_code]
+        );
+
+        const materialOrdersCreated = [];
+        for (const bomItem of bomItems) {
+          const quantityRequired = Math.ceil(bomItem.quantity_per_unit * salesOrder.quantity);
+          const availableQty = bomItem.available_qty || 0;
+          const shortageFlag = availableQty < quantityRequired;
+          const materialOrderId = `MO-${productionOrderId}-${bomItem.material_code}`;
+
+          await connection.execute(
+            `INSERT INTO material_orders (
+              material_order_id, production_order_id, material_code,
+              material_name, material_description, unit_of_measure,
+              quantity_required, quantity_issued, shortage_flag, status, created_by
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              materialOrderId,
+              productionOrderId,
+              bomItem.material_code,
+              bomItem.material_description || bomItem.component_description,
+              bomItem.component_description || bomItem.material_description,
+              bomItem.unit_of_measure || 'pcs',
+              quantityRequired,
+              0,
+              shortageFlag,
+              shortageFlag ? 'shortage' : 'draft',
+              user.email,
+            ]
+          );
+
+          materialOrdersCreated.push({
+            materialOrderId,
+            materialCode: bomItem.material_code,
+            quantityRequired,
+            shortageFlag,
+          });
+        }
+
+        // Include production order info in response
+        const [updated]: any = await connection.execute(
+          'SELECT * FROM sales_orders WHERE sales_order_id = ?',
+          [params.id]
+        );
+
+        return NextResponse.json({
+          success: true,
+          data: mapSalesOrderResponse(updated[0]),
+          productionOrder: {
+            productionOrderId,
+            materialOrdersCreated: materialOrdersCreated.length,
+          },
+          message: `Sales order released and production order created with ${materialOrdersCreated.length} material order(s)`,
+        });
+      } catch (poError: any) {
+        console.error('Error auto-creating production order:', poError);
+        // Continue even if production order creation fails
+      }
+    }
 
     if (result.affectedRows === 0) {
       return NextResponse.json(

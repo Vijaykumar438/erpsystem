@@ -112,6 +112,40 @@ export async function PUT(
       connectTimeout: 30000,
     });
 
+    // Get current production order status
+    const [current]: any = await connection.execute(
+      'SELECT status FROM production_orders WHERE production_order_id = ?',
+      [params.id]
+    );
+
+    const currentStatus = current[0]?.status;
+    const newStatus = body.status;
+
+    // Production Blocking Logic: Check for material shortages before starting production
+    if (newStatus === 'in_progress' && currentStatus !== 'in_progress') {
+      const [materialOrders]: any = await connection.execute(
+        `SELECT material_order_id, material_code, shortage_flag, quantity_required, quantity_issued
+         FROM material_orders 
+         WHERE production_order_id = ? AND shortage_flag = TRUE`,
+        [params.id]
+      );
+
+      if (materialOrders && materialOrders.length > 0) {
+        const shortMaterials = materialOrders.map((mo: any) => ({
+          materialCode: mo.material_code,
+          materialOrderId: mo.material_order_id,
+          shortageQty: mo.quantity_required - (mo.quantity_issued || 0),
+        }));
+
+        return NextResponse.json({
+          success: false,
+          message: 'Cannot start production: Material shortage detected',
+          error: 'PRODUCTION_BLOCKED',
+          shortMaterials,
+        }, { status: 400 });
+      }
+    }
+
     const [result]: any = await connection.execute(
       `UPDATE production_orders SET 
         produced_qty = ?, good_count = ?, reject_count = ?,

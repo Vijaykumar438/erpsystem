@@ -42,9 +42,28 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [boms]: any = await connection.execute(
-      'SELECT * FROM bom ORDER BY created_at DESC'
-    );
+    // Recipe Versioning Logic: Filter by is_active and date ranges
+    const productCode = request.nextUrl.searchParams.get('productCode');
+    const includeInactive = request.nextUrl.searchParams.get('includeInactive') === 'true';
+
+    let query = `SELECT * FROM bom WHERE 1=1`;
+    const params: any[] = [];
+
+    if (productCode) {
+      query += ' AND product_code = ?';
+      params.push(productCode);
+    }
+
+    if (!includeInactive) {
+      // Only active recipes: is_active = TRUE and within date range
+      query += ` AND is_active = TRUE
+                 AND (effective_date IS NULL OR effective_date <= CURDATE())
+                 AND (expiry_date IS NULL OR expiry_date >= CURDATE())`;
+    }
+
+    query += ' ORDER BY created_at DESC';
+
+    const [boms]: any = await connection.execute(query, params);
 
     const mappedBoms = boms.map(mapBOMResponse);
 
