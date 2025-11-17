@@ -36,7 +36,12 @@ export default function ProductMasterPage() {
   const fetchProducts = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/products');
+      const tenantId = session?.user?.tenantId;
+      if (!tenantId) {
+        message.error('Tenant ID not found in session');
+        return;
+      }
+      const response = await fetch(`/api/products?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setProducts(data.data || []);
@@ -50,25 +55,29 @@ export default function ProductMasterPage() {
 
   const fetchBOMs = async () => {
     try {
-      const response = await fetch('/api/bom');
+      const tenantId = session?.user?.tenantId;
+      if (!tenantId) return;
+      const response = await fetch(`/api/bom?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        setBoms(data.data || []);
+        setBOMs(data.data || []);
       }
     } catch (error) {
-      console.error('Failed to load BOMs');
+      console.error('Failed to load BOMs', error);
     }
   };
 
   const fetchInventory = async () => {
     try {
-      const response = await fetch('/api/inventory');
+      const tenantId = session?.user?.tenantId;
+      if (!tenantId) return;
+      const response = await fetch(`/api/inventory?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setInventory(data.data || []);
       }
     } catch (error) {
-      console.error('Failed to load inventory');
+      console.error('Failed to load inventory', error);
     }
   };
 
