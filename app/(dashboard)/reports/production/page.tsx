@@ -11,21 +11,28 @@ import {
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import dayjs from 'dayjs';
 import { ProductionOrder } from '@/lib/types';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 const { RangePicker } = DatePicker;
 
 export default function ProductionReportPage() {
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [loading, setLoading] = useState(false);
+  const { tenantId, isLoading: tenantLoading } = useTenantId();
 
   useEffect(() => {
-    fetchProductionOrders();
-  }, []);
+    if (!tenantLoading && tenantId) {
+      fetchProductionOrders();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
 
   const fetchProductionOrders = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const response = await fetch('/api/production/orders');
+      const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setProductionOrders(data.data || []);

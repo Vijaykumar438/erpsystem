@@ -9,21 +9,28 @@ import {
 } from '@ant-design/icons';
 import { LineChart, Line, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Quality } from '@/lib/types';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 const { RangePicker } = DatePicker;
 
 export default function QualityReportPage() {
   const [inspections, setInspections] = useState<Quality[]>([]);
   const [loading, setLoading] = useState(false);
+  const { tenantId, isLoading: tenantLoading } = useTenantId();
 
   useEffect(() => {
-    fetchInspections();
-  }, []);
+    if (!tenantLoading && tenantId) {
+      fetchInspections();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
 
   const fetchInspections = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const response = await fetch('/api/quality/inspections');
+      const response = await api.get(`/api/quality/inspections?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setInspections(data.data || []);

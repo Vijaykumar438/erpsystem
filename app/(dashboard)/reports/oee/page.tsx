@@ -10,6 +10,8 @@ import {
 } from '@ant-design/icons';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { OEE } from '@/lib/types';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 const { RangePicker } = DatePicker;
 
@@ -17,15 +19,20 @@ export default function OEEReportPage() {
   const [oeeData, setOeeData] = useState<OEE[]>([]);
   const [loading, setLoading] = useState(false);
   const [period, setPeriod] = useState<'7' | '30'>('7');
+  const { tenantId, isLoading: tenantLoading } = useTenantId();
 
   useEffect(() => {
-    fetchOEEData();
-  }, []);
+    if (!tenantLoading && tenantId) {
+      fetchOEEData();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
 
   const fetchOEEData = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const response = await fetch('/api/quality/oee');
+      const response = await api.get(`/api/quality/oee?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setOeeData(data.data || []);

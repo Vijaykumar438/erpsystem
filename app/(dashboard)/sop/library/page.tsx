@@ -34,12 +34,15 @@ export default function SOPLibraryPage() {
   }, [tenantId, tenantLoading]);
 
   const fetchSOPs = async () => {
+    if (!tenantId) return;
     setLoading(true);
     try {
-      const response = await fetch('/api/sop');
+      const response = await api.get(`/api/sop?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
         setSops(data.data || []);
+      } else {
+        message.error(data.message || 'Failed to load SOPs');
       }
     } catch (error) {
       message.error('Failed to load SOPs');
