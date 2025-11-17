@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapCustomerOrderResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(
@@ -42,7 +43,7 @@ export async function GET(
 
     return NextResponse.json({
       success: true,
-      data: orders[0],
+      data: mapCustomerOrderResponse(orders[0]),
     });
   } catch (error: any) {
     return NextResponse.json({
@@ -112,7 +113,7 @@ export async function PUT(
 
     return NextResponse.json({
       success: true,
-      data: updated[0],
+      data: mapCustomerOrderResponse(updated[0]),
       message: 'Order updated successfully',
     });
   } catch (error: any) {

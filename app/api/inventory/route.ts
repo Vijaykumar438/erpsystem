@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapInventoryResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -40,13 +41,16 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [inventory] = await connection.execute(
+    const [inventory]: any = await connection.execute(
       'SELECT * FROM inventory ORDER BY last_updated DESC'
     );
 
+    // Map snake_case to camelCase
+    const mappedInventory = inventory.map(mapInventoryResponse);
+
     return NextResponse.json({
       success: true,
-      data: inventory,
+      data: mappedInventory,
       source: 'mysql',
     });
   } catch (error: any) {
@@ -138,7 +142,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: newItem[0],
+      data: mapInventoryResponse(newItem[0]),
       message: 'Material added successfully',
     });
   } catch (error: any) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { mapInventoryResponse } from '@/lib/utils/data-mapper';
 import mysql from 'mysql2/promise';
 
 export async function GET(
@@ -57,7 +58,7 @@ export async function GET(
 
     return NextResponse.json({
       success: true,
-      data: items[0],
+      data: mapInventoryResponse(items[0]),
     });
   } catch (error: any) {
     console.error('Fetch material error:', error);
@@ -145,7 +146,7 @@ export async function PUT(
 
     return NextResponse.json({
       success: true,
-      data: updated[0],
+      data: mapInventoryResponse(updated[0]),
       message: 'Inventory updated successfully',
     });
   } catch (error: any) {
