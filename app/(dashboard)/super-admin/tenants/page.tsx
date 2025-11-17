@@ -27,6 +27,8 @@ export default function TenantManagementPage() {
   const [creatingSchema, setCreatingSchema] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'idle' | 'success' | 'failed'>('idle');
   const [schemaStatus, setSchemaStatus] = useState<'idle' | 'success' | 'failed'>('idle');
+  const [seedingData, setSeedingData] = useState(false);
+  const [seedStatus, setSeedStatus] = useState<'idle' | 'success' | 'failed'>('idle');
   const [form] = Form.useForm();
   const { session } = useAuthStore();
 
@@ -138,6 +140,42 @@ export default function TenantManagementPage() {
       message.error('Failed to create schema');
     } finally {
       setCreatingSchema(false);
+    }
+  };
+
+  const handleSeedData = async () => {
+    if (!editingTenant?.tenantId) {
+      message.warning('Please select a tenant first');
+      return;
+    }
+
+    if (schemaStatus !== 'success') {
+      message.warning('Please create database schema first');
+      return;
+    }
+
+    setSeedingData(true);
+    setSeedStatus('idle');
+
+    try {
+      const response = await api.post('/api/setup/seed-tenant-data', {
+        tenantId: editingTenant.tenantId,
+      });
+
+      const data = await response.json();
+      
+      if (data.success) {
+        setSeedStatus('success');
+        message.success(`✅ Seeded ${data.seeded?.products || 0} products and ${data.seeded?.inventory || 0} inventory items!`);
+      } else {
+        setSeedStatus('failed');
+        message.error(`❌ Seeding failed: ${data.message}`);
+      }
+    } catch (error) {
+      setSeedStatus('failed');
+      message.error('Failed to seed data');
+    } finally {
+      setSeedingData(false);
     }
   };
 
