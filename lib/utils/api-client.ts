@@ -6,11 +6,39 @@ function getToken(): string | null {
   
   try {
     const storage = localStorage.getItem('wondersys-auth-storage');
-    if (!storage) return null;
+    if (!storage) {
+      console.warn('[API Client] No auth storage found');
+      return null;
+    }
     
     const parsed = JSON.parse(storage);
-    return parsed.state?.session?.token || null;
+    const token = parsed.state?.session?.token || null;
+    
+    if (!token) {
+      console.warn('[API Client] No token found in storage');
+      return null;
+    }
+
+    // Check if token is expired
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      const expiresAt = payload.exp * 1000; // Convert to milliseconds
+      const now = Date.now();
+      
+      if (now >= expiresAt) {
+        console.warn('[API Client] Token expired');
+        // Clear expired session
+        localStorage.removeItem('wondersys-auth-storage');
+        return null;
+      }
+    } catch (e) {
+      console.error('[API Client] Error parsing token:', e);
+      return null;
+    }
+    
+    return token;
   } catch (error) {
+    console.error('[API Client] Error getting token:', error);
     return null;
   }
 }
@@ -26,17 +54,43 @@ export async function authenticatedFetch(url: string, options: RequestInit = {})
   // Add JWT token if available
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
+  } else {
+    console.warn(`[API Client] No token available for request to ${url}`);
   }
 
-  // Merge with provided headers
+  // Merge with provided headers (don't override Authorization if already set)
   if (options.headers) {
-    Object.assign(headers, options.headers);
+    const providedHeaders = options.headers as Record<string, string>;
+    Object.keys(providedHeaders).forEach(key => {
+      if (key.toLowerCase() !== 'authorization' || !token) {
+        headers[key] = providedHeaders[key];
+      }
+    });
   }
 
-  return fetch(url, {
-    ...options,
-    headers,
-  });
+  try {
+    const response = await fetch(url, {
+      ...options,
+      headers,
+    });
+
+    // If unauthorized, clear session
+    if (response.status === 401) {
+      console.warn('[API Client] Unauthorized response, clearing session');
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('wondersys-auth-storage');
+        // Redirect to login if not already there
+        if (!window.location.pathname.includes('/login')) {
+          window.location.href = '/login';
+        }
+      }
+    }
+
+    return response;
+  } catch (error) {
+    console.error('[API Client] Fetch error:', error);
+    throw error;
+  }
 }
 
 // Helper methods

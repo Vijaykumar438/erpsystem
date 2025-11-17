@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapCustomerOrderResponse } from '@/lib/utils/data-mapper';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import mysql from 'mysql2/promise';
 
 export async function GET(
@@ -9,13 +10,24 @@ export async function GET(
 ) {
   let connection;
   try {
-    const tenantId = request.nextUrl.searchParams.get('tenantId');
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
     
     if (!tenantId) {
       return NextResponse.json({
         success: false,
         message: 'Tenant ID is required',
       }, { status: 400 });
+    }
+
+    // Verify user can access this tenant's data
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
     }
 
     const config = await getTenantDbConfig(tenantId);
@@ -61,14 +73,25 @@ export async function PUT(
 ) {
   let connection;
   try {
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
     const body = await request.json();
-    const tenantId = body.tenantId;
+    const tenantId = body.tenantId || user.tenantId;
 
     if (!tenantId) {
       return NextResponse.json({
         success: false,
         message: 'Tenant ID is required',
       }, { status: 400 });
+    }
+
+    // Verify user can access this tenant's data
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
     }
 
     const config = await getTenantDbConfig(tenantId);
@@ -132,13 +155,24 @@ export async function DELETE(
 ) {
   let connection;
   try {
-    const tenantId = request.nextUrl.searchParams.get('tenantId');
+    // Verify authentication
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
 
     if (!tenantId) {
       return NextResponse.json({
         success: false,
         message: 'Tenant ID is required',
       }, { status: 400 });
+    }
+
+    // Verify user can access this tenant's data
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
     }
 
     const config = await getTenantDbConfig(tenantId);
