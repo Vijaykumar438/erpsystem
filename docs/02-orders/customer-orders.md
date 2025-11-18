@@ -314,7 +314,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    START[Create Order Request] --> COUNT[Query COUNT(*) FROM customer_orders]
+    START[Create Order Request] --> COUNT["Query COUNT&#40;&#42;&#41; FROM customer_orders"]
     COUNT --> GET_COUNT[Get existing count<br/>e.g., count = 5]
     GET_COUNT --> CALC[Calculate new ID<br/>count + 1 = 6]
     CALC --> PAD["Pad with zeros<br/>padStart&#40;6, 3, '0'&#41; = '006'"]
@@ -389,7 +389,7 @@ flowchart TD
     ADD_NOTES --> ALWAYS_UPDATE
     ADD_STATUS --> ALWAYS_UPDATE
     
-    ALWAYS_UPDATE[Always add 'last_updated = NOW()'] --> BUILD_QUERY[Build SQL query<br/>UPDATE customer_orders<br/>SET field1 = ?, field2 = ?, ...<br/>WHERE customer_order_id = ?]
+    ALWAYS_UPDATE["Always add 'last_updated = NOW&#40;&#41;'"] --> BUILD_QUERY[Build SQL query<br/>UPDATE customer_orders<br/>SET field1 = ?, field2 = ?, ...<br/>WHERE customer_order_id = ?]
     BUILD_QUERY --> EXECUTE[Execute with values array]
     
     style BUILD_QUERY fill:#e8f5e9
@@ -467,7 +467,7 @@ graph TB
     subgraph "Auto-Generated Fields"
         AUTO_ID[Order ID: CO-XXX]
         AUTO_STATUS[Status: draft]
-        AUTO_CREATED[created_at: NOW()]
+        AUTO_CREATED["created_at: NOW&#40;&#41;"]
     end
     
     subgraph "Calculated Fields"
