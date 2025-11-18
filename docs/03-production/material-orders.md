@@ -151,9 +151,9 @@ flowchart TD
     
     CALC_SHORTAGE --> CALC_SUGGESTED["Calculate suggested_order_qty<br/>= if max_stock_level then<br/>&#40;max_stock_level - newAvailableQty&#41; else null"]
     
-    CALC_SUGGESTED --> UPDATE_INV[UPDATE inventory<br/>SET available_qty = newAvailableQty,<br/>low_stock_flag = ?,<br/>shortage_qty = ?,<br/>suggested_order_qty = ?,<br/>last_updated = NOW(),<br/>updated_by = user.email]
+    CALC_SUGGESTED --> UPDATE_INV["UPDATE inventory<br/>SET available_qty = newAvailableQty,<br/>low_stock_flag = ?,<br/>shortage_qty = ?,<br/>suggested_order_qty = ?,<br/>last_updated = NOW&#40;&#41;,<br/>updated_by = user.email"]
     
-    UPDATE_INV --> UPDATE_MO[UPDATE material_orders<br/>SET quantity_issued = ?,<br/>issue_date = NOW(),<br/>issued_by = user.email,<br/>status = 'issued']
+    UPDATE_INV --> UPDATE_MO["UPDATE material_orders<br/>SET quantity_issued = ?,<br/>issue_date = NOW&#40;&#41;,<br/>issued_by = user.email,<br/>status = 'issued'"]
     
     SKIP_DEDUCT --> UPDATE_MO
     
