@@ -235,7 +235,7 @@ flowchart TD
     CHECK_DISPATCH -->|Yes| SET_STATUS[Set status = 'in_transit']
     CHECK_DISPATCH -->|No| SET_PLANNED[Set status = 'planned']
     
-    SET_STATUS --> SET_DISPATCHED[Set dispatched_at = NOW()]
+    SET_STATUS --> SET_DISPATCHED["Set dispatched_at = NOW&#40;&#41;"]
     SET_PLANNED --> NO_DISPATCHED[Set dispatched_at = null]
     
     SET_DISPATCHED --> INSERT[INSERT shipping_schedules]
@@ -257,10 +257,10 @@ flowchart TD
     CHECK_NEW -->|'delivered'| CHECK_CURRENT2{currentStatus != 'delivered'?}
     CHECK_NEW -->|Other| NORMAL_UPDATE[Normal Update]
     
-    CHECK_CURRENT1 -->|Yes| AUTO_DISPATCH[Set dispatched_at = NOW()]
+    CHECK_CURRENT1 -->|Yes| AUTO_DISPATCH["Set dispatched_at = NOW&#40;&#41;"]
     CHECK_CURRENT1 -->|No| NORMAL_UPDATE
     
-    CHECK_CURRENT2 -->|Yes| AUTO_DELIVER[Set delivered_at = NOW()]
+    CHECK_CURRENT2 -->|Yes| AUTO_DELIVER["Set delivered_at = NOW&#40;&#41;"]
     CHECK_CURRENT2 -->|No| NORMAL_UPDATE
     
     AUTO_DISPATCH --> UPDATE_DB[UPDATE shipping_schedules]
