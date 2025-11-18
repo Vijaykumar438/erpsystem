@@ -157,7 +157,7 @@ flowchart TD
     CHECK_SHORTAGE -->|Yes| BLOCK[Block Production<br/>Return 400 Error<br/>PRODUCTION_BLOCKED]
     CHECK_SHORTAGE -->|No| ALLOW
     
-    BLOCK --> RETURN_ERROR[Return Error Response<br/>{<br/>  success: false,<br/>  error: 'PRODUCTION_BLOCKED',<br/>  message: 'Cannot start production: Material shortage detected',<br/>  shortMaterials: [<br/>    {materialCode, materialOrderId, shortageQty}<br/>  ]<br/>}]
+    BLOCK --> RETURN_ERROR["Return Error Response<br/>&#123;<br/>  success: false,<br/>  error: 'PRODUCTION_BLOCKED',<br/>  message: 'Cannot start production: Material shortage detected',<br/>  shortMaterials: [<br/>    &#123;materialCode, materialOrderId, shortageQty&#125;<br/>  ]<br/>&#125;"]
     
     ALLOW --> UPDATE_PO[UPDATE production_orders<br/>SET status = 'in_progress'<br/>WHERE production_order_id = ?]
     UPDATE_PO --> SUCCESS[Return Success Response]

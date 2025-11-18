@@ -53,9 +53,9 @@ flowchart TD
     
     GET_VALUES --> CALC_LOW[Calculate low_stock_flag<br/>= available_qty <= reorder_level]
     
-    CALC_LOW --> CALC_SHORTAGE[Calculate shortage_qty<br/>= if available_qty < reorder_level<br/>then (reorder_level - available_qty)<br/>else 0]
+    CALC_LOW --> CALC_SHORTAGE["Calculate shortage_qty<br/>= if available_qty < reorder_level<br/>then &#40;reorder_level - available_qty&#41;<br/>else 0"]
     
-    CALC_SHORTAGE --> CALC_SUGGESTED[Calculate suggested_order_qty<br/>= if max_stock_level<br/>then (max_stock_level - available_qty)<br/>else null]
+    CALC_SHORTAGE --> CALC_SUGGESTED["Calculate suggested_order_qty<br/>= if max_stock_level<br/>then &#40;max_stock_level - available_qty&#41;<br/>else null"]
     
     CALC_SUGGESTED --> UPDATE_DB[UPDATE inventory<br/>SET low_stock_flag = ?,<br/>shortage_qty = ?,<br/>suggested_order_qty = ?]
     
@@ -293,8 +293,8 @@ flowchart TD
     CHECK_DUPLICATE -->|No| CALC_FLAGS[Calculate Flags]
     
     CALC_FLAGS --> CALC_LOW[low_stock_flag<br/>= availableQty <= reorderLevel]
-    CALC_LOW --> CALC_SHORTAGE[shortage_qty<br/>= if low then (reorderLevel - availableQty) else 0]
-    CALC_SHORTAGE --> CALC_SUGGESTED[suggested_order_qty<br/>= if maxStockLevel then (maxStockLevel - availableQty) else null]
+    CALC_LOW --> CALC_SHORTAGE["shortage_qty<br/>= if low then &#40;reorderLevel - availableQty&#41; else 0"]
+    CALC_SHORTAGE --> CALC_SUGGESTED["suggested_order_qty<br/>= if maxStockLevel then &#40;maxStockLevel - availableQty&#41; else null"]
     
     CALC_SUGGESTED --> INSERT[INSERT/UPDATE inventory]
     INSERT --> RETURN[Return Updated Inventory]

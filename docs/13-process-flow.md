@@ -78,7 +78,7 @@ graph TB
         COUNT[count: number]
         ICON[icon: ReactNode]
         COLOR[color: string]
-        STATUS[status: 'normal' | 'delayed' | 'bottleneck']
+        STATUS["status: 'normal' &#124; 'delayed' &#124; 'bottleneck'"]
         DATA[data: array]
     end
     

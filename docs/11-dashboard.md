@@ -24,7 +24,7 @@ The Dashboard includes a **Refresh** button (with reload icon) in the top-right 
 
 ```mermaid
 flowchart TD
-    REQUEST[Dashboard Request] --> CHECK_CACHE{Cache Available?<br/>& < 5 minutes old?}
+    REQUEST[Dashboard Request] --> CHECK_CACHE["Cache Available?<br/>&amp; < 5 minutes old?"]
     
     CHECK_CACHE -->|Yes| RETURN_CACHE[Return Cached Data]
     CHECK_CACHE -->|No| AGGREGATE[Aggregate Data from Tables]
@@ -63,7 +63,7 @@ graph TB
     subgraph "Production Metrics"
         TARGET[Production Target<br/>SUM(planned_qty) WHERE status<br/>IN ('in_progress', 'draft')]
         ACTUAL[Production Actual<br/>SUM(produced_qty) WHERE status = 'completed']
-        REJECTION[Rejection Rate<br/>(SUM(reject_count) / SUM(produced_qty)) × 100]
+        REJECTION["Rejection Rate<br/>&#40;SUM(reject_count) / SUM(produced_qty)&#41; × 100"]
     end
     
     subgraph "Inventory Metrics"

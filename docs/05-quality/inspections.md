@@ -24,7 +24,7 @@ flowchart TD
     PRODUCTION[Production Order<br/>Status: quality_check] --> CREATE[Create Quality Inspection]
     
     CREATE --> INSPECT[Perform Inspection<br/>Record defects, counts]
-    INSPECT --> CALC[Calculate Pass Rate<br/>= (passed / inspected_qty) × 100]
+    INSPECT --> CALC["Calculate Pass Rate<br/>= &#40;passed / inspected_qty&#41; × 100"]
     
     CALC --> DISPOSITION{Determine Disposition}
     DISPOSITION -->|Pass| ACCEPT[Disposition: accept<br/>approved_for_shipping: TRUE]
@@ -115,7 +115,7 @@ graph TB
 flowchart TD
     INSPECT[Inspection Data] --> SUM_DEFECTS[Sum All Defects<br/>= visualDefects + dimensionIssues +<br/>weightDeviation + capDefects +<br/>labelIssues + otherDefects]
     
-    SUM_DEFECTS --> CALC_PASS[Calculate Pass Rate<br/>= (passed / inspectedQty) × 100]
+    SUM_DEFECTS --> CALC_PASS["Calculate Pass Rate<br/>= &#40;passed / inspectedQty&#41; × 100"]
     
     CALC_PASS --> CHECK_PASS{passRate >= threshold?}
     

@@ -127,7 +127,7 @@ flowchart TD
     VERIFY_PASSWORD -->|No| ERROR_401
     VERIFY_PASSWORD -->|Yes| GET_TENANT[Get Tenant Info<br/>if tenant_id exists]
     
-    GET_TENANT --> SUCCESS[200 Success<br/>{requiresOtp: true, email, tenantName}]
+    GET_TENANT --> SUCCESS["200 Success<br/>&#123;requiresOtp: true, email, tenantName&#125;"]
     
     style ERROR_400 fill:#ffebee
     style ERROR_401 fill:#ffebee
@@ -152,7 +152,7 @@ graph TB
         USER_ID[userId: string]
         EMAIL[email: string]
         FULL_NAME[fullName: string]
-        ROLE[role: 'super_admin' | 'tenant_admin' | 'operator' | 'viewer']
+        ROLE["role: 'super_admin' &#124; 'tenant_admin' &#124; 'operator' &#124; 'viewer'"]
         TENANT_ID[tenantId?: string]
         TENANT_NAME[tenantName?: string]
         IAT[iat: timestamp]
@@ -236,7 +236,7 @@ flowchart TD
 ```mermaid
 graph TB
     subgraph "Zustand Auth Store"
-        SESSION[session: Session | null]
+        SESSION["session: Session &#124; null"]
         IS_AUTH[isAuthenticated: boolean]
         IS_LOADING[isLoading: boolean]
     end
@@ -492,19 +492,19 @@ stateDiagram-v2
 ```mermaid
 graph TB
     subgraph "Success Response"
-        SUCCESS_200[200 OK<br/>{<br/>  success: true,<br/>  data: {...},<br/>  message: "..."<br/>}]
+        SUCCESS_200["200 OK<br/>&#123;<br/>  success: true,<br/>  data: &#123;...&#125;,<br/>  message: &quot;...&quot;<br/>&#125;"]
     end
     
     subgraph "Error Responses"
-        ERROR_400[400 Bad Request<br/>{<br/>  success: false,<br/>  message: "Tenant ID is required"<br/>}]
+        ERROR_400["400 Bad Request<br/>&#123;<br/>  success: false,<br/>  message: &quot;Tenant ID is required&quot;<br/>&#125;"]
         
-        ERROR_401[401 Unauthorized<br/>{<br/>  success: false,<br/>  message: "Authentication required",<br/>  error: "UNAUTHORIZED"<br/>}]
+        ERROR_401["401 Unauthorized<br/>&#123;<br/>  success: false,<br/>  message: &quot;Authentication required&quot;,<br/>  error: &quot;UNAUTHORIZED&quot;<br/>&#125;"]
         
-        ERROR_403[403 Forbidden<br/>{<br/>  success: false,<br/>  message: "Cannot access another tenant's data",<br/>  error: "FORBIDDEN"<br/>}]
+        ERROR_403["403 Forbidden<br/>&#123;<br/>  success: false,<br/>  message: &quot;Cannot access another tenant's data&quot;,<br/>  error: &quot;FORBIDDEN&quot;<br/>&#125;"]
         
-        ERROR_404[404 Not Found<br/>{<br/>  success: false,<br/>  message: "Resource not found"<br/>}]
+        ERROR_404["404 Not Found<br/>&#123;<br/>  success: false,<br/>  message: &quot;Resource not found&quot;<br/>&#125;"]
         
-        ERROR_500[500 Internal Server Error<br/>{<br/>  success: false,<br/>  message: "Database not configured"<br/>}]
+        ERROR_500["500 Internal Server Error<br/>&#123;<br/>  success: false,<br/>  message: &quot;Database not configured&quot;<br/>&#125;"]
     end
     
     style SUCCESS_200 fill:#e8f5e9

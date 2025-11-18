@@ -147,9 +147,9 @@ flowchart TD
     
     CALC_NEW --> CALC_LOW[Calculate low_stock_flag<br/>= newAvailableQty <= reorder_level]
     
-    CALC_LOW --> CALC_SHORTAGE[Calculate shortage_qty<br/>= if low_stock_flag then<br/>(reorder_level - newAvailableQty) else 0]
+    CALC_LOW --> CALC_SHORTAGE["Calculate shortage_qty<br/>= if low_stock_flag then<br/>&#40;reorder_level - newAvailableQty&#41; else 0"]
     
-    CALC_SHORTAGE --> CALC_SUGGESTED[Calculate suggested_order_qty<br/>= if max_stock_level then<br/>(max_stock_level - newAvailableQty) else null]
+    CALC_SHORTAGE --> CALC_SUGGESTED["Calculate suggested_order_qty<br/>= if max_stock_level then<br/>&#40;max_stock_level - newAvailableQty&#41; else null"]
     
     CALC_SUGGESTED --> UPDATE_INV[UPDATE inventory<br/>SET available_qty = newAvailableQty,<br/>low_stock_flag = ?,<br/>shortage_qty = ?,<br/>suggested_order_qty = ?,<br/>last_updated = NOW(),<br/>updated_by = user.email]
     

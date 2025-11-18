@@ -21,7 +21,7 @@ OEE (Overall Equipment Effectiveness) measures production efficiency through thr
 ```mermaid
 flowchart TD
     OEE[OEE = Availability × Performance × Quality] --> AVAIL[Availability<br/>= Operating Time / Planned Production Time]
-    OEE --> PERF[Performance<br/>= (Ideal Cycle Time / Actual Cycle Time) × 100%]
+    OEE --> PERF["Performance<br/>= &#40;Ideal Cycle Time / Actual Cycle Time&#41; × 100%"]
     OEE --> QUAL[Quality<br/>= Good Units / Total Units]
     
     style OEE fill:#e1f5ff

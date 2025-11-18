@@ -78,7 +78,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    GET_ITEM[Get Inventory Item] --> CALC_PERCENT[Calculate Percentage<br/>= (available_qty / reorder_level) × 100]
+    GET_ITEM[Get Inventory Item] --> CALC_PERCENT["Calculate Percentage<br/>= &#40;available_qty / reorder_level&#41; × 100"]
     
     CALC_PERCENT --> CHECK_50{percentage < 50%?}
     
@@ -130,7 +130,7 @@ stateDiagram-v2
 flowchart TD
     GET_ITEM[Get Inventory Item] --> GET_SHORTAGE[Get shortage_qty<br/>= reorder_level - available_qty]
     
-    GET_SHORTAGE --> CALC_BUFFER[Calculate Buffer<br/>= reorder_level × 0.5<br/>(50% buffer)]
+    GET_SHORTAGE --> CALC_BUFFER["Calculate Buffer<br/>= reorder_level × 0.5<br/>&#40;50% buffer&#41;"]
     
     CALC_BUFFER --> CALC_REORDER[Calculate Reorder Quantity<br/>= Math.ceil(shortage_qty + buffer)]
     
