@@ -16,6 +16,7 @@ import {
 import { useAuthStore } from '@/lib/store/authStore';
 import { useTenantStore } from '@/lib/store/tenantStore';
 import { api } from '@/lib/utils/api-client';
+import TutorialToggle from '@/components/tutorial/TutorialToggle';
 import type { MenuProps } from 'antd';
 import type { Tenant } from '@/lib/types';
 
@@ -204,6 +205,9 @@ export default function Header() {
       </div>
 
       <div className="flex items-center gap-4">
+        {/* Tutorial Toggle */}
+        <TutorialToggle />
+
         {/* Process Flow Button */}
         <button
           onClick={() => router.push('/process-flow')}

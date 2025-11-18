@@ -18,6 +18,8 @@ import dayjs from 'dayjs';
 import { CustomerOrder, Product } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import CustomerOrdersTutorial from '@/components/tutorial/CustomerOrdersTutorial';
 
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
@@ -31,6 +33,7 @@ export default function CustomerOrdersPage() {
   const [editingOrder, setEditingOrder] = useState<CustomerOrder | null>(null);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   // Watch price, quantity, and tax to calculate total
   const quantity = Form.useWatch('quantity', form) || 0;
@@ -321,6 +324,11 @@ export default function CustomerOrdersPage() {
       ),
     },
   ];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <CustomerOrdersTutorial />;
+  }
 
   return (
     <div>
