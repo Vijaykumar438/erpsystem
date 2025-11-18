@@ -203,7 +203,7 @@ flowchart TD
     CREATE_MO[Create Material Order] --> GET_BOM[Get BOM Item<br/>quantity_per_unit]
     GET_BOM --> GET_PO[Get Production Order<br/>planned_qty]
     
-    GET_PO --> CALC_REQ[Calculate quantityRequired<br/>= Math.ceil(quantity_per_unit × planned_qty)]
+    GET_PO --> CALC_REQ["Calculate quantityRequired<br/>= Math.ceil&#40;quantity_per_unit × planned_qty&#41;"]
     
     CALC_REQ --> GET_INV[Get Inventory<br/>available_qty]
     

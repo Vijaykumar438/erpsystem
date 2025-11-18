@@ -132,7 +132,7 @@ flowchart TD
     
     GET_SHORTAGE --> CALC_BUFFER["Calculate Buffer<br/>= reorder_level × 0.5<br/>&#40;50% buffer&#41;"]
     
-    CALC_BUFFER --> CALC_REORDER[Calculate Reorder Quantity<br/>= Math.ceil(shortage_qty + buffer)]
+    CALC_BUFFER --> CALC_REORDER["Calculate Reorder Quantity<br/>= Math.ceil&#40;shortage_qty + buffer&#41;"]
     
     CALC_REORDER --> SUGGEST[Suggest Reorder<br/>Reorder Quantity]
     

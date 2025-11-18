@@ -160,7 +160,7 @@ graph TB
     end
     
     subgraph "JWT Signature"
-        SIGNATURE[HMACSHA256<br/>base64UrlEncode(header) + '.' +<br/>base64UrlEncode(payload) +<br/>secret]
+        SIGNATURE["HMACSHA256<br/>base64UrlEncode&#40;header&#41; + '.' +<br/>base64UrlEncode&#40;payload&#41; +<br/>secret"]
     end
     
     JWT_TOKEN[JWT Token<br/>Header.Payload.Signature] --> ALG
@@ -212,7 +212,7 @@ flowchart TD
     REQUEST[API Request<br/>Authorization: Bearer <token>] --> EXTRACT[Extract token from header]
     EXTRACT --> TOKEN_EXISTS{Token exists?}
     TOKEN_EXISTS -->|No| ERROR_401[401 Unauthorized]
-    TOKEN_EXISTS -->|Yes| VERIFY[Verify token signature<br/>jwt.verify(token, SECRET)]
+    TOKEN_EXISTS -->|Yes| VERIFY["Verify token signature<br/>jwt.verify&#40;token, SECRET&#41;"]
     
     VERIFY --> TOKEN_VALID{Token valid?}
     TOKEN_VALID -->|No| ERROR_401
@@ -439,13 +439,13 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    START[API Route Handler] --> AUTH_CHECK[const user = authenticate(request)]
+    START[API Route Handler] --> AUTH_CHECK["const user = authenticate&#40;request&#41;"]
     AUTH_CHECK --> USER_EXISTS{user exists?}
-    USER_EXISTS -->|No| UNAUTHORIZED[return unauthorizedResponse()]
+    USER_EXISTS -->|No| UNAUTHORIZED["return unauthorizedResponse&#40;&#41;"]
     USER_EXISTS -->|Yes| TENANT_CHECK[const tenantId = request.tenantId]
     
     TENANT_CHECK --> CAN_ACCESS{canAccessTenant<br/>user, tenantId?}
-    CAN_ACCESS -->|No| FORBIDDEN[return forbiddenResponse()]
+    CAN_ACCESS -->|No| FORBIDDEN["return forbiddenResponse&#40;&#41;"]
     CAN_ACCESS -->|Yes| DB_CONFIG[Get tenant DB config]
     
     DB_CONFIG --> CONNECT[Create MySQL connection]

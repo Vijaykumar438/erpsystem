@@ -317,7 +317,7 @@ flowchart TD
     START[Create Order Request] --> COUNT[Query COUNT(*) FROM customer_orders]
     COUNT --> GET_COUNT[Get existing count<br/>e.g., count = 5]
     GET_COUNT --> CALC[Calculate new ID<br/>count + 1 = 6]
-    CALC --> PAD[Pad with zeros<br/>padStart(6, 3, '0') = '006']
+    CALC --> PAD["Pad with zeros<br/>padStart&#40;6, 3, '0'&#41; = '006'"]
     PAD --> FORMAT[Format ID<br/>'CO-' + '006' = 'CO-006']
     FORMAT --> USE[Use as customer_order_id]
     
