@@ -21,9 +21,9 @@ Operations module tracks production operations at station level, monitoring cycl
 flowchart TD
     PRODUCTION[Production Order] --> OPERATION[Create Operation<br/>station_id, operator_name]
     
-    OPERATION --> START[Start Operation<br/>start_time: NOW()]
+    OPERATION --> START["Start Operation<br/>start_time: NOW&#40;&#41;"]
     START --> EXECUTE[Execute Operation]
-    EXECUTE --> END[End Operation<br/>end_time: NOW()]
+    EXECUTE --> END["End Operation<br/>end_time: NOW&#40;&#41;"]
     
     END --> CALC[Calculate Metrics<br/>actual_cycle_time,<br/>downtime_minutes]
     
