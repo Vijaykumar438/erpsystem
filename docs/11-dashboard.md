@@ -55,19 +55,19 @@ flowchart TD
 ```mermaid
 graph TB
     subgraph "Order Metrics"
-        TOTAL_ORDERS[Total Orders<br/>COUNT(*) FROM customer_orders]
-        IN_PROGRESS[Orders In Progress<br/>COUNT(*) WHERE status IN<br/>('submitted', 'approved', 'in_production')]
-        COMPLETED[Completed Orders<br/>COUNT(*) WHERE status = 'completed']
+        TOTAL_ORDERS["Total Orders<br/>COUNT&#40;&#42;&#41; FROM customer_orders"]
+        IN_PROGRESS["Orders In Progress<br/>COUNT&#40;&#42;&#41; WHERE status IN<br/>&#40;'submitted', 'approved', 'in_production'&#41;"]
+        COMPLETED["Completed Orders<br/>COUNT&#40;&#42;&#41; WHERE status = 'completed'"]
     end
     
     subgraph "Production Metrics"
-        TARGET[Production Target<br/>SUM(planned_qty) WHERE status<br/>IN ('in_progress', 'draft')]
-        ACTUAL[Production Actual<br/>SUM(produced_qty) WHERE status = 'completed']
-        REJECTION["Rejection Rate<br/>&#40;SUM(reject_count) / SUM(produced_qty)&#41; × 100"]
+        TARGET["Production Target<br/>SUM&#40;planned_qty&#41; WHERE status<br/>IN &#40;'in_progress', 'draft'&#41;"]
+        ACTUAL["Production Actual<br/>SUM&#40;produced_qty&#41; WHERE status = 'completed'"]
+        REJECTION["Rejection Rate<br/>&#40;SUM&#40;reject_count&#41; / SUM&#40;produced_qty&#41;&#41; × 100"]
     end
     
     subgraph "Inventory Metrics"
-        ALERTS[Inventory Alerts<br/>COUNT(*) WHERE low_stock_flag = TRUE]
+        ALERTS["Inventory Alerts<br/>COUNT&#40;&#42;&#41; WHERE low_stock_flag = TRUE"]
     end
     
     subgraph "Quality Metrics"
