@@ -28,27 +28,31 @@ export default function Header() {
   const { selectedTenantId, setSelectedTenantId } = useTenantStore();
   const [tenants, setTenants] = useState<Tenant[]>([]);
   
-  const fetchTenants = async () => {
-    try {
-      const response = await api.get('/api/super-admin/tenants');
-      const data = await response.json();
-      if (data.success && data.data?.length > 0) {
-        setTenants(data.data);
-        // Auto-select first tenant if none selected
-        if (!selectedTenantId) {
-          setSelectedTenantId(data.data[0].tenantId);
-        }
-      }
-    } catch (error) {
-      console.error('Failed to load tenants', error);
-    }
-  };
-
   // Fetch tenants when super_admin logs in
   useEffect(() => {
+    const fetchTenants = async () => {
+      try {
+        const response = await api.get('/api/super-admin/tenants');
+        const data = await response.json();
+        if (data.success && data.data?.length > 0) {
+          setTenants(data.data);
+          // Auto-select first tenant if none selected
+          setSelectedTenantId((current) => {
+            if (!current && data.data[0]?.tenantId) {
+              return data.data[0].tenantId;
+            }
+            return current;
+          });
+        }
+      } catch (error) {
+        console.error('Failed to load tenants', error);
+      }
+    };
+
     if (session?.user?.role === 'super_admin') {
       fetchTenants();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.role]);
 
   const notifications = [
