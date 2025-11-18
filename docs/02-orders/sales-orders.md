@@ -455,7 +455,7 @@ flowchart TD
     FILTER_ACTIVE --> FILTER_DATES[Filter: effective_date <= CURDATE()<br/>AND expiry_date >= CURDATE()]
     
     FILTER_DATES --> LOOP[For each BOM item]
-    LOOP --> CALC_QTY[Calculate quantityRequired<br/>= Math.ceil(quantity_per_unit × salesOrder.quantity)]
+    LOOP --> CALC_QTY["Calculate quantityRequired<br/>= Math.ceil&#40;quantity_per_unit × salesOrder.quantity&#41;"]
     
     CALC_QTY --> GET_INV[Get inventory available_qty]
     GET_INV --> CHECK_SHORTAGE{availableQty < quantityRequired?}
