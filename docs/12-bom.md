@@ -106,7 +106,7 @@ flowchart TD
     FILTER_ACTIVE -->|Yes| CHECK_ACTIVE[is_active = TRUE]
     FILTER_ACTIVE -->|No| GET_ALL[Get All Recipes]
     
-    CHECK_ACTIVE --> CHECK_DATES[Check Date Ranges<br/>effective_date <= CURDATE()<br/>AND expiry_date >= CURDATE()<br/>(NULL = no limit)]
+    CHECK_ACTIVE --> CHECK_DATES["Check Date Ranges<br/>effective_date <= CURDATE&#40;&#41;<br/>AND expiry_date >= CURDATE&#40;&#41;<br/>&#40;NULL = no limit&#41;"]
     
     CHECK_DATES --> ACTIVE_RECIPES[Return Active Recipes]
     GET_ALL --> ALL_RECIPES[Return All Recipes]
@@ -121,8 +121,8 @@ flowchart TD
 graph TB
     subgraph "Active Recipe Conditions"
         IS_ACTIVE[is_active = TRUE]
-        EFFECTIVE_DATE[effective_date IS NULL<br/>OR effective_date <= CURDATE()]
-        EXPIRY_DATE[expiry_date IS NULL<br/>OR expiry_date >= CURDATE()]
+        EFFECTIVE_DATE["effective_date IS NULL<br/>OR effective_date <= CURDATE&#40;&#41;"]
+        EXPIRY_DATE["expiry_date IS NULL<br/>OR expiry_date >= CURDATE&#40;&#41;"]
     end
     
     IS_ACTIVE --> ACTIVE[Recipe is Active]
