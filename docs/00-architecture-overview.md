@@ -86,8 +86,8 @@ graph LR
     end
     
     subgraph "Database"
-        POSTGRES[Neon PostgreSQL<br/>SAAS Data]
-        MYSQL[MySQL<br/>Tenant Data]
+        POSTGRES[Neon PostgreSQL<br/>SAAS Data<br/>&#40;Separate from tenants&#41;]
+        MYSQL[MySQL<br/>Tenant Data<br/>&#40;SCADA Historian - One DB per Tenant&#41;]
     end
     
     NEXT --> REACT
@@ -107,34 +107,37 @@ graph LR
 
 ### Tenant Isolation Strategy
 
+**Key Points:**
+- **SAAS Database (Neon PostgreSQL):** Separate database for SAAS-level data (tenants, users, tenant configurations)
+- **Tenant Databases (MySQL):** Each tenant has **ONE MySQL database** (SCADA Historian database)
+- This single MySQL database contains all tenant operational data (orders, inventory, production, SCADA data, etc.)
+- Both ERP and SCADA systems perform CRUD operations on the same MySQL database per tenant
+- Database credentials are configured in Tenant Management
+
 ```mermaid
 graph TB
-    subgraph "SAAS Database - Neon PostgreSQL"
+    subgraph "SAAS Database - Neon PostgreSQL<br/>&#40;Separate from tenants&#41;"
         TENANTS[tenants table]
         USERS[users table]
     end
     
-    subgraph "Tenant 1 - MySQL"
-        T1_INV[inventory]
-        T1_ORD[orders]
-        T1_PROD[production]
+    subgraph "Tenant 1 - MySQL<br/>&#40;SCADA Historian - Single DB&#41;"
+        T1_ALL[All operational data:<br/>inventory, orders,<br/>production, scada_data, etc.]
     end
     
-    subgraph "Tenant 2 - MySQL"
-        T2_INV[inventory]
-        T2_ORD[orders]
-        T2_PROD[production]
+    subgraph "Tenant 2 - MySQL<br/>&#40;SCADA Historian - Single DB&#41;"
+        T2_ALL[All operational data:<br/>inventory, orders,<br/>production, scada_data, etc.]
     end
     
-    TENANTS -->|db_host, db_name,<br/>db_username, db_password| T1_INV
-    TENANTS -->|db_host, db_name,<br/>db_username, db_password| T2_INV
+    TENANTS -->|db_host, db_name,<br/>db_username, db_password| T1_ALL
+    TENANTS -->|db_host, db_name,<br/>db_username, db_password| T2_ALL
     
     USERS -->|tenant_id| TENANTS
     
     style TENANTS fill:#e8f5e9
     style USERS fill:#e8f5e9
-    style T1_INV fill:#fff4e1
-    style T2_INV fill:#fff4e1
+    style T1_ALL fill:#fff4e1
+    style T2_ALL fill:#fff4e1
 ```
 
 ### Tenant Database Connection Flow
@@ -964,10 +967,17 @@ graph TB
 
 ### SCADA Integration
 
+**Architecture Overview:**
+- Each tenant has **ONE MySQL database** (SCADA Historian database)
+- This single database is configured in Tenant Management
+- Both **ERP** and **SCADA** perform CRUD operations on the **same MySQL database** per tenant
+- The SCADA system writes production data directly to this database
+- The ERP system reads from the same database for monitoring and OEE calculations
+
 ```mermaid
 graph TB
     subgraph "SCADA System"
-        SCADA_WRITE[SCADA writes directly<br/>to MySQL database]
+        SCADA_WRITE[SCADA writes directly<br/>to MySQL database<br/>&#40;SCADA Historian&#41;]
     end
     
     subgraph "ERP System"
@@ -975,8 +985,9 @@ graph TB
         SCADA_READ[Read SCADA data<br/>for monitoring]
     end
     
-    subgraph "Tenant MySQL Database"
+    subgraph "Tenant MySQL Database<br/>&#40;SCADA Historian - Single DB per Tenant&#41;"
         SCADA_TABLE[(scada_data table)]
+        ERP_TABLES[(ERP tables:<br/>orders, inventory,<br/>production, etc.)]
     end
     
     SCADA_WRITE -->|INSERT/UPDATE| SCADA_TABLE
@@ -987,6 +998,7 @@ graph TB
     style SCADA_WRITE fill:#fce4ec
     style SCADA_API fill:#e1f5ff
     style SCADA_TABLE fill:#e8f5e9
+    style ERP_TABLES fill:#e8f5e9
 ```
 
 ### SCADA Data Flow
@@ -1028,13 +1040,13 @@ graph TB
     
     subgraph "Tenant Store"
         TENANT_ID["selectedTenantId: string &#124; null"]
-        TENANT_LIST[tenantList: Tenant[]]
+        TENANT_LIST["tenantList: Tenant&#91;&#93;"]
         TENANT_SET[setTenant function]
     end
     
     subgraph "Tutorial Store"
         TUTORIAL_ACTIVE["activeTutorial: string &#124; null"]
-        TUTORIAL_COMPLETE[completedTutorials: string[]]
+        TUTORIAL_COMPLETE["completedTutorials: string&#91;&#93;"]
         TUTORIAL_START[startTutorial function]
         TUTORIAL_END[endTutorial function]
     end
