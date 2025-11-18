@@ -44,6 +44,13 @@ export default function Header() {
     }
   };
 
+  // Fetch tenants when super_admin logs in
+  useEffect(() => {
+    if (session?.user?.role === 'super_admin') {
+      fetchTenants();
+    }
+  }, [session?.user?.role]);
+
   const notifications = [
     {
       id: 1,
