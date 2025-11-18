@@ -698,7 +698,7 @@ flowchart TD
     CHECK_SHORTAGE -->|Yes| BLOCK[Block Production<br/>Return 400 Error<br/>PRODUCTION_BLOCKED]
     CHECK_SHORTAGE -->|No| ALLOW
     
-    BLOCK --> RETURN_ERROR[Return Error Response<br/>{<br/>  success: false,<br/>  error: 'PRODUCTION_BLOCKED',<br/>  shortMaterials: [...]<br/>}]
+    BLOCK --> RETURN_ERROR["Return Error Response<br/>&#123;<br/>  success: false,<br/>  error: 'PRODUCTION_BLOCKED',<br/>  shortMaterials: [...]<br/>&#125;"]
     
     ALLOW --> UPDATE_PO[UPDATE production_orders<br/>SET status = 'in_progress']
     UPDATE_PO --> SUCCESS[Return Success]
