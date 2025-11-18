@@ -904,54 +904,54 @@ sequenceDiagram
 ```mermaid
 graph TB
     subgraph "Authentication"
-        AUTH_LOGIN[/api/auth/login]
-        AUTH_OTP[/api/auth/verify-otp]
+        AUTH_LOGIN["/api/auth/login"]
+        AUTH_OTP["/api/auth/verify-otp"]
     end
     
     subgraph "Orders"
-        CO_GET[/api/orders/customer-orders]
-        CO_POST[/api/orders/customer-orders]
-        CO_ID[/api/orders/customer-orders/[id]]
-        SO_GET[/api/orders/sales-orders]
-        SO_POST[/api/orders/sales-orders]
-        SO_ID[/api/orders/sales-orders/[id]]
-        SHIP_GET[/api/orders/shipping]
-        SHIP_POST[/api/orders/shipping]
-        SHIP_ID[/api/orders/shipping/[id]]
+        CO_GET["/api/orders/customer-orders"]
+        CO_POST["/api/orders/customer-orders"]
+        CO_ID["/api/orders/customer-orders/[id]"]
+        SO_GET["/api/orders/sales-orders"]
+        SO_POST["/api/orders/sales-orders"]
+        SO_ID["/api/orders/sales-orders/[id]"]
+        SHIP_GET["/api/orders/shipping"]
+        SHIP_POST["/api/orders/shipping"]
+        SHIP_ID["/api/orders/shipping/[id]"]
     end
     
     subgraph "Production"
-        PO_GET[/api/production/orders]
-        PO_POST[/api/production/orders]
-        PO_ID[/api/production/orders/[id]]
-        MO_GET[/api/production/material-orders]
-        MO_POST[/api/production/material-orders]
-        MO_ID[/api/production/material-orders/[id]]
-        BOTTLE_POST[/api/production/generate-bottle-ids]
+        PO_GET["/api/production/orders"]
+        PO_POST["/api/production/orders"]
+        PO_ID["/api/production/orders/[id]"]
+        MO_GET["/api/production/material-orders"]
+        MO_POST["/api/production/material-orders"]
+        MO_ID["/api/production/material-orders/[id]"]
+        BOTTLE_POST["/api/production/generate-bottle-ids"]
     end
     
     subgraph "Inventory"
-        INV_GET[/api/inventory]
-        INV_POST[/api/inventory]
-        INV_ID[/api/inventory/[id]]
-        PROD_GET[/api/products]
-        PROD_POST[/api/products]
-        PROD_ID[/api/products/[id]]
+        INV_GET["/api/inventory"]
+        INV_POST["/api/inventory"]
+        INV_ID["/api/inventory/[id]"]
+        PROD_GET["/api/products"]
+        PROD_POST["/api/products"]
+        PROD_ID["/api/products/[id]"]
     end
     
     subgraph "Quality"
-        QUALITY_GET[/api/quality/inspections]
-        QUALITY_POST[/api/quality/inspections]
-        OEE_GET[/api/quality/oee]
-        SPC_GET[/api/quality/spc]
+        QUALITY_GET["/api/quality/inspections"]
+        QUALITY_POST["/api/quality/inspections"]
+        OEE_GET["/api/quality/oee"]
+        SPC_GET["/api/quality/spc"]
     end
     
     subgraph "Traceability"
-        TRACE_GET[/api/traceability]
+        TRACE_GET["/api/traceability"]
     end
     
     subgraph "Dashboard"
-        DASH_GET[/api/dashboard/data]
+        DASH_GET["/api/dashboard/data"]
     end
     
     style AUTH_LOGIN fill:#ffebee
@@ -971,7 +971,7 @@ graph TB
     end
     
     subgraph "ERP System"
-        SCADA_API[/api/scada/data<br/>GET only]
+        SCADA_API["/api/scada/data<br/>GET only"]
         SCADA_READ[Read SCADA data<br/>for monitoring]
     end
     
@@ -1017,7 +1017,7 @@ sequenceDiagram
 ```mermaid
 graph TB
     subgraph "Auth Store"
-        AUTH_SESSION[session: Session | null]
+        AUTH_SESSION["session: Session &#124; null"]
         AUTH_IS_AUTH[isAuthenticated: boolean]
         AUTH_LOADING[isLoading: boolean]
         AUTH_LOGIN[login function]
@@ -1027,13 +1027,13 @@ graph TB
     end
     
     subgraph "Tenant Store"
-        TENANT_ID[selectedTenantId: string | null]
+        TENANT_ID["selectedTenantId: string &#124; null"]
         TENANT_LIST[tenantList: Tenant[]]
         TENANT_SET[setTenant function]
     end
     
     subgraph "Tutorial Store"
-        TUTORIAL_ACTIVE[activeTutorial: string | null]
+        TUTORIAL_ACTIVE["activeTutorial: string &#124; null"]
         TUTORIAL_COMPLETE[completedTutorials: string[]]
         TUTORIAL_START[startTutorial function]
         TUTORIAL_END[endTutorial function]
@@ -1080,7 +1080,7 @@ graph TD
     MO_ISSUED[Material Order<br/>Status: issued] -->|Auto-Trigger| CALC_DIFF[Calculate qtyDifference<br/>= newIssuedQty - previousIssuedQty]
     CALC_DIFF -->|If > 0| DEDUCT[UPDATE inventory<br/>available_qty -= qtyDifference]
     DEDUCT -->|Auto-Calculate| LOW_STOCK[Calculate low_stock_flag<br/>= available_qty <= reorder_level]
-    LOW_STOCK -->|Auto-Calculate| SHORTAGE[Calculate shortage_qty<br/>= if low_stock then (reorder_level - available_qty)]
+    LOW_STOCK -->|Auto-Calculate| SHORTAGE["Calculate shortage_qty<br/>= if low_stock then &#40;reorder_level - available_qty&#41;"]
     
     style MO_ISSUED fill:#fff4e1
     style DEDUCT fill:#ffebee
