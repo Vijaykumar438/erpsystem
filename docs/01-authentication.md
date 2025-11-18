@@ -219,7 +219,7 @@ flowchart TD
     TOKEN_VALID -->|Yes| CHECK_EXP{Token expired?}
     
     CHECK_EXP -->|Yes| ERROR_401
-    CHECK_EXP -->|No| EXTRACT_PAYLOAD[Extract payload<br/>{userId, email, role, tenantId}]
+    CHECK_EXP -->|No| EXTRACT_PAYLOAD["Extract payload<br/>&#123;userId, email, role, tenantId&#125;"]
     
     EXTRACT_PAYLOAD --> SUCCESS[Return user payload]
     
