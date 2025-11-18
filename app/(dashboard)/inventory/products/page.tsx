@@ -13,6 +13,8 @@ import { Product, BOM, Inventory } from '@/lib/types';
 import dayjs from 'dayjs';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import ProductsBOMTutorial from '@/components/tutorial/ProductsBOMTutorial';
 
 const { TextArea } = Input;
 
@@ -28,15 +30,19 @@ export default function ProductMasterPage() {
   const [productForm] = Form.useForm();
   const [bomForm] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchProducts();
       fetchBOMs();
       fetchInventory();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchProducts = async () => {
     if (!tenantId) return;
@@ -168,14 +174,34 @@ export default function ProductMasterPage() {
       return;
     }
 
+    if (!selectedProduct) {
+      message.error('No product selected. Please close and reopen the BOM configuration.');
+      return;
+    }
+
+    if (!values.materialCode) {
+      message.error('Please select a material');
+      return;
+    }
+
+    if (!values.quantityPerUnit || values.quantityPerUnit <= 0) {
+      message.error('Please enter a valid quantity per unit');
+      return;
+    }
+
     try {
       const product = products.find(p => p.productCode === selectedProduct);
+      if (!product) {
+        message.error('Product not found. Please refresh the page.');
+        return;
+      }
+
       const bomData = {
         tenantId,
         productCode: selectedProduct,
         productDescription: product?.productName || product?.description,
         materialCode: values.materialCode,
-        componentDescription: values.componentDescription,
+        componentDescription: values.componentDescription || inventory.find(i => i.materialCode === values.materialCode)?.materialDescription || '',
         quantityPerUnit: values.quantityPerUnit,
         recipeId: values.recipeId || null,
         effectiveDate: values.effectiveDate ? values.effectiveDate.format('YYYY-MM-DD') : null,
@@ -197,8 +223,9 @@ export default function ProductMasterPage() {
           message.warning('Overlapping active recipe detected. Please adjust dates or deactivate existing recipe.');
         }
       }
-    } catch (error) {
-      message.error('Failed to add BOM item');
+    } catch (error: any) {
+      console.error('BOM add error:', error);
+      message.error(error?.message || 'Failed to add BOM item. Please try again.');
     }
   };
 
@@ -223,6 +250,11 @@ export default function ProductMasterPage() {
   const getProductBOMs = (productCode: string) => {
     return boms.filter(bom => bom.productCode === productCode);
   };
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <ProductsBOMTutorial />;
+  }
 
   const productColumns: ColumnsType<Product> = [
     {
@@ -453,9 +485,13 @@ export default function ProductMasterPage() {
 
       {/* BOM Configuration Modal */}
       <Modal
-        title={`BOM Configuration - ${selectedProduct}`}
+        title={`BOM Configuration - ${selectedProduct || 'Select Product'}`}
         open={bomModalOpen}
-        onCancel={() => setBomModalOpen(false)}
+        onCancel={() => {
+          setBomModalOpen(false);
+          setSelectedProduct(null);
+          bomForm.resetFields();
+        }}
         footer={null}
         width={800}
       >

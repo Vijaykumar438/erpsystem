@@ -147,9 +147,27 @@ export async function GET(request: NextRequest) {
       ]
     );
 
+    // Map the response - dashboardData is already in camelCase, but mapDashboardResponse expects snake_case
+    // So we need to convert it or use it directly. Since mapDashboardResponse is for DB responses,
+    // we'll create a snake_case version for mapping, or return directly
+    const mappedData = {
+      dashboardId: dashboardData.dashboardId,
+      userId: dashboardData.userId,
+      totalOrders: dashboardData.totalOrders,
+      ordersInProgress: dashboardData.ordersInProgress,
+      ordersCompleted: dashboardData.ordersCompleted,
+      productionTarget: dashboardData.productionTarget,
+      productionActual: dashboardData.productionActual,
+      rejectionRate: dashboardData.rejectionRate,
+      inventoryAlerts: dashboardData.inventoryAlerts,
+      oeeLive: dashboardData.oeeLive,
+      shiftStatus: dashboardData.shiftStatus,
+      lastRefresh: dashboardData.lastRefresh, // Ensure lastRefresh is included
+    };
+
     return NextResponse.json({
       success: true,
-      data: mapDashboardResponse(dashboardData),
+      data: mappedData,
       cached: false,
     });
   } catch (error: any) {

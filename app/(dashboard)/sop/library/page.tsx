@@ -15,6 +15,8 @@ import dayjs from 'dayjs';
 import { SOP } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import SOPLibraryTutorial from '@/components/tutorial/SOPLibraryTutorial';
 
 const { TextArea } = Input;
 
@@ -25,13 +27,17 @@ export default function SOPLibraryPage() {
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchSOPs();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchSOPs = async () => {
     if (!tenantId) return;
@@ -198,6 +204,11 @@ export default function SOPLibraryPage() {
       ),
     },
   ];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <SOPLibraryTutorial />;
+  }
 
   return (
     <div>

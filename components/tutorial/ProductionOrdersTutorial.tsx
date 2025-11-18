@@ -1,0 +1,669 @@
+'use client';
+
+import { Card, Typography, Divider, Tag, Alert, Space, Button, List, Timeline, Steps } from 'antd';
+import { 
+  CheckCircleOutlined, InfoCircleOutlined, 
+  WarningOutlined, LinkOutlined, 
+  ArrowRightOutlined, FileTextOutlined, BookOutlined,
+  ToolOutlined, ShoppingOutlined, UserOutlined,
+  LoginOutlined, ShoppingCartOutlined, PlayCircleOutlined
+} from '@ant-design/icons';
+
+const { Title, Paragraph, Text } = Typography;
+
+export default function ProductionOrdersTutorial() {
+  return (
+    <div className="max-w-6xl mx-auto p-6 space-y-6">
+      {/* Header */}
+      <Card className="bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
+        <div className="flex items-center gap-3 mb-4">
+          <BookOutlined className="text-3xl text-green-600" />
+          <div>
+            <Title level={2} className="!mb-0">Production Orders - Tutorial Guide</Title>
+            <Text type="secondary">Complete guide to understanding and using the Production Orders module</Text>
+          </div>
+        </div>
+      </Card>
+
+      {/* ERP User Journey Flowchart */}
+      <Card>
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-500" />
+          Your ERP Journey: Where Production Orders Fit
+        </Title>
+        <Paragraph>
+          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Production Orders.
+          Click on any step to navigate to that module (if available).
+        </Paragraph>
+
+        <div className="my-6 p-6 bg-gray-50 rounded-lg">
+          <Steps
+            direction="vertical"
+            size="small"
+            items={[
+              {
+                title: 'Login',
+                description: 'Login to the ERP system',
+                icon: <LoginOutlined />,
+              },
+              {
+                title: 'Customer Orders',
+                description: 'Create customer orders with product requirements',
+                icon: <ShoppingCartOutlined />,
+                status: 'finish',
+              },
+              {
+                title: 'Sales Orders',
+                description: 'Convert customer orders to sales orders and approve',
+                icon: <ShoppingOutlined />,
+                status: 'finish',
+              },
+              {
+                title: 'Production Orders',
+                description: 'Create production orders from approved sales orders',
+                icon: <ToolOutlined />,
+                status: 'process',
+              },
+              {
+                title: 'Material Orders',
+                description: 'Auto-generated from BOM based on production orders',
+                icon: <FileTextOutlined />,
+              },
+              {
+                title: 'Quality Inspection',
+                description: 'Inspect produced items for quality',
+                icon: <CheckCircleOutlined />,
+              },
+              {
+                title: 'Shipping Schedule',
+                description: 'Schedule and dispatch completed orders',
+                icon: <LinkOutlined />,
+              },
+            ]}
+          />
+        </div>
+      </Card>
+
+      {/* Prerequisites */}
+      <Card>
+        <Title level={3}>
+          <InfoCircleOutlined className="mr-2 text-blue-500" />
+          Prerequisites
+        </Title>
+        <Alert
+          message="Before creating a Production Order, ensure you have:"
+          type="info"
+          showIcon
+          className="mb-4"
+        />
+        <List
+          size="small"
+          dataSource={[
+            'At least one approved Sales Order (status: approved or released)',
+            'Products configured in the Products module',
+            'BOM (Bill of Materials) configured for the product',
+            'Inventory materials available (for production to proceed)',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <CheckCircleOutlined className="text-green-500 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Purpose */}
+      <Card>
+        <Title level={3}>
+          <InfoCircleOutlined className="mr-2 text-blue-500" />
+          What is Production Orders?
+        </Title>
+        <Paragraph>
+          The Production Orders module is the heart of your manufacturing process. It allows you to:
+        </Paragraph>
+        <List
+          dataSource={[
+            'Convert approved Sales Orders into actionable production plans',
+            'Schedule production runs with specific timelines and quantities',
+            'Track production progress in real-time (produced vs. planned quantities)',
+            'Assign production to specific lines, shifts, and operators',
+            'Monitor cycle times (TACT time vs. Actual cycle time)',
+            'Automatically generate Material Orders based on BOM requirements',
+            'Block production if raw materials are insufficient',
+            'Manage production status through the complete lifecycle',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <ArrowRightOutlined className="text-green-500 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Step-by-Step Guide */}
+      <Card>
+        <Title level={3}>
+          <PlayCircleOutlined className="mr-2 text-green-500" />
+          Step-by-Step: Creating a Production Order
+        </Title>
+        
+        <Steps
+          direction="vertical"
+          size="small"
+          items={[
+            {
+              title: 'Click "New Production Order"',
+              description: 'Click the blue "New Production Order" button in the top-right corner of the page.',
+            },
+            {
+              title: 'Select Sales Order',
+              description: (
+                <div>
+                  <Text>Choose a Sales Order from the dropdown. Only approved sales orders are shown.</Text>
+                  <Alert
+                    message="Auto-Fill Feature"
+                    description="When you select a Sales Order, the system automatically fills the Product Code and calculates Planned Quantity (Sales Order quantity + 10% buffer)."
+                    type="info"
+                    showIcon
+                    className="mt-2"
+                  />
+                </div>
+              ),
+            },
+            {
+              title: 'Verify Product',
+              description: 'The Product field is auto-filled but can be changed if needed. Select the product you want to produce.',
+            },
+            {
+              title: 'Set Production Details',
+              description: (
+                <div className="space-y-2">
+                  <Text strong>Planned Quantity:</Text> The quantity to produce (auto-filled with 10% buffer, but editable)
+                  <br />
+                  <Text strong>Production Line:</Text> Select the production line (Line 1, 2, 3, or 4)
+                  <br />
+                  <Text strong>Production Schedule:</Text> Select start and end dates/times for production
+                </div>
+              ),
+            },
+            {
+              title: 'Configure Production Parameters',
+              description: (
+                <div className="space-y-2">
+                  <Text strong>TACT Time:</Text> Standard cycle time per unit in seconds (e.g., 30 seconds per unit)
+                  <br />
+                  <Text strong>Priority:</Text> Set priority as Low, Normal, or High
+                  <br />
+                  <Text strong>Shift ID (Optional):</Text> Enter shift identifier (e.g., SHIFT-A, SHIFT-B)
+                  <br />
+                  <Text strong>Operator Name (Optional):</Text> Enter the operator&apos;s name who will handle production
+                </div>
+              ),
+            },
+            {
+              title: 'Add Notes (Optional)',
+              description: 'Add any production notes, special instructions, or remarks.',
+            },
+            {
+              title: 'Create Production Order',
+              description: 'Click "Create Production Order" to save. The system will automatically generate Material Orders based on the BOM.',
+            },
+          ]}
+        />
+      </Card>
+
+      {/* Form Fields Explained */}
+      <Card>
+        <Title level={3}>
+          <FileTextOutlined className="mr-2 text-blue-500" />
+          Form Fields Explained
+        </Title>
+        
+        <Divider orientation="left">Required Fields</Divider>
+        <List
+          dataSource={[
+            {
+              field: 'Sales Order',
+              description: 'Select an approved sales order. Only approved sales orders appear in the dropdown.',
+            },
+            {
+              field: 'Product',
+              description: 'Product code to produce. Auto-filled from selected sales order but can be changed.',
+            },
+            {
+              field: 'Planned Quantity',
+              description: 'Total quantity to produce. Auto-calculated as Sales Order quantity + 10% buffer.',
+            },
+            {
+              field: 'Production Line',
+              description: 'Select production line (Line 1, 2, 3, or 4) where production will occur.',
+            },
+            {
+              field: 'Production Schedule',
+              description: 'Start and end date/time for production. Use the date range picker.',
+            },
+            {
+              field: 'TACT Time',
+              description: 'Standard cycle time per unit in seconds. This is the expected time to produce one unit.',
+            },
+            {
+              field: 'Priority',
+              description: 'Set production priority: Low, Normal, or High. Default is Normal.',
+            },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <div>
+                <Text strong className="text-blue-600">{item.field}:</Text> {item.description}
+              </div>
+            </List.Item>
+          )}
+        />
+
+        <Divider orientation="left">Optional Fields</Divider>
+        <List
+          dataSource={[
+            {
+              field: 'Shift ID',
+              description: 'Identifier for the production shift (e.g., SHIFT-A, SHIFT-B, Morning, Night).',
+            },
+            {
+              field: 'Operator Name',
+              description: 'Name of the operator responsible for this production run.',
+            },
+            {
+              field: 'Production Notes',
+              description: 'Any special instructions, notes, or remarks for the production team.',
+            },
+            {
+              field: 'Actual Cycle Time',
+              description: 'Measured cycle time during production (only visible when editing). Enter the actual time taken per unit in seconds.',
+            },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <div>
+                <Text strong className="text-gray-600">{item.field}:</Text> {item.description}
+              </div>
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Status Workflow */}
+      <Card>
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-blue-500" />
+          Production Order Status Workflow
+        </Title>
+        <Paragraph>
+          Production Orders follow a specific status workflow. Understanding each status helps you track progress:
+        </Paragraph>
+
+        <Timeline
+          items={[
+            {
+              color: 'gray',
+              children: (
+                <div>
+                  <Tag color="default">DRAFT</Tag>
+                  <Text className="ml-2">Initial state when created. Can be edited or deleted.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'blue',
+              children: (
+                <div>
+                  <Tag color="blue">SCHEDULED</Tag>
+                  <Text className="ml-2">Production is scheduled and ready to start. Material orders are generated.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'processing',
+              children: (
+                <div>
+                  <Tag color="processing">IN PROGRESS</Tag>
+                  <Text className="ml-2">Production has started. Track produced quantities and update progress.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'orange',
+              children: (
+                <div>
+                  <Tag color="warning">QUALITY CHECK</Tag>
+                  <Text className="ml-2">Production completed, awaiting quality inspection.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'green',
+              children: (
+                <div>
+                  <Tag color="success">COMPLETED</Tag>
+                  <Text className="ml-2">Production and quality checks are complete. Ready for shipping.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'red',
+              children: (
+                <div>
+                  <Tag color="error">CANCELLED</Tag>
+                  <Text className="ml-2">Production order was cancelled. Cannot be restarted.</Text>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </Card>
+
+      {/* Auto-Generation Logic */}
+      <Card>
+        <Title level={3}>
+          <InfoCircleOutlined className="mr-2 text-green-500" />
+          Auto-Generation Features
+        </Title>
+        
+        <Alert
+          message="Material Orders Auto-Generation"
+          description="When you create a Production Order, the system automatically:"
+          type="success"
+          showIcon
+          className="mb-4"
+        />
+        <List
+          dataSource={[
+            'Looks up the BOM (Bill of Materials) for the selected product',
+            'Calculates required raw material quantities based on planned production quantity',
+            'Creates Material Orders for each required material',
+            'Checks inventory availability and flags shortages',
+            'Links Material Orders to the Production Order',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <CheckCircleOutlined className="text-green-500 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+
+        <Divider />
+
+        <Alert
+          message="Production Blocking"
+          description="If raw materials are insufficient, production will be blocked when you try to start it (change status to IN PROGRESS)."
+          type="warning"
+          showIcon
+          className="mb-4"
+        />
+        <Paragraph>
+          The system checks material availability before allowing production to start. If shortages are detected:
+        </Paragraph>
+        <List
+          dataSource={[
+            'Production status cannot be changed to IN PROGRESS',
+            'Material Orders are marked with shortage flags',
+            'You must resolve material shortages first (issue materials or create purchase orders)',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <WarningOutlined className="text-orange-500 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Table Columns */}
+      <Card>
+        <Title level={3}>
+          <FileTextOutlined className="mr-2 text-blue-500" />
+          Understanding the Table Columns
+        </Title>
+        
+        <List
+          dataSource={[
+            {
+              column: 'PO ID',
+              description: 'Unique production order identifier (e.g., PO-001, PO-002).',
+            },
+            {
+              column: 'Sales Order',
+              description: 'The sales order ID that this production order is based on.',
+            },
+            {
+              column: 'Product',
+              description: 'Product name and code being produced.',
+            },
+            {
+              column: 'Progress',
+              description: 'Visual progress bar showing produced quantity vs. planned quantity (e.g., 450/500 = 90%).',
+            },
+            {
+              column: 'Line',
+              description: 'Production line where production is scheduled (Line 1, 2, 3, or 4).',
+            },
+            {
+              column: 'Start Date / End Date',
+              description: 'Scheduled start and end dates for production.',
+            },
+            {
+              column: 'Status',
+              description: 'Current status of the production order (Draft, Scheduled, In Progress, etc.).',
+            },
+            {
+              column: 'Shift ID',
+              description: 'Shift identifier assigned to this production order (if provided).',
+            },
+            {
+              column: 'Operator',
+              description: 'Operator name assigned to this production order (if provided).',
+            },
+            {
+              column: 'Actual Cycle Time',
+              description: 'Measured cycle time per unit in seconds (if recorded during production).',
+            },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <div>
+                <Text strong className="text-blue-600">{item.column}:</Text> {item.description}
+              </div>
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Actions */}
+      <Card>
+        <Title level={3}>
+          <ToolOutlined className="mr-2 text-blue-500" />
+          Available Actions
+        </Title>
+        
+        <List
+          dataSource={[
+            {
+              action: 'View',
+              description: 'View production order details (read-only).',
+            },
+            {
+              action: 'Edit',
+              description: 'Edit production order details. Only available for Draft, Scheduled, or Quality Check status.',
+            },
+            {
+              action: 'Start Production',
+              description: 'Change status from Scheduled to In Progress. Only available for Scheduled orders. Checks material availability first.',
+            },
+            {
+              action: 'Pause Production',
+              description: 'Change status from In Progress back to Scheduled. Only available for In Progress orders.',
+            },
+            {
+              action: 'Delete',
+              description: 'Delete production order. Only available for Draft or Scheduled status (not in progress or completed).',
+            },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <div>
+                <Text strong className="text-green-600">{item.action}:</Text> {item.description}
+              </div>
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Next Steps */}
+      <Card>
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-500" />
+          What Happens Next?
+        </Title>
+        <Paragraph>
+          After creating a Production Order, here&apos;s what typically happens:
+        </Paragraph>
+        <Timeline
+          items={[
+            {
+              color: 'blue',
+              children: (
+                <div>
+                  <Text strong>Material Orders Created</Text>
+                  <br />
+                  <Text type="secondary">System auto-generates material orders based on BOM. Check Material Orders page.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'blue',
+              children: (
+                <div>
+                  <Text strong>Issue Materials</Text>
+                  <br />
+                  <Text type="secondary">Issue materials from inventory when ready to start production.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'processing',
+              children: (
+                <div>
+                  <Text strong>Start Production</Text>
+                  <br />
+                  <Text type="secondary">Change status to IN PROGRESS and begin manufacturing.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'orange',
+              children: (
+                <div>
+                  <Text strong>Update Progress</Text>
+                  <br />
+                  <Text type="secondary">Update produced quantities, good count, and reject count as production progresses.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'orange',
+              children: (
+                <div>
+                  <Text strong>Quality Inspection</Text>
+                  <br />
+                  <Text type="secondary">Move to QUALITY CHECK status and perform quality inspections.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'green',
+              children: (
+                <div>
+                  <Text strong>Complete Production</Text>
+                  <br />
+                  <Text type="secondary">Mark as COMPLETED. Items are ready for shipping.</Text>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </Card>
+
+      {/* Troubleshooting */}
+      <Card>
+        <Title level={3}>
+          <WarningOutlined className="mr-2 text-orange-500" />
+          Troubleshooting
+        </Title>
+        
+        <List
+          dataSource={[
+            {
+              issue: 'No Sales Orders in dropdown',
+              solution: 'Ensure you have approved Sales Orders. Only approved sales orders appear in the dropdown.',
+            },
+            {
+              issue: 'Cannot start production (status change blocked)',
+              solution: 'Check Material Orders for shortages. Production is blocked if raw materials are insufficient. Issue materials or create purchase orders first.',
+            },
+            {
+              issue: 'Material Orders not generated',
+              solution: 'Ensure BOM is configured for the selected product. Go to Products page and configure BOM.',
+            },
+            {
+              issue: 'Cannot edit production order',
+              solution: 'Only Draft, Scheduled, or Quality Check orders can be edited. In Progress or Completed orders cannot be edited.',
+            },
+            {
+              issue: 'Progress bar not updating',
+              solution: 'Edit the production order and update the Produced Quantity, Good Count, and Reject Count fields.',
+            },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <div>
+                <Text strong className="text-red-600">Issue: {item.issue}</Text>
+                <br />
+                <Text type="secondary">Solution: {item.solution}</Text>
+              </div>
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Best Practices */}
+      <Card>
+        <Title level={3}>
+          <CheckCircleOutlined className="mr-2 text-green-500" />
+          Best Practices
+        </Title>
+        
+        <List
+          dataSource={[
+            'Always verify material availability before starting production',
+            'Set realistic TACT times based on historical data',
+            'Assign Shift ID and Operator Name for better traceability',
+            'Update Actual Cycle Time during production for performance analysis',
+            'Add production notes for special instructions or deviations',
+            'Monitor progress regularly and update produced quantities',
+            'Complete quality checks before marking as Completed',
+            'Use priority levels to manage production queue effectively',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <CheckCircleOutlined className="text-green-500 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+      </Card>
+
+    </div>
+  );
+}
+

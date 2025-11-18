@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Layout } from 'antd';
 import Header from '@/components/layout/Header';
-import Sidebar from '@/components/layout/Sidebar';
+import Sidebar, { setCollapseCallback } from '@/components/layout/Sidebar';
 import Breadcrumb from '@/components/layout/Breadcrumb';
 import { useAuthStore } from '@/lib/store/authStore';
 
@@ -17,6 +17,7 @@ export default function DashboardLayout({
 }) {
   const router = useRouter();
   const { checkSession, isAuthenticated } = useAuthStore();
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   useEffect(() => {
     // Check session on mount and redirect if not authenticated
@@ -26,12 +27,24 @@ export default function DashboardLayout({
     }
   }, [router, checkSession, isAuthenticated]);
 
+  // Listen for sidebar collapse state changes
+  useEffect(() => {
+    setCollapseCallback((collapsed) => {
+      setIsCollapsed(collapsed);
+    });
+    return () => {
+      setCollapseCallback(null);
+    };
+  }, []);
+
   return (
     <Layout className="min-h-screen">
       <Header />
       <Layout className="pt-16">
         <Sidebar />
-        <Layout className="ml-[240px]">
+        <Layout 
+          className={`transition-all duration-200 ${isCollapsed ? 'ml-[80px]' : 'ml-[240px]'}`}
+        >
           <Breadcrumb />
           <Content className="p-6 bg-gray-50 min-h-[calc(100vh-64px-48px)]">
             {children}

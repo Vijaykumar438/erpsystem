@@ -17,6 +17,8 @@ import dayjs from 'dayjs';
 import { ShippingSchedule, SalesOrder } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import ShippingScheduleTutorial from '@/components/tutorial/ShippingScheduleTutorial';
 
 const { TextArea } = Input;
 
@@ -29,26 +31,34 @@ export default function ShippingPage() {
   const [editingShipment, setEditingShipment] = useState<ShippingSchedule | null>(null);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchShipments();
       fetchSalesOrders();
       fetchBottleIds();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchBottleIds = async () => {
     if (!tenantId) return;
     try {
       const response = await api.get(`/api/traceability?tenantId=${tenantId}`);
       const data = await response.json();
-      if (data.success) {
-        setBottleIds((data.data || []).map((b: any) => b.bottleId));
+      if (data.success && Array.isArray(data.data)) {
+        const ids = data.data
+          .map((b: any) => b?.bottleId)
+          .filter((id: any) => id && typeof id === 'string' && id.length > 0);
+        setBottleIds(ids);
       }
     } catch (error) {
-      console.error('Failed to load bottle IDs');
+      // Silently fail - bottle IDs are optional
+      setBottleIds([]);
     }
   };
 
@@ -75,15 +85,18 @@ export default function ShippingPage() {
     try {
       const response = await api.get(`/api/orders/sales-orders?tenantId=${tenantId}`);
       const data = await response.json();
-      if (data.success) {
+      if (data.success && Array.isArray(data.data)) {
         // Only show completed sales orders
-        const availableOrders = (data.data || []).filter((so: SalesOrder) =>
-          so.status === 'completed' || so.status === 'in_production'
+        const availableOrders = data.data.filter((so: SalesOrder) =>
+          so && so.status && (so.status === 'completed' || so.status === 'in_production')
         );
         setSalesOrders(availableOrders);
+      } else {
+        setSalesOrders([]);
       }
     } catch (error) {
-      console.error('Failed to load sales orders');
+      // Silently fail - will retry on next render
+      setSalesOrders([]);
     }
   };
 
@@ -99,13 +112,13 @@ export default function ShippingPage() {
   const handleEdit = (shipment: ShippingSchedule) => {
     setEditingShipment(shipment);
     const bottleIdsArray = shipment.bottleIdsShipped 
-      ? (shipment.bottleIdsShipped.includes(',') 
-          ? shipment.bottleIdsShipped.split(',').map(id => id.trim())
-          : [shipment.bottleIdsShipped])
+      ? (typeof shipment.bottleIdsShipped === 'string' && shipment.bottleIdsShipped.includes(',') 
+          ? shipment.bottleIdsShipped.split(',').map(id => id.trim()).filter(id => id.length > 0)
+          : [shipment.bottleIdsShipped].filter(id => id && id.length > 0))
       : [];
     form.setFieldsValue({
       ...shipment,
-      dispatchDate: dayjs(shipment.dispatchDate),
+      dispatchDate: shipment.dispatchDate ? dayjs(shipment.dispatchDate) : dayjs(),
       expectedDeliveryDate: shipment.expectedDeliveryDate ? dayjs(shipment.expectedDeliveryDate) : null,
       bottleIdsShipped: bottleIdsArray,
     });
@@ -178,9 +191,9 @@ export default function ShippingPage() {
         tenantId,
         dispatchDate: values.dispatchDate.toISOString(),
         expectedDeliveryDate: values.expectedDeliveryDate ? values.expectedDeliveryDate.toISOString() : null,
-        bottleIdsShipped: Array.isArray(values.bottleIdsShipped) 
-          ? values.bottleIdsShipped.join(',') 
-          : (values.bottleIdsShipped || null),
+        bottleIdsShipped: Array.isArray(values.bottleIdsShipped) && values.bottleIdsShipped.length > 0
+          ? values.bottleIdsShipped.filter((id: any) => id && typeof id === 'string' && id.trim().length > 0).join(',') 
+          : (values.bottleIdsShipped && typeof values.bottleIdsShipped === 'string' && values.bottleIdsShipped.trim().length > 0 ? values.bottleIdsShipped.trim() : null),
         createdBy: session?.user?.email,
       };
 
@@ -268,6 +281,11 @@ export default function ShippingPage() {
     return items;
   };
 
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <ShippingScheduleTutorial />;
+  }
+
   const columns: ColumnsType<ShippingSchedule> = [
     {
       title: 'Ship ID',
@@ -334,15 +352,17 @@ export default function ShippingPage() {
       dataIndex: 'bottleIdsShipped',
       key: 'bottleIdsShipped',
       render: (ids) => {
-        if (!ids) return '-';
-        const idArray = ids.includes(',') ? ids.split(',').slice(0, 2) : [ids];
+        if (!ids || typeof ids !== 'string') return '-';
+        const idArray = ids.includes(',') ? ids.split(',').slice(0, 2).map(id => id.trim()).filter(id => id.length > 0) : [ids.trim()].filter(id => id.length > 0);
+        if (idArray.length === 0) return '-';
+        const totalCount = ids.includes(',') ? ids.split(',').filter(id => id.trim().length > 0).length : 1;
         return (
           <Space wrap>
             {idArray.map((id: string, idx: number) => (
-              <Tag key={idx} color="blue">{id.trim()}</Tag>
+              <Tag key={idx} color="blue">{id}</Tag>
             ))}
-            {ids.includes(',') && ids.split(',').length > 2 && (
-              <Tag>+{ids.split(',').length - 2} more</Tag>
+            {totalCount > 2 && (
+              <Tag>+{totalCount - 2} more</Tag>
             )}
           </Space>
         );
@@ -533,11 +553,12 @@ export default function ShippingPage() {
             <Select
               mode="tags"
               placeholder="Enter or select bottle IDs (e.g., BOT-20241108-001, BOT-20241108-002)"
-              options={bottleIds.map(id => ({ value: id, label: id }))}
+              options={bottleIds.filter(id => id && typeof id === 'string' && id.length > 0).map(id => ({ value: id, label: id }))}
               filterOption={(inputValue, option) =>
                 (option?.label || '').toUpperCase().indexOf(inputValue.toUpperCase()) !== -1
               }
               tokenSeparators={[',']}
+              notFoundContent={bottleIds.length === 0 ? 'No bottle IDs available. Generate bottle IDs during production.' : 'No matching bottle IDs'}
             />
           </Form.Item>
 

@@ -15,6 +15,8 @@ import dayjs from 'dayjs';
 import { SalesOrder, Product, CustomerOrder } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import SalesOrdersTutorial from '@/components/tutorial/SalesOrdersTutorial';
 
 const { TextArea } = Input;
 
@@ -27,6 +29,7 @@ export default function SalesOrdersPage() {
   const [editingOrder, setEditingOrder] = useState<SalesOrder | null>(null);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
     if (!tenantLoading && tenantId) {
@@ -232,6 +235,11 @@ export default function SalesOrdersPage() {
       disabled: order.status === 'in_production' || order.status === 'completed',
     },
   ];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <SalesOrdersTutorial />;
+  }
 
   const columns: ColumnsType<SalesOrder> = [
     {

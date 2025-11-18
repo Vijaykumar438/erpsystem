@@ -1,0 +1,660 @@
+'use client';
+
+import { Card, Typography, Divider, Tag, Alert, Space, Button, List, Timeline, Steps } from 'antd';
+import { 
+  CheckCircleOutlined, InfoCircleOutlined, 
+  WarningOutlined, LinkOutlined, 
+  ArrowRightOutlined, FileTextOutlined, BookOutlined,
+  ToolOutlined, ClockCircleOutlined, UserOutlined,
+  LoginOutlined, PlayCircleOutlined
+} from '@ant-design/icons';
+
+const { Title, Paragraph, Text } = Typography;
+
+export default function OperationsTutorial() {
+  return (
+    <div className="max-w-6xl mx-auto p-6 space-y-6">
+      {/* Header */}
+      <Card className="bg-gradient-to-r from-orange-50 to-amber-50 border-orange-200">
+        <div className="flex items-center gap-3 mb-4">
+          <BookOutlined className="text-3xl text-orange-600" />
+          <div>
+            <Title level={2} className="!mb-0">Operations - Tutorial Guide</Title>
+            <Text type="secondary">Complete guide to understanding and using the Operations module</Text>
+          </div>
+        </div>
+      </Card>
+
+      {/* ERP User Journey Flowchart */}
+      <Card>
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-orange-500" />
+          Your ERP Journey: Where Operations Fit
+        </Title>
+        <Paragraph>
+          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Operations.
+        </Paragraph>
+
+        <div className="my-6 p-6 bg-gray-50 rounded-lg">
+          <Steps
+            direction="vertical"
+            size="small"
+            items={[
+              {
+                title: 'Login',
+                description: 'Login to the ERP system',
+                icon: <LoginOutlined />,
+              },
+              {
+                title: 'Production Orders',
+                description: 'Create production orders for manufacturing',
+                icon: <ToolOutlined />,
+                status: 'finish',
+              },
+              {
+                title: 'Material Orders',
+                description: 'Generate and issue materials for production',
+                icon: <LinkOutlined />,
+                status: 'finish',
+              },
+              {
+                title: 'Operations',
+                description: 'Track individual operations within production runs',
+                icon: <ClockCircleOutlined />,
+                status: 'process',
+              },
+              {
+                title: 'Quality Inspection',
+                description: 'Inspect produced items for quality',
+                icon: <CheckCircleOutlined />,
+              },
+              {
+                title: 'OEE Dashboard',
+                description: 'Monitor Overall Equipment Effectiveness',
+                icon: <PlayCircleOutlined />,
+              },
+            ]}
+          />
+        </div>
+      </Card>
+
+      {/* Prerequisites */}
+      <Card>
+        <Title level={3}>
+          <InfoCircleOutlined className="mr-2 text-blue-500" />
+          Prerequisites
+        </Title>
+        <Alert
+          message="Before creating an Operation, ensure you have:"
+          type="info"
+          showIcon
+          className="mb-4"
+        />
+        <List
+          size="small"
+          dataSource={[
+            'At least one Production Order created (optional, but recommended for linking)',
+            'Station IDs identified for your production line',
+            'Operator names assigned (optional)',
+            'Understanding of planned cycle times for operations',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <CheckCircleOutlined className="text-green-500 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Purpose */}
+      <Card>
+        <Title level={3}>
+          <InfoCircleOutlined className="mr-2 text-blue-500" />
+          What is Operations?
+        </Title>
+        <Paragraph>
+          The Operations module tracks individual operations within production runs. It allows you to:
+        </Paragraph>
+        <List
+          dataSource={[
+            'Record individual operations performed during production',
+            'Link operations to specific Production Orders for traceability',
+            'Track operations by Station ID (workstation or machine)',
+            'Assign operators to specific operations',
+            'Monitor start and end times for each operation',
+            'Compare planned vs. actual cycle times for performance analysis',
+            'Track downtime during operations',
+            'Analyze operation efficiency and identify bottlenecks',
+            'Support OEE (Overall Equipment Effectiveness) calculations',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <ArrowRightOutlined className="text-orange-500 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Step-by-Step Guide */}
+      <Card>
+        <Title level={3}>
+          <PlayCircleOutlined className="mr-2 text-orange-500" />
+          Step-by-Step: Creating an Operation
+        </Title>
+        
+        <Steps
+          direction="vertical"
+          size="small"
+          items={[
+            {
+              title: 'Click "Create Operation"',
+              description: 'Click the blue "Create Operation" button in the top-right corner of the page.',
+            },
+            {
+              title: 'Link to Production Order (Optional)',
+              description: (
+                <div>
+                  <Text>Select a Production Order from the dropdown to link this operation to a specific production run.</Text>
+                  <Alert
+                    message="Why Link to Production Order?"
+                    description="Linking helps track which operations belong to which production order, enabling better traceability and reporting."
+                    type="info"
+                    showIcon
+                    className="mt-2"
+                  />
+                </div>
+              ),
+            },
+            {
+              title: 'Enter Station ID',
+              description: (
+                <div className="space-y-2">
+                  <Text>Enter the Station ID where this operation is performed.</Text>
+                  <br />
+                  <Text type="secondary">Examples: STATION-01, MACHINE-A, LINE-1-OP-1, etc.</Text>
+                </div>
+              ),
+            },
+            {
+              title: 'Assign Operator (Optional)',
+              description: 'Enter the name of the operator performing this operation.',
+            },
+            {
+              title: 'Set Planned Cycle Time',
+              description: (
+                <div className="space-y-2">
+                  <Text>Enter the planned cycle time in seconds (e.g., 30.5 seconds).</Text>
+                  <br />
+                  <Text type="secondary">This is the expected time to complete one cycle of this operation.</Text>
+                </div>
+              ),
+            },
+            {
+              title: 'Set Start and End Times (Optional)',
+              description: (
+                <div className="space-y-2">
+                  <Text>You can set start and end times when creating, or update them later when the operation is in progress.</Text>
+                  <br />
+                  <Text type="secondary">Use the date-time pickers to select precise start and end times.</Text>
+                </div>
+              ),
+            },
+            {
+              title: 'Set Status',
+              description: (
+                <div className="space-y-2">
+                  <Text>Select the initial status:</Text>
+                  <List
+                    size="small"
+                    dataSource={[
+                      'Pending: Operation is scheduled but not started',
+                      'In Progress: Operation is currently running',
+                      'Completed: Operation is finished',
+                      'Paused: Operation is temporarily stopped',
+                      'Cancelled: Operation was cancelled',
+                    ]}
+                    renderItem={(item) => (
+                      <List.Item>
+                        <Text type="secondary">{item}</Text>
+                      </List.Item>
+                    )}
+                  />
+                </div>
+              ),
+            },
+            {
+              title: 'Record Downtime (Optional)',
+              description: 'Enter downtime in minutes if the operation experienced any delays or stoppages.',
+            },
+            {
+              title: 'Save Operation',
+              description: 'Click "Create Operation" to save. You can update it later with actual cycle times and end times.',
+            },
+          ]}
+        />
+      </Card>
+
+      {/* Form Fields Explained */}
+      <Card>
+        <Title level={3}>
+          <FileTextOutlined className="mr-2 text-blue-500" />
+          Form Fields Explained
+        </Title>
+        
+        <Divider orientation="left">Required Fields</Divider>
+        <List
+          dataSource={[
+            {
+              field: 'Station ID',
+              description: 'Identifier for the workstation or machine where the operation is performed (e.g., STATION-01, MACHINE-A).',
+            },
+            {
+              field: 'Status',
+              description: 'Current status of the operation: Pending, In Progress, Completed, Paused, or Cancelled.',
+            },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <div>
+                <Text strong className="text-blue-600">{item.field}:</Text> {item.description}
+              </div>
+            </List.Item>
+          )}
+        />
+
+        <Divider orientation="left">Optional Fields</Divider>
+        <List
+          dataSource={[
+            {
+              field: 'Production Order',
+              description: 'Link this operation to a specific Production Order for traceability and reporting.',
+            },
+            {
+              field: 'Operator Name',
+              description: 'Name of the operator performing this operation. Useful for tracking operator performance.',
+            },
+            {
+              field: 'Start Time',
+              description: 'Date and time when the operation started. Can be set when creating or updated later.',
+            },
+            {
+              field: 'End Time',
+              description: 'Date and time when the operation completed. Typically set when operation is finished.',
+            },
+            {
+              field: 'Planned Cycle Time',
+              description: 'Expected cycle time in seconds for one cycle of this operation. Used for performance comparison.',
+            },
+            {
+              field: 'Actual Cycle Time',
+              description: 'Measured cycle time in seconds. Enter this when the operation is completed to compare with planned time.',
+            },
+            {
+              field: 'Downtime Minutes',
+              description: 'Total downtime in minutes during the operation (delays, stoppages, maintenance, etc.).',
+            },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <div>
+                <Text strong className="text-gray-600">{item.field}:</Text> {item.description}
+              </div>
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Status Workflow */}
+      <Card>
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-blue-500" />
+          Operation Status Workflow
+        </Title>
+        <Paragraph>
+          Operations follow a specific status workflow:
+        </Paragraph>
+
+        <Timeline
+          items={[
+            {
+              color: 'gray',
+              children: (
+                <div>
+                  <Tag color="default">PENDING</Tag>
+                  <Text className="ml-2">Operation is scheduled but not yet started. No start time recorded.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'blue',
+              children: (
+                <div>
+                  <Tag color="processing">IN PROGRESS</Tag>
+                  <Text className="ml-2">Operation has started. Start time is recorded, but end time is not yet set.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'orange',
+              children: (
+                <div>
+                  <Tag color="warning">PAUSED</Tag>
+                  <Text className="ml-2">Operation is temporarily stopped. Can be resumed later.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'green',
+              children: (
+                <div>
+                  <Tag color="success">COMPLETED</Tag>
+                  <Text className="ml-2">Operation is finished. Both start and end times are recorded, and actual cycle time can be calculated.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'red',
+              children: (
+                <div>
+                  <Tag color="error">CANCELLED</Tag>
+                  <Text className="ml-2">Operation was cancelled and will not be completed.</Text>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </Card>
+
+      {/* Cycle Time Comparison */}
+      <Card>
+        <Title level={3}>
+          <ClockCircleOutlined className="mr-2 text-blue-500" />
+          Planned vs. Actual Cycle Time
+        </Title>
+        
+        <Alert
+          message="Performance Analysis"
+          description="Comparing planned vs. actual cycle times helps identify efficiency issues and optimize operations."
+          type="info"
+          showIcon
+          className="mb-4"
+        />
+
+        <List
+          dataSource={[
+            {
+              scenario: 'Actual &lt; Planned',
+              meaning: 'Operation completed faster than expected. Good performance!',
+              tag: <Tag color="green">UNDER</Tag>,
+            },
+            {
+              scenario: 'Actual = Planned',
+              meaning: 'Operation completed exactly as planned. Perfect!',
+              tag: <Tag color="blue">ON TARGET</Tag>,
+            },
+            {
+              scenario: 'Actual &gt; Planned',
+              meaning: 'Operation took longer than expected. Investigate bottlenecks or inefficiencies.',
+              tag: <Tag color="red">OVER</Tag>,
+            },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <Space>
+                {item.tag}
+                <div>
+                  <Text strong>{item.scenario}:</Text> {item.meaning}
+                </div>
+              </Space>
+            </List.Item>
+          )}
+        />
+
+        <Divider />
+
+        <Paragraph>
+          <Text strong>How to Use Cycle Time Data:</Text>
+        </Paragraph>
+        <List
+          dataSource={[
+            'Identify operations that consistently exceed planned cycle times',
+            'Find bottlenecks in the production process',
+            'Optimize operations that are slower than expected',
+            'Set realistic cycle time targets based on actual performance',
+            'Calculate OEE (Overall Equipment Effectiveness) metrics',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <CheckCircleOutlined className="text-green-500 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Table Columns */}
+      <Card>
+        <Title level={3}>
+          <FileTextOutlined className="mr-2 text-blue-500" />
+          Understanding the Table Columns
+        </Title>
+        
+        <List
+          dataSource={[
+            {
+              column: 'Operation ID',
+              description: 'Unique identifier for the operation (e.g., OP-001, OP-002).',
+            },
+            {
+              column: 'Production Order',
+              description: 'The Production Order ID this operation is linked to (if linked).',
+            },
+            {
+              column: 'Station ID',
+              description: 'Workstation or machine identifier where the operation is performed.',
+            },
+            {
+              column: 'Operator',
+              description: 'Name of the operator performing this operation (if assigned).',
+            },
+            {
+              column: 'Start Time',
+              description: 'Date and time when the operation started. Sortable column.',
+            },
+            {
+              column: 'End Time',
+              description: 'Date and time when the operation completed.',
+            },
+            {
+              column: 'Planned Cycle Time',
+              description: 'Expected cycle time in seconds for one cycle.',
+            },
+            {
+              column: 'Actual Cycle Time',
+              description: (
+                <div>
+                  <Text>Measured cycle time in seconds. Shows comparison tag:</Text>
+                  <br />
+                  <Tag color="green" className="mt-1">UNDER</Tag> if actual &lt; planned
+                  <br />
+                  <Tag color="red" className="mt-1">OVER</Tag> if actual &gt; planned
+                </div>
+              ),
+            },
+            {
+              column: 'Status',
+              description: 'Current status: Pending, In Progress, Completed, Paused, or Cancelled.',
+            },
+            {
+              column: 'Downtime',
+              description: 'Total downtime in minutes during the operation.',
+            },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <div>
+                <Text strong className="text-orange-600">{item.column}:</Text> {typeof item.description === 'string' ? item.description : item.description}
+              </div>
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* OEE Integration */}
+      <Card>
+        <Title level={3}>
+          <InfoCircleOutlined className="mr-2 text-green-500" />
+          Integration with OEE Dashboard
+        </Title>
+        
+        <Alert
+          message="Operations Data Powers OEE Calculations"
+          description="Operations data is used to calculate Overall Equipment Effectiveness (OEE) metrics."
+          type="success"
+          showIcon
+          className="mb-4"
+        />
+        
+        <List
+          dataSource={[
+            'Cycle time data helps calculate Performance component of OEE',
+            'Downtime data contributes to Availability calculations',
+            'Operation status tracking supports production time analysis',
+            'Station-level data enables equipment-specific OEE monitoring',
+            'Operator performance can be analyzed from operation records',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <CheckCircleOutlined className="text-green-500 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Next Steps */}
+      <Card>
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-orange-500" />
+          What Happens Next?
+        </Title>
+        <Paragraph>
+          After creating and tracking Operations, here&apos;s what typically happens:
+        </Paragraph>
+        <Timeline
+          items={[
+            {
+              color: 'blue',
+              children: (
+                <div>
+                  <Text strong>Operations Tracked</Text>
+                  <br />
+                  <Text type="secondary">Operations are recorded with start times, cycle times, and status.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'processing',
+              children: (
+                <div>
+                  <Text strong>Performance Analysis</Text>
+                  <br />
+                  <Text type="secondary">Compare planned vs. actual cycle times to identify bottlenecks.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'green',
+              children: (
+                <div>
+                  <Text strong>OEE Calculation</Text>
+                  <br />
+                  <Text type="secondary">Operations data feeds into OEE Dashboard for equipment effectiveness metrics.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'orange',
+              children: (
+                <div>
+                  <Text strong>Optimization</Text>
+                  <br />
+                  <Text type="secondary">Use cycle time and downtime data to optimize production processes.</Text>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </Card>
+
+      {/* Troubleshooting */}
+      <Card>
+        <Title level={3}>
+          <WarningOutlined className="mr-2 text-orange-500" />
+          Troubleshooting
+        </Title>
+        
+        <List
+          dataSource={[
+            {
+              issue: 'Cannot link to Production Order',
+              solution: 'Ensure you have active Production Orders. Only active production orders appear in the dropdown.',
+            },
+            {
+              issue: 'Cycle time comparison not showing',
+              solution: 'Enter both Planned Cycle Time and Actual Cycle Time. The comparison only appears when both values are present.',
+            },
+            {
+              issue: 'Start time not recording',
+              solution: 'Set the status to In Progress or Completed, and ensure Start Time is entered in the form.',
+            },
+            {
+              issue: 'Operation status not updating',
+              solution: 'Edit the operation and change the Status field. Some statuses require Start Time or End Time to be set.',
+            },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <div>
+                <Text strong className="text-red-600">Issue: {item.issue}</Text>
+                <br />
+                <Text type="secondary">Solution: {item.solution}</Text>
+              </div>
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      {/* Best Practices */}
+      <Card>
+        <Title level={3}>
+          <CheckCircleOutlined className="mr-2 text-green-500" />
+          Best Practices
+        </Title>
+        
+        <List
+          dataSource={[
+            'Link operations to Production Orders for better traceability',
+            'Set realistic planned cycle times based on historical data',
+            'Record actual cycle times when operations complete',
+            'Track downtime accurately to identify production issues',
+            'Use consistent Station ID naming conventions',
+            'Assign operators to operations for performance tracking',
+            'Update operation status in real-time as work progresses',
+            'Review cycle time comparisons regularly to optimize processes',
+            'Use operations data to calculate and improve OEE metrics',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <CheckCircleOutlined className="text-green-500 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+      </Card>
+    </div>
+  );
+}
+

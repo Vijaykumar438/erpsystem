@@ -16,6 +16,8 @@ import dayjs from 'dayjs';
 import { Maintenance } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import PreventiveMaintenanceTutorial from '@/components/tutorial/PreventiveMaintenanceTutorial';
 
 const { TextArea } = Input;
 
@@ -26,6 +28,7 @@ export default function MaintenancePage() {
   const [editingMaintenance, setEditingMaintenance] = useState<Maintenance | null>(null);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   // Watch duration to calculate end date
   const startDate = Form.useWatch('startDate', form);
@@ -39,11 +42,14 @@ export default function MaintenancePage() {
   }, [startDate, duration, form]);
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchMaintenances();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchMaintenances = async () => {
     if (!tenantId) return;
@@ -276,6 +282,11 @@ export default function MaintenancePage() {
       ),
     },
   ];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <PreventiveMaintenanceTutorial />;
+  }
 
   return (
     <div>

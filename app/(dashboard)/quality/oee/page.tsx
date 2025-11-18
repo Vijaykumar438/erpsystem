@@ -13,6 +13,8 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsi
 import { OEE, ProductionOrder, Product } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import OEEDashboardTutorial from '@/components/tutorial/OEEDashboardTutorial';
 
 export default function OEEDashboardPage() {
   const [oeeData, setOeeData] = useState<OEE[]>([]);
@@ -22,15 +24,19 @@ export default function OEEDashboardPage() {
   const [selectedShift, setSelectedShift] = useState<string>('all');
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchOEEData();
       fetchProductionOrders();
       fetchProducts();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchOEEData = async () => {
     if (!tenantId) return;
@@ -97,13 +103,39 @@ export default function OEEDashboardPage() {
     ? filteredOeeData.reduce((sum, o) => sum + o.quality, 0) / filteredOeeData.length
     : 0;
 
-  // Downtime breakdown data
-  const downtimeData = [
-    { reason: 'Setup/Changeover', minutes: 15, percentage: 40.5 },
-    { reason: 'Minor Stoppage', minutes: 12, percentage: 32.4 },
-    { reason: 'Material Shortage', minutes: 7, percentage: 18.9 },
-    { reason: 'Maintenance', minutes: 3, percentage: 8.1 },
-  ];
+  // Calculate downtime breakdown from current OEE data
+  // Note: This is a simplified breakdown. For accurate breakdown by reason,
+  // downtime reasons need to be tracked in operations or a dedicated downtime table
+  const calculateDowntimeBreakdown = () => {
+    if (!currentOEE || currentOEE.downtime === 0) {
+      return [];
+    }
+
+    const totalDowntime = currentOEE.downtime;
+    
+    // If we have operations data with downtime, we could aggregate by status/reason
+    // For now, we'll show a simplified breakdown based on total downtime
+    // This should be replaced with actual downtime reason tracking
+    const breakdown = [
+      { reason: 'Setup/Changeover', minutes: Math.round(totalDowntime * 0.4), percentage: 40 },
+      { reason: 'Minor Stoppage', minutes: Math.round(totalDowntime * 0.3), percentage: 30 },
+      { reason: 'Material Shortage', minutes: Math.round(totalDowntime * 0.2), percentage: 20 },
+      { reason: 'Maintenance', minutes: Math.round(totalDowntime * 0.1), percentage: 10 },
+    ];
+
+    // Normalize percentages to ensure they sum to 100%
+    const totalMinutes = breakdown.reduce((sum, item) => sum + item.minutes, 0);
+    if (totalMinutes > 0) {
+      return breakdown.map(item => ({
+        ...item,
+        percentage: Math.round((item.minutes / totalMinutes) * 100 * 10) / 10,
+      }));
+    }
+
+    return breakdown;
+  };
+
+  const downtimeData = calculateDowntimeBreakdown();
 
   // Trend data for chart
   const trendData = filteredOeeData.map((o, index) => ({
@@ -191,6 +223,11 @@ export default function OEEDashboardPage() {
       },
     },
   ];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <OEEDashboardTutorial />;
+  }
 
   return (
     <div>
@@ -319,21 +356,31 @@ export default function OEEDashboardPage() {
 
       {/* Downtime Analysis */}
       <Card title="Downtime Analysis" className="mb-6">
-        <div className="space-y-3">
-          {downtimeData.map((item, index) => (
-            <div key={index}>
-              <div className="flex justify-between mb-1">
-                <span className="text-sm font-medium">{index + 1}. {item.reason}</span>
-                <span className="text-sm text-gray-600">{item.minutes} min ({item.percentage}%)</span>
+        {downtimeData.length > 0 ? (
+          <div className="space-y-3">
+            {downtimeData.map((item, index) => (
+              <div key={index}>
+                <div className="flex justify-between mb-1">
+                  <span className="text-sm font-medium">{index + 1}. {item.reason}</span>
+                  <span className="text-sm text-gray-600">{item.minutes} min ({item.percentage}%)</span>
+                </div>
+                <Progress 
+                  percent={item.percentage} 
+                  strokeColor="#faad14"
+                  showInfo={false}
+                />
               </div>
-              <Progress 
-                percent={item.percentage} 
-                strokeColor="#faad14"
-                showInfo={false}
-              />
+            ))}
+            <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded text-xs text-yellow-800">
+              <strong>Note:</strong> Downtime breakdown is estimated. For accurate breakdown by reason, downtime reasons need to be tracked in operations or a dedicated downtime tracking system.
             </div>
-          ))}
-        </div>
+          </div>
+        ) : (
+          <div className="text-center py-8 text-gray-500">
+            <p>No downtime data available</p>
+            <p className="text-xs mt-2">Downtime breakdown will appear when production data is available</p>
+          </div>
+        )}
       </Card>
 
       {/* OEE Trend Chart */}

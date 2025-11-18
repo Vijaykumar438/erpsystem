@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Layout, Menu } from 'antd';
 import type { MenuProps } from 'antd';
@@ -30,11 +30,33 @@ const { Sider } = Layout;
 
 type MenuItem = Required<MenuProps>['items'][number];
 
+// Callback to notify layout of collapse state changes
+let collapseCallback: ((collapsed: boolean) => void) | null = null;
+
+export const setCollapseCallback = (callback: ((collapsed: boolean) => void) | null) => {
+  collapseCallback = callback;
+};
+
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { session } = useAuthStore();
   const [collapsed, setCollapsed] = useState(false);
+  
+  // Notify layout when collapsed state changes (including initial state)
+  useEffect(() => {
+    if (collapseCallback) {
+      collapseCallback(collapsed);
+    }
+  }, [collapsed]);
+  
+  // Notify layout of initial state on mount
+  useEffect(() => {
+    if (collapseCallback) {
+      collapseCallback(collapsed);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const role = session?.user?.role;
 
@@ -225,7 +247,8 @@ export default function Sidebar() {
       collapsed={collapsed}
       onCollapse={setCollapsed}
       width={240}
-      className="!bg-gray-900 !fixed !left-0 !top-16 !bottom-0 !z-10 overflow-auto"
+      collapsedWidth={80}
+      className="!bg-gradient-to-b !from-blue-600 !to-blue-700 !fixed !left-0 !top-16 !bottom-0 !z-10 overflow-auto shadow-lg"
       theme="dark"
     >
       <Menu
@@ -235,7 +258,10 @@ export default function Sidebar() {
         defaultOpenKeys={getDefaultOpenKeys()}
         items={getMenuItems()}
         onClick={handleMenuClick}
-        className="!bg-gray-900 !border-0"
+        className="!bg-transparent !border-0"
+        style={{
+          backgroundColor: 'transparent',
+        }}
       />
     </Sider>
   );

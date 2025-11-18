@@ -13,6 +13,8 @@ import dayjs from 'dayjs';
 import { MaterialOrder, ProductionOrder, BOM, Inventory } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import MaterialOrdersTutorial from '@/components/tutorial/MaterialOrdersTutorial';
 
 export default function MaterialOrdersPage() {
   const [orders, setOrders] = useState<MaterialOrder[]>([]);
@@ -23,8 +25,12 @@ export default function MaterialOrdersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchOrders();
       fetchProductionOrders();
@@ -32,7 +38,7 @@ export default function MaterialOrdersPage() {
       fetchInventory();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchOrders = async () => {
     if (!tenantId) return;
@@ -190,6 +196,11 @@ export default function MaterialOrdersPage() {
 
   const totalRequired = orders.reduce((sum, o) => sum + o.quantityRequired, 0);
   const totalIssued = orders.reduce((sum, o) => sum + o.quantityIssued, 0);
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <MaterialOrdersTutorial />;
+  }
 
   const columns: ColumnsType<MaterialOrder> = [
     {

@@ -14,6 +14,8 @@ import dayjs from 'dayjs';
 import { BottleTraceability } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import TraceabilityTutorial from '@/components/tutorial/TraceabilityTutorial';
 
 const { Search } = Input;
 
@@ -22,13 +24,17 @@ export default function TraceabilityPage() {
   const [selectedBottle, setSelectedBottle] = useState<BottleTraceability | null>(null);
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchBottles();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchBottles = async () => {
     if (!tenantId) return;
@@ -45,7 +51,7 @@ export default function TraceabilityPage() {
 
   const handleSearch = async (bottleId: string) => {
     if (!bottleId.trim()) {
-      message.warning('Please enter a Bottle ID');
+      message.warning('Please enter an ID');
       return;
     }
 
@@ -55,7 +61,7 @@ export default function TraceabilityPage() {
       if (bottle) {
         setSelectedBottle(bottle);
       } else {
-        message.error(`Bottle ID "${bottleId}" not found`);
+        message.error(`ID "${bottleId}" not found`);
         setSelectedBottle(null);
       }
     } catch (error) {
@@ -174,13 +180,18 @@ export default function TraceabilityPage() {
     return items;
   };
 
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <TraceabilityTutorial />;
+  }
+
   return (
     <div>
-      <h1 className="text-3xl font-bold text-gray-800 mb-6">Bottle Traceability</h1>
+      <h1 className="text-3xl font-bold text-gray-800 mb-6">Traceability</h1>
 
       <Card className="mb-6">
         <Search
-          placeholder="Enter Bottle ID (e.g., BOT-20241108-001)"
+          placeholder="Enter ID (e.g., BOT-20241108-001)"
           enterButton={
             <Button type="primary" icon={<SearchOutlined />}>
               Search
@@ -191,7 +202,7 @@ export default function TraceabilityPage() {
           loading={loading}
         />
         <div className="mt-3 text-sm text-gray-500">
-          <p>Example Bottle IDs to try:</p>
+          <p>Example IDs to try:</p>
           <div className="flex gap-2 mt-2">
             {allBottles.slice(0, 4).map((bottle) => (
               <Tag
@@ -210,7 +221,7 @@ export default function TraceabilityPage() {
         <Card>
           <div className="mb-6">
             <h2 className="text-2xl font-bold text-gray-800 mb-2">
-              Bottle ID: {selectedBottle.bottleId}
+              ID: {selectedBottle.bottleId}
             </h2>
             <p className="text-gray-600">Product: {selectedBottle.productCode}</p>
             <div className="mt-3">
@@ -323,7 +334,7 @@ export default function TraceabilityPage() {
       ) : (
         <Card>
           <Empty
-            description="Enter a Bottle ID to view traceability information"
+            description="Enter an ID to view traceability information"
             image={Empty.PRESENTED_IMAGE_SIMPLE}
           />
         </Card>

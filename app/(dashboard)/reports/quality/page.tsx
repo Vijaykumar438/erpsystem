@@ -11,6 +11,8 @@ import { LineChart, Line, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Cart
 import { Quality } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import QualityReportTutorial from '@/components/tutorial/QualityReportTutorial';
 
 const { RangePicker } = DatePicker;
 
@@ -18,13 +20,17 @@ export default function QualityReportPage() {
   const [inspections, setInspections] = useState<Quality[]>([]);
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchInspections();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchInspections = async () => {
     if (!tenantId) return;
@@ -51,7 +57,7 @@ export default function QualityReportPage() {
     ? (inspections.reduce((sum, i) => sum + i.passRate, 0) / totalInspections).toFixed(1)
     : 0;
 
-  // Defect distribution
+  // Defect distribution - calculate from actual data
   const totalDefects = {
     visual: inspections.reduce((sum, i) => sum + i.visualDefects, 0),
     dimension: inspections.reduce((sum, i) => sum + i.dimensionIssues, 0),
@@ -61,14 +67,18 @@ export default function QualityReportPage() {
     other: inspections.reduce((sum, i) => sum + i.otherDefects, 0),
   };
 
+  // Calculate total defects for percentage calculation
+  const totalDefectCount = Object.values(totalDefects).reduce((sum, val) => sum + val, 0);
+
+  // Build defect data with calculated percentages
   const defectData = [
-    { name: 'Visual Defects', value: totalDefects.visual, percentage: 35 },
-    { name: 'Dimension Issues', value: totalDefects.dimension, percentage: 18 },
-    { name: 'Weight Deviation', value: totalDefects.weight, percentage: 15 },
-    { name: 'Cap Defects', value: totalDefects.cap, percentage: 17 },
-    { name: 'Label Issues', value: totalDefects.label, percentage: 10 },
-    { name: 'Other', value: totalDefects.other, percentage: 5 },
-  ];
+    { name: 'Visual Defects', value: totalDefects.visual, percentage: totalDefectCount > 0 ? Math.round((totalDefects.visual / totalDefectCount) * 100) : 0 },
+    { name: 'Dimension Issues', value: totalDefects.dimension, percentage: totalDefectCount > 0 ? Math.round((totalDefects.dimension / totalDefectCount) * 100) : 0 },
+    { name: 'Weight Deviation', value: totalDefects.weight, percentage: totalDefectCount > 0 ? Math.round((totalDefects.weight / totalDefectCount) * 100) : 0 },
+    { name: 'Cap Defects', value: totalDefects.cap, percentage: totalDefectCount > 0 ? Math.round((totalDefects.cap / totalDefectCount) * 100) : 0 },
+    { name: 'Label Issues', value: totalDefects.label, percentage: totalDefectCount > 0 ? Math.round((totalDefects.label / totalDefectCount) * 100) : 0 },
+    { name: 'Other', value: totalDefects.other, percentage: totalDefectCount > 0 ? Math.round((totalDefects.other / totalDefectCount) * 100) : 0 },
+  ].filter(item => item.value > 0); // Only show defect types that have values
 
   // Pass rate trend
   const passRateTrend = inspections.map((insp, index) => ({
@@ -78,6 +88,11 @@ export default function QualityReportPage() {
   }));
 
   const COLORS = ['#f5222d', '#faad14', '#fa8c16', '#1890ff', '#52c41a', '#bfbfbf'];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <QualityReportTutorial />;
+  }
 
   return (
     <div>

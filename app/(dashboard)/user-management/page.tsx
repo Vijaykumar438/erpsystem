@@ -16,6 +16,8 @@ import { useSearchParams } from 'next/navigation';
 import { User } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import UserManagementTutorial from '@/components/tutorial/UserManagementTutorial';
 
 function UserManagementContent() {
   const [users, setUsers] = useState<User[]>([]);
@@ -27,13 +29,17 @@ function UserManagementContent() {
   const [resetPasswordForm] = Form.useForm();
   const [form] = Form.useForm();
   const { session } = useAuthStore();
+  const { isTutorialMode } = useTutorialStore();
   const searchParams = useSearchParams();
   const tenantIdFromUrl = searchParams.get('tenantId');
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     fetchUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantIdFromUrl]);
+  }, [tenantIdFromUrl, isTutorialMode]);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -279,6 +285,11 @@ function UserManagementContent() {
       ),
     },
   ];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <UserManagementTutorial />;
+  }
 
   return (
     <div>

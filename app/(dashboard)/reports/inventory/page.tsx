@@ -13,18 +13,24 @@ import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Toolti
 import { Inventory } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import InventoryReportTutorial from '@/components/tutorial/InventoryReportTutorial';
 
 export default function InventoryReportPage() {
   const [inventory, setInventory] = useState<Inventory[]>([]);
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchInventory();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchInventory = async () => {
     if (!tenantId) return;
@@ -48,23 +54,33 @@ export default function InventoryReportPage() {
   const criticalItems = inventory.filter(i => i.availableQty < (i.reorderLevel * 0.5)).length;
   const totalValue = inventory.reduce((sum, i) => sum + ((i.costPerUnit || 0) * i.availableQty), 0);
 
-  // Stock by category
-  const categoryData = [
-    {
-      category: 'Raw Material',
-      items: inventory.filter(i => i.category === 'Raw Material').length,
-      value: inventory.filter(i => i.category === 'Raw Material')
-        .reduce((sum, i) => sum + ((i.costPerUnit || 0) * i.availableQty), 0),
-    },
-    {
-      category: 'Packaging',
-      items: inventory.filter(i => i.category === 'Packaging').length,
-      value: inventory.filter(i => i.category === 'Packaging')
-        .reduce((sum, i) => sum + ((i.costPerUnit || 0) * i.availableQty), 0),
-    },
-  ];
+  // Stock by category - dynamically calculate from actual inventory data
+  const categoryMap = new Map<string, { items: number; value: number }>();
+  
+  inventory.forEach(item => {
+    const category = item.category || 'Uncategorized';
+    const current = categoryMap.get(category) || { items: 0, value: 0 };
+    categoryMap.set(category, {
+      items: current.items + 1,
+      value: current.value + ((item.costPerUnit || 0) * item.availableQty),
+    });
+  });
+
+  // Convert map to array and sort by value (descending)
+  const categoryData = Array.from(categoryMap.entries())
+    .map(([category, data]) => ({
+      category,
+      items: data.items,
+      value: data.value,
+    }))
+    .sort((a, b) => b.value - a.value);
 
   const COLORS = ['#1890ff', '#52c41a', '#faad14', '#f5222d'];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <InventoryReportTutorial />;
+  }
 
   const lowStockColumns: ColumnsType<Inventory> = [
     {

@@ -13,6 +13,8 @@ import dayjs from 'dayjs';
 import { ProductionOrder } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import ProductionReportTutorial from '@/components/tutorial/ProductionReportTutorial';
 
 const { RangePicker } = DatePicker;
 
@@ -20,13 +22,17 @@ export default function ProductionReportPage() {
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchProductionOrders();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchProductionOrders = async () => {
     if (!tenantId) return;
@@ -125,6 +131,29 @@ export default function ProductionReportPage() {
 
   const COLORS = ['#ff7300', '#1890ff', '#52c41a', '#bfbfbf'];
 
+  // Extract unique production lines from production orders dynamically
+  const uniqueLines = Array.from(
+    new Set(
+      productionOrders
+        .map(po => po.productionLine)
+        .filter(Boolean)
+    )
+  ).sort();
+
+  // Build production line options dynamically
+  const lineOptions = [
+    { value: 'all', label: 'All Lines' },
+    ...uniqueLines.map(line => ({
+      value: line,
+      label: line,
+    })),
+  ];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <ProductionReportTutorial />;
+  }
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -134,12 +163,7 @@ export default function ProductionReportPage() {
           <Select
             defaultValue="all"
             style={{ width: 150 }}
-            options={[
-              { value: 'all', label: 'All Lines' },
-              { value: 'line1', label: 'Line 1' },
-              { value: 'line2', label: 'Line 2' },
-              { value: 'line3', label: 'Line 3' },
-            ]}
+            options={lineOptions}
           />
           <Button type="primary" icon={<DownloadOutlined />}>Export</Button>
         </div>

@@ -12,16 +12,23 @@ import {
   ArrowUpOutlined,
   ArrowDownOutlined,
   WarningOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useRouter } from 'next/navigation';
 import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { CustomerOrder, ProductionOrder, Inventory, OEE, Product } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
 import { useTenantStore } from '@/lib/store/tenantStore';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import DashboardTutorial from '@/components/tutorial/DashboardTutorial';
 
+dayjs.extend(utc);
+dayjs.extend(timezone);
 dayjs.extend(relativeTime);
 
 export default function DashboardPage() {
@@ -36,20 +43,22 @@ export default function DashboardPage() {
   const [materialOrders, setMaterialOrders] = useState<any[]>([]);
   const [dashboardKPIs, setDashboardKPIs] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [currentTime, setCurrentTime] = useState<string>('');
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Set initial client-side time to avoid hydration mismatch (India timezone)
+    const indiaTime = dayjs().tz('Asia/Kolkata').format('MMM DD, YYYY HH:mm:ss');
+    setCurrentTime(indiaTime);
+    
     // Only fetch if session is available
     if (session) {
       fetchAllData();
-      
-      // Auto-refresh every 30 seconds
-      const interval = setInterval(fetchAllData, 30000);
-      return () => clearInterval(interval);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, selectedTenantId]); // Re-fetch when session or tenant changes
 
-  const fetchAllData = async () => {
+  const fetchAllData = async (forceRefresh = false) => {
     // Get tenantId - super_admin uses selectedTenantId, others use session tenantId
     const tenantId = session?.user?.role === 'super_admin' 
       ? selectedTenantId 
@@ -70,8 +79,13 @@ export default function DashboardPage() {
     setLoading(true);
     try {
       // Fetch dashboard KPIs from new API
+      // If forceRefresh is true, skip cache to get fresh data
+      const dashboardUrl = forceRefresh 
+        ? `/api/dashboard/data?tenantId=${tenantId}&useCache=false`
+        : `/api/dashboard/data?tenantId=${tenantId}`;
+      
       const [dashboardRes, coRes, poRes, invRes, oeeRes, prodRes, moRes] = await Promise.all([
-        api.get(`/api/dashboard/data?tenantId=${tenantId}`),
+        api.get(dashboardUrl),
         api.get(`/api/orders/customer-orders?tenantId=${tenantId}`),
         api.get(`/api/production/orders?tenantId=${tenantId}`),
         api.get(`/api/inventory?tenantId=${tenantId}`),
@@ -90,7 +104,14 @@ export default function DashboardPage() {
         moRes.json(),
       ]);
 
-      if (dashboardData.success) setDashboardKPIs(dashboardData.data);
+      if (dashboardData.success) {
+        setDashboardKPIs(dashboardData.data);
+        // Log refresh for debugging (India timezone)
+        if (forceRefresh) {
+          const indiaTime = dayjs.utc(dashboardData.data.lastRefresh).tz('Asia/Kolkata').format('MMM DD, YYYY HH:mm:ss');
+          console.log('[Dashboard] Data refreshed at:', indiaTime, '(IST)');
+        }
+      }
       if (coData.success) setCustomerOrders(coData.data || []);
       if (poData.success) setProductionOrders(poData.data || []);
       if (invData.success) setInventory(invData.data || []);
@@ -280,15 +301,35 @@ export default function DashboardPage() {
     return badges[status] || { color: 'default', text: status };
   };
 
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <DashboardTutorial />;
+  }
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Dashboard</h1>
-        <div className="text-sm text-gray-500">
-          Last updated: {dashboardKPIs?.lastRefresh ? dayjs(dashboardKPIs.lastRefresh).format('MMM DD, YYYY HH:mm:ss') : new Date().toLocaleTimeString()} • Auto-refresh: 30s
-          {shiftStatus && (
-            <Tag color="blue" className="ml-2">Shift: {shiftStatus}</Tag>
-          )}
+        <div className="flex items-center gap-3">
+          <div className="text-sm text-gray-500">
+            <span suppressHydrationWarning>
+              Last updated: {dashboardKPIs?.lastRefresh ? dayjs.utc(dashboardKPIs.lastRefresh).tz('Asia/Kolkata').format('MMM DD, YYYY HH:mm:ss') : (currentTime || 'Loading...')}
+            </span>
+            {/* Shift Status - Hidden */}
+            {/* {shiftStatus && (
+              <Tag color="blue" className="ml-2">Shift: {shiftStatus}</Tag>
+            )} */}
+          </div>
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={() => fetchAllData(true)}
+            loading={loading}
+            type="default"
+            size="small"
+            title="Refresh Dashboard Data"
+          >
+            Refresh
+          </Button>
         </div>
       </div>
 

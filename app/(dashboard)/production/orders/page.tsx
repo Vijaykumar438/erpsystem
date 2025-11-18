@@ -17,6 +17,8 @@ import dayjs from 'dayjs';
 import { ProductionOrder, Product, SalesOrder } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import ProductionOrdersTutorial from '@/components/tutorial/ProductionOrdersTutorial';
 
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
@@ -30,15 +32,19 @@ export default function ProductionOrdersPage() {
   const [editingOrder, setEditingOrder] = useState<ProductionOrder | null>(null);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchOrders();
       fetchProducts();
       fetchSalesOrders();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchOrders = async () => {
     if (!tenantId) return;
@@ -400,6 +406,11 @@ export default function ProductionOrdersPage() {
       ),
     },
   ];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <ProductionOrdersTutorial />;
+  }
 
   return (
     <div>

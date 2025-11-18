@@ -13,6 +13,8 @@ import dayjs from 'dayjs';
 import { Quality, ProductionOrder, Product } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import QualityInspectionTutorial from '@/components/tutorial/QualityInspectionTutorial';
 
 const { TextArea } = Input;
 
@@ -25,6 +27,7 @@ export default function QualityInspectionPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   // Watch fields for auto-calculation
   const inspectedQty = Form.useWatch('inspectedQty', form) || 0;
@@ -42,6 +45,9 @@ export default function QualityInspectionPage() {
   const totalDefects = visualDefects + dimensionIssues + weightDeviation + capDefects + labelIssues + otherDefects;
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchInspections();
       fetchProductionOrders();
@@ -49,7 +55,7 @@ export default function QualityInspectionPage() {
       fetchBottleIds();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchBottleIds = async () => {
     if (!tenantId) return;
@@ -219,6 +225,11 @@ export default function QualityInspectionPage() {
   const avgPassRate = inspections.length > 0 
     ? (inspections.reduce((sum, i) => sum + i.passRate, 0) / inspections.length).toFixed(2)
     : 0;
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <QualityInspectionTutorial />;
+  }
 
   const columns: ColumnsType<Quality> = [
     {

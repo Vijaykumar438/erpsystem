@@ -17,6 +17,8 @@ import {
 import { Tenant } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import TenantManagementTutorial from '@/components/tutorial/TenantManagementTutorial';
 
 export default function TenantManagementPage() {
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -35,10 +37,15 @@ export default function TenantManagementPage() {
   const [connectionTestResult, setConnectionTestResult] = useState<{ status: 'idle' | 'success' | 'failed'; message: string }>({ status: 'idle', message: '' });
   const [form] = Form.useForm();
   const { session } = useAuthStore();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     fetchTenants();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isTutorialMode]);
 
   const fetchTenants = async () => {
     setLoading(true);
@@ -384,6 +391,11 @@ export default function TenantManagementPage() {
       ),
     },
   ];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <TenantManagementTutorial />;
+  }
 
   return (
     <div>

@@ -37,12 +37,9 @@ export default function Header() {
         if (data.success && data.data?.length > 0) {
           setTenants(data.data);
           // Auto-select first tenant if none selected
-          setSelectedTenantId((current) => {
-            if (!current && data.data[0]?.tenantId) {
-              return data.data[0].tenantId;
-            }
-            return current;
-          });
+          if (!selectedTenantId && data.data[0]?.tenantId) {
+            setSelectedTenantId(data.data[0].tenantId);
+          }
         }
       } catch (error) {
         console.error('Failed to load tenants', error);
@@ -174,19 +171,23 @@ export default function Header() {
   ];
 
   return (
-    <AntHeader className="bg-white shadow-sm px-6 flex items-center justify-between h-16 fixed w-full z-10">
+    <AntHeader 
+      className="!bg-white !border-b-2 !border-orange-200 !shadow-sm px-6 flex items-center justify-between h-16 fixed w-full z-10"
+      style={{ backgroundColor: '#ffffff', borderBottom: '2px solid #fed7aa' }}
+    >
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => router.push('/dashboard')}>
           <Image 
             src="/logo.png" 
-            alt="Wondersys Logo" 
-            width={140} 
-            height={27}
+            alt="Logo" 
+            width={40} 
+            height={40}
             priority
             className="object-contain"
+            style={{ objectFit: 'contain' }}
           />
-          <div className="border-l border-gray-300 pl-3">
-            <p className="text-xs text-gray-500 leading-tight">{session?.user?.tenantName}</p>
+          <div className="border-l border-orange-300 pl-3">
+            <p className="text-xs font-medium text-orange-700 leading-tight">{session?.user?.tenantName}</p>
           </div>
         </div>
 
@@ -198,6 +199,7 @@ export default function Header() {
               onChange={(value) => setSelectedTenantId(value)}
               style={{ width: 200 }}
               placeholder="Select Tenant"
+              className="tenant-selector"
               options={tenants.map((tenant) => ({
                 value: tenant.tenantId,
                 label: (
@@ -219,16 +221,16 @@ export default function Header() {
         {/* Tutorial Toggle */}
         <TutorialToggle />
 
-        {/* Process Flow Button */}
-        <button
+        {/* Process Flow Button - Hidden */}
+        {/* <button
           onClick={() => router.push('/process-flow')}
           className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
         >
           📊 Process Flow
-        </button>
+        </button> */}
 
-        {/* Notifications */}
-        <Dropdown
+        {/* Notifications - Hidden */}
+        {/* <Dropdown
           menu={{ items: notificationMenuItems }}
           trigger={['click']}
           placement="bottomRight"
@@ -239,16 +241,17 @@ export default function Header() {
               <BellOutlined className="text-xl text-gray-600" />
             </Badge>
           </button>
-        </Dropdown>
+        </Dropdown> */}
 
         {/* User Menu */}
         <Dropdown
           menu={{ items: userMenuItems }}
           trigger={['click']}
           placement="bottomRight"
+          overlayClassName="user-menu-dropdown"
         >
-          <button className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded-lg transition-colors">
-            <Avatar icon={<UserOutlined />} className="bg-blue-500" />
+          <button className="flex items-center gap-2 p-2 hover:bg-orange-50 rounded-lg transition-colors border border-transparent hover:border-orange-200">
+            <Avatar icon={<UserOutlined />} className="!bg-gradient-to-br !from-orange-500 !to-orange-600" />
             <span className="text-sm font-medium text-gray-700">
               {session?.user?.fullName}
             </span>

@@ -14,19 +14,25 @@ import dayjs from 'dayjs';
 import { SPC } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import SPCMonitoringTutorial from '@/components/tutorial/SPCMonitoringTutorial';
 
 export default function SPCMonitoringPage() {
   const [spcData, setSpcData] = useState<SPC[]>([]);
   const [selectedParameter, setSelectedParameter] = useState<string>('PARAM-001');
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchSPCData();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchSPCData = async () => {
     if (!tenantId) return;
@@ -159,6 +165,11 @@ export default function SPCMonitoringPage() {
     { value: 'PARAM-002', label: 'Bottle Height (cm)' },
     { value: 'PARAM-003', label: 'Cap Torque (Nm)' },
   ];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <SPCMonitoringTutorial />;
+  }
 
   return (
     <div>

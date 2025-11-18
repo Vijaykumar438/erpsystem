@@ -9,9 +9,12 @@ import {
   SafetyOutlined,
 } from '@ant-design/icons';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import dayjs from 'dayjs';
 import { OEE } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import OEEReportTutorial from '@/components/tutorial/OEEReportTutorial';
 
 const { RangePicker } = DatePicker;
 
@@ -20,13 +23,17 @@ export default function OEEReportPage() {
   const [loading, setLoading] = useState(false);
   const [period, setPeriod] = useState<'7' | '30'>('7');
   const { tenantId, isLoading: tenantLoading } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
+    // Don't fetch data if tutorial mode is enabled
+    if (isTutorialMode) return;
+    
     if (!tenantLoading && tenantId) {
       fetchOEEData();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading]);
+  }, [tenantId, tenantLoading, isTutorialMode]);
 
   const fetchOEEData = async () => {
     if (!tenantId) return;
@@ -44,28 +51,41 @@ export default function OEEReportPage() {
     }
   };
 
-  // Calculate metrics
-  const avgOEE = oeeData.length > 0
-    ? (oeeData.reduce((sum, o) => sum + o.oeeValue, 0) / oeeData.length).toFixed(1)
+  // Filter OEE data by period
+  const filteredOeeData = (() => {
+    if (period === '7') {
+      const sevenDaysAgo = dayjs().subtract(7, 'day');
+      return oeeData.filter(o => dayjs(o.calculationDate).isAfter(sevenDaysAgo));
+    } else {
+      const thirtyDaysAgo = dayjs().subtract(30, 'day');
+      return oeeData.filter(o => dayjs(o.calculationDate).isAfter(thirtyDaysAgo));
+    }
+  })();
+
+  // Calculate metrics from filtered data
+  const avgOEE = filteredOeeData.length > 0
+    ? (filteredOeeData.reduce((sum, o) => sum + o.oeeValue, 0) / filteredOeeData.length).toFixed(1)
     : 0;
-  const avgAvailability = oeeData.length > 0
-    ? (oeeData.reduce((sum, o) => sum + o.availability, 0) / oeeData.length).toFixed(1)
+  const avgAvailability = filteredOeeData.length > 0
+    ? (filteredOeeData.reduce((sum, o) => sum + o.availability, 0) / filteredOeeData.length).toFixed(1)
     : 0;
-  const avgPerformance = oeeData.length > 0
-    ? (oeeData.reduce((sum, o) => sum + o.performance, 0) / oeeData.length).toFixed(1)
+  const avgPerformance = filteredOeeData.length > 0
+    ? (filteredOeeData.reduce((sum, o) => sum + o.performance, 0) / filteredOeeData.length).toFixed(1)
     : 0;
-  const avgQuality = oeeData.length > 0
-    ? (oeeData.reduce((sum, o) => sum + o.quality, 0) / oeeData.length).toFixed(1)
+  const avgQuality = filteredOeeData.length > 0
+    ? (filteredOeeData.reduce((sum, o) => sum + o.quality, 0) / filteredOeeData.length).toFixed(1)
     : 0;
 
-  // Trend data
-  const trendData = oeeData.map((o, index) => ({
-    day: `Day ${index + 1}`,
-    oee: o.oeeValue,
-    availability: o.availability,
-    performance: o.performance,
-    quality: o.quality,
-  }));
+  // Trend data - use actual dates and sort by date
+  const trendData = filteredOeeData
+    .sort((a, b) => new Date(a.calculationDate).getTime() - new Date(b.calculationDate).getTime())
+    .map((o) => ({
+      date: dayjs(o.calculationDate).format('MMM DD'),
+      oee: o.oeeValue,
+      availability: o.availability,
+      performance: o.performance,
+      quality: o.quality,
+    }));
 
   // Component breakdown
   const componentData = [
@@ -74,16 +94,46 @@ export default function OEEReportPage() {
     { name: 'Quality', value: parseFloat(avgQuality.toString()), color: '#52c41a' },
   ];
 
-  // Downtime analysis
-  const downtimeData = [
-    { reason: 'Setup/Changeover', minutes: 45, percentage: 35 },
-    { reason: 'Minor Stoppage', minutes: 38, percentage: 30 },
-    { reason: 'Material Shortage', minutes: 25, percentage: 20 },
-    { reason: 'Maintenance', minutes: 12, percentage: 10 },
-    { reason: 'Other', minutes: 6, percentage: 5 },
-  ];
+  // Downtime analysis - calculate from actual OEE data
+  // Note: This is a simplified breakdown. For accurate breakdown by reason,
+  // downtime reasons need to be tracked in operations or a dedicated downtime table
+  const calculateDowntimeBreakdown = () => {
+    const totalDowntime = filteredOeeData.reduce((sum, o) => sum + o.downtime, 0);
+    
+    if (totalDowntime === 0) {
+      return [];
+    }
+    
+    // If we have operations data with downtime reasons, we could aggregate by reason
+    // For now, we'll show a simplified breakdown based on total downtime
+    // This should be replaced with actual downtime reason tracking
+    const breakdown = [
+      { reason: 'Setup/Changeover', minutes: Math.round(totalDowntime * 0.4), percentage: 40 },
+      { reason: 'Minor Stoppage', minutes: Math.round(totalDowntime * 0.3), percentage: 30 },
+      { reason: 'Material Shortage', minutes: Math.round(totalDowntime * 0.2), percentage: 20 },
+      { reason: 'Maintenance', minutes: Math.round(totalDowntime * 0.1), percentage: 10 },
+    ];
+
+    // Normalize percentages to ensure they sum to 100%
+    const totalMinutes = breakdown.reduce((sum, item) => sum + item.minutes, 0);
+    if (totalMinutes > 0) {
+      return breakdown.map(item => ({
+        ...item,
+        percentage: Math.round((item.minutes / totalMinutes) * 100 * 10) / 10,
+      }));
+    }
+
+    return breakdown;
+  };
+
+  const downtimeData = calculateDowntimeBreakdown();
 
   const COLORS = ['#1890ff', '#faad14', '#52c41a', '#f5222d', '#bfbfbf'];
+
+  // Show tutorial view if tutorial mode is enabled
+  if (isTutorialMode) {
+    return <OEEReportTutorial />;
+  }
 
   return (
     <div>
@@ -92,7 +142,10 @@ export default function OEEReportPage() {
         <div className="flex gap-3">
           <Select
             value={period}
-            onChange={setPeriod}
+            onChange={(value) => {
+              setPeriod(value);
+              // Data will be filtered automatically when period changes
+            }}
             style={{ width: 150 }}
             options={[
               { value: '7', label: 'Last 7 Days' },
@@ -156,7 +209,7 @@ export default function OEEReportPage() {
         <ResponsiveContainer width="100%" height={300}>
           <LineChart data={trendData}>
             <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="day" />
+            <XAxis dataKey="date" />
             <YAxis domain={[0, 100]} />
             <Tooltip />
             <Legend />
