@@ -158,7 +158,7 @@ flowchart TD
     CHECK_CURRENT -->|Already released| NORMAL_UPDATE
     CHECK_CURRENT -->|Not released| AUTO_CREATE[Auto-Create Production Order]
     
-    AUTO_CREATE --> SET_APPROVAL[Set approved_by = user.email<br/>Set approval_date = NOW()]
+    AUTO_CREATE --> SET_APPROVAL["Set approved_by = user.email<br/>Set approval_date = NOW&#40;&#41;"]
     SET_APPROVAL --> GEN_PO_ID[Generate Production Order ID<br/>PO-XXX]
     
     GEN_PO_ID --> CREATE_PO[INSERT production_orders<br/>Status: draft]
@@ -373,7 +373,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    RELEASE[Release Sales Order] --> UPDATE_SO[UPDATE sales_orders<br/>SET status = 'released',<br/>approved_by = user.email,<br/>approval_date = NOW()]
+    RELEASE[Release Sales Order] --> UPDATE_SO["UPDATE sales_orders<br/>SET status = 'released',<br/>approved_by = user.email,<br/>approval_date = NOW&#40;&#41;"]
     
     UPDATE_SO --> CHECK_TRIGGER{Status changed<br/>to 'released'?}
     CHECK_TRIGGER -->|Yes| AUTO_PO[Auto-Create Production Order]
@@ -401,7 +401,7 @@ flowchart TD
 graph TB
     subgraph "On Status Change to 'released'"
         AUTO_APPROVED_BY[Set approved_by = user.email<br/>if not provided]
-        AUTO_APPROVAL_DATE[Set approval_date = NOW()<br/>if not provided]
+        AUTO_APPROVAL_DATE["Set approval_date = NOW&#40;&#41;<br/>if not provided"]
     end
     
     subgraph "Auto-Creation Rules"
@@ -452,7 +452,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     GET_BOM[Get BOM for product_code] --> FILTER_ACTIVE[Filter: is_active = TRUE]
-    FILTER_ACTIVE --> FILTER_DATES[Filter: effective_date <= CURDATE()<br/>AND expiry_date >= CURDATE()]
+    FILTER_ACTIVE --> FILTER_DATES["Filter: effective_date <= CURDATE&#40;&#41;<br/>AND expiry_date >= CURDATE&#40;&#41;"]
     
     FILTER_DATES --> LOOP[For each BOM item]
     LOOP --> CALC_QTY["Calculate quantityRequired<br/>= Math.ceil&#40;quantity_per_unit × salesOrder.quantity&#41;"]
