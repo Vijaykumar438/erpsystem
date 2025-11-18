@@ -22,11 +22,11 @@ Maintenance module manages preventive, corrective, and predictive maintenance sc
 flowchart TD
     CREATE[Create Maintenance Schedule<br/>Status: scheduled] --> START{Start Maintenance?}
     
-    START -->|Yes| IN_PROGRESS[Status: in_progress<br/>actual_start_date: NOW()]
+    START -->|Yes| IN_PROGRESS["Status: in_progress<br/>actual_start_date: NOW&#40;&#41;"]
     START -->|No| SCHEDULED[Status: scheduled]
     
     IN_PROGRESS --> COMPLETE{Complete?}
-    COMPLETE -->|Yes| COMPLETED[Status: completed<br/>actual_end_date: NOW()<br/>completed_at: NOW()]
+    COMPLETE -->|Yes| COMPLETED["Status: completed<br/>actual_end_date: NOW&#40;&#41;<br/>completed_at: NOW&#40;&#41;"]
     COMPLETE -->|No| IN_PROGRESS
     
     CREATE --> CANCEL[Status: cancelled]
