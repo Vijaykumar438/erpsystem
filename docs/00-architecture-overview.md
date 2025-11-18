@@ -191,19 +191,46 @@ graph LR
 
 ### Entity Relationship Diagram (ERD)
 
+**SAAS Database (Neon PostgreSQL):**
+
 ```mermaid
 erDiagram
     TENANTS ||--o{ USERS : has
-    TENANTS ||--o{ PRODUCTS : has
-    TENANTS ||--o{ INVENTORY : has
-    TENANTS ||--o{ CUSTOMER_ORDERS : has
-    TENANTS ||--o{ SALES_ORDERS : has
-    TENANTS ||--o{ PRODUCTION_ORDERS : has
-    TENANTS ||--o{ MATERIAL_ORDERS : has
-    TENANTS ||--o{ QUALITY_INSPECTIONS : has
-    TENANTS ||--o{ SHIPPING_SCHEDULES : has
-    TENANTS ||--o{ BOTTLE_TRACEABILITY : has
     
+    TENANTS {
+        string tenant_id PK
+        string tenant_name UK
+        string email UK
+        string contact_person
+        string phone
+        string db_host
+        string db_name
+        string db_username
+        string db_password
+        int db_port
+        string status
+        timestamp created_at
+        string created_by
+        timestamp last_updated
+    }
+    
+    USERS {
+        string user_id PK
+        string tenant_id FK
+        string full_name
+        string email UK
+        string password
+        string role
+        string status
+        timestamp created_at
+        timestamp last_login
+    }
+```
+
+**Tenant MySQL Database (SCADA Historian - All Operational Data):**
+
+```mermaid
+erDiagram
     CUSTOMER_ORDERS ||--o| SALES_ORDERS : generates
     SALES_ORDERS ||--o| PRODUCTION_ORDERS : generates
     PRODUCTION_ORDERS ||--o{ MATERIAL_ORDERS : requires
@@ -211,8 +238,13 @@ erDiagram
     PRODUCTION_ORDERS ||--o{ BOTTLE_TRACEABILITY : generates
     PRODUCTION_ORDERS ||--o{ OEE : calculates
     PRODUCTION_ORDERS ||--o{ SPC : monitors
+    PRODUCTION_ORDERS ||--o{ OPERATIONS : tracks
     
     PRODUCTS ||--o{ BOM : defines
+    PRODUCTS ||--o{ CUSTOMER_ORDERS : ordered_as
+    PRODUCTS ||--o{ SALES_ORDERS : sold_as
+    PRODUCTS ||--o{ PRODUCTION_ORDERS : produced_as
+    
     BOM }o--|| INVENTORY : uses
     MATERIAL_ORDERS }o--|| INVENTORY : deducts_from
     
@@ -220,64 +252,344 @@ erDiagram
     SHIPPING_SCHEDULES ||--o{ BOTTLE_TRACEABILITY : tracks
     QUALITY_INSPECTIONS ||--o| BOTTLE_TRACEABILITY : inspects
     
-    TENANTS {
-        string tenant_id PK
-        string tenant_name
-        string db_host
-        string db_name
-        string db_username
-        string db_password
-    }
-    
-    USERS {
-        string user_id PK
-        string tenant_id FK
-        string email
-        string role
-    }
+    PRODUCTION_ORDERS ||--o{ SCADA_DATA : generates
     
     CUSTOMER_ORDERS {
         string customer_order_id PK
-        string tenant_id FK
         string customer_name
+        datetime order_date
+        datetime delivery_date
+        string delivery_location
+        string product_code FK
+        int quantity
+        decimal price
+        decimal tax
+        decimal total
+        string payment_terms
+        text internal_notes
         string status
+        string created_by
+        timestamp created_at
+        timestamp last_updated
     }
     
     SALES_ORDERS {
         string sales_order_id PK
-        string tenant_id FK
         string customer_order_id FK
+        string product_code FK
+        string product_description
+        int quantity
+        string manufacturing_plant
+        datetime due_date
+        string transport_mode
+        string priority
+        text production_notes
         string status
+        string approved_by
+        datetime approval_date
+        string created_by
+        timestamp created_at
+        timestamp last_updated
     }
     
     PRODUCTION_ORDERS {
         string production_order_id PK
-        string tenant_id FK
         string sales_order_id FK
+        string product_code FK
+        int planned_qty
+        int produced_qty
+        int good_count
+        int reject_count
+        datetime start_date
+        datetime end_date
+        decimal tact_time
+        decimal actual_cycle_time
+        string production_line
+        string priority
+        text notes
         string status
+        string shift_id
+        string operator_name
+        string created_by
+        timestamp created_at
+        timestamp last_updated
     }
     
     MATERIAL_ORDERS {
         string material_order_id PK
-        string tenant_id FK
         string production_order_id FK
         string material_code FK
+        string material_name
+        string material_description
+        string unit_of_measure
+        int quantity_required
+        int quantity_issued
         boolean shortage_flag
+        datetime issue_date
+        string issued_by
+        string status
+        string created_by
+        timestamp created_at
+        timestamp last_updated
+    }
+    
+    PRODUCTS {
+        string product_code PK
+        string product_name
+        string description
+        decimal standard_price
+        string status
+        timestamp created_at
+        timestamp last_updated
     }
     
     INVENTORY {
         string material_code PK
-        string tenant_id FK
+        string material_description
+        string category
         int available_qty
         int reorder_level
+        int max_stock_level
+        string unit_of_measure
+        decimal consumption_rate
+        boolean low_stock_flag
+        int shortage_qty
+        int suggested_order_qty
+        string supplier_name
+        int lead_time_days
+        decimal cost_per_unit
+        timestamp last_updated
+        string updated_by
+    }
+    
+    BOM {
+        int bom_id PK
+        string recipe_id UK
+        string product_code FK
+        string product_description
+        string material_code FK
+        string component_description
+        int quantity_per_unit
+        date effective_date
+        date expiry_date
+        boolean is_active
+        string created_by
+        int total_components
+        timestamp created_at
+    }
+    
+    QUALITY_INSPECTIONS {
+        string quality_id PK
+        string production_order_id FK
+        string bottle_id FK
+        datetime inspection_date
+        string inspector
+        int inspected_qty
+        int passed
+        int failed
+        decimal pass_rate
+        string cap_tightness
+        int ball_count
+        boolean ball_color_match
+        string leak_test
+        int visual_defects
+        string visual_defects_text
+        int dimension_issues
+        int weight_deviation
+        int cap_defects
+        int label_issues
+        int other_defects
+        text other_description
+        string inspection_result
+        string rejection_reason
+        boolean approved_for_shipping
+        text remarks
+        string disposition
+        string status
+        string created_by
+        timestamp created_at
+    }
+    
+    SHIPPING_SCHEDULES {
+        string shipping_id PK
+        string sales_order_id FK
+        int customer_order_id
+        string product_code
+        datetime dispatch_date
+        datetime expected_delivery_date
+        string vehicle_number
+        string driver_name
+        string driver_contact
+        int quantity
+        string destination
+        text bottle_ids_shipped
+        text shipping_notes
+        string status
+        string created_by
+        timestamp created_at
+        datetime dispatched_at
+        datetime delivered_at
+    }
+    
+    OEE {
+        string oee_id PK
+        string production_order_id FK
+        string shift_id
+        datetime calculation_date
+        int planned_production_time
+        int downtime
+        int operating_time
+        decimal availability
+        decimal ideal_cycle_time
+        decimal actual_cycle_time
+        decimal performance
+        int good_units
+        int total_units
+        decimal quality
+        decimal oee_value
+        timestamp created_at
+    }
+    
+    SPC {
+        string spc_id PK
+        string production_order_id FK
+        string parameter_id
+        string parameter_name
+        decimal target_value
+        decimal ucl
+        decimal lcl
+        decimal recorded_value
+        boolean out_of_control
+        string control_chart_type
+        string status
+        timestamp measured_at
+        string measured_by
     }
     
     BOTTLE_TRACEABILITY {
         string bottle_id PK
-        string tenant_id FK
         string production_order_id FK
+        string product_code FK
+        text materials_used
+        date production_date
+        string shift_id
+        string operator_name
+        string production_station
         string quality_status
+        string quality_inspection_id FK
         string shipping_status
+        string shipping_schedule_id FK
+        date shipment_date
+        string traceability_status
+        string current_location
+        timestamp created_at
+        timestamp last_updated
+    }
+    
+    MAINTENANCE {
+        string maintenance_id PK
+        string equipment_id
+        string equipment_name
+        string maintenance_type
+        datetime planned_start_date
+        datetime planned_end_date
+        datetime actual_start_date
+        datetime actual_end_date
+        datetime start_date
+        datetime end_date
+        int estimated_duration
+        text description
+        string assigned_technician
+        string status
+        string created_by
+        timestamp created_at
+        datetime completed_at
+    }
+    
+    SOP_LIBRARY {
+        string sop_id PK
+        string sop_code UK
+        string title
+        string category
+        string linked_entity
+        string version
+        string file_name
+        string file_path
+        int file_size
+        text description
+        string status
+        string uploaded_by
+        timestamp uploaded_at
+        timestamp last_updated
+    }
+    
+    USERS {
+        string user_id PK
+        string full_name
+        string email UK
+        string password
+        string role
+        string status
+        timestamp created_at
+        datetime last_login
+    }
+    
+    AUDIT_LOG {
+        bigint audit_id PK
+        string user_email
+        string action
+        string entity_type
+        string entity_id
+        text old_value
+        text new_value
+        string ip_address
+        string user_agent
+        timestamp timestamp
+    }
+    
+    DELIVERY_LOCATIONS {
+        int id PK
+        string location UK
+        int usage_count
+        timestamp created_at
+    }
+    
+    OPERATIONS {
+        string operation_id PK
+        string production_order_id FK
+        string station_id
+        string operator_name
+        datetime start_time
+        datetime end_time
+        decimal planned_cycle_time
+        decimal actual_cycle_time
+        string status
+        int downtime_minutes
+        timestamp created_at
+    }
+    
+    SCADA_DATA {
+        string tag_name PK
+        string production_order_id FK
+        string station_id
+        decimal tag_value
+        datetime timestamp
+        string data_type
+    }
+    
+    DASHBOARD {
+        string dashboard_id PK
+        string user_id
+        int total_orders
+        int orders_in_progress
+        int orders_completed
+        int production_target
+        int production_actual
+        decimal rejection_rate
+        int inventory_alerts
+        decimal oee_live
+        string shift_status
+        datetime last_refresh
     }
 ```
 
