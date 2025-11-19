@@ -132,11 +132,7 @@ export async function PUT(
       updateValues.push(completedAt || null);
     }
 
-    // Always update last_updated
-    updateFields.push('last_updated = CURRENT_TIMESTAMP');
-    updateValues.push(params.id);
-
-    if (updateFields.length === 1) {
+    if (updateFields.length === 0) {
       return NextResponse.json({
         success: false,
         message: 'No fields to update',

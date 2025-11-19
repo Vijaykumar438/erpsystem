@@ -82,7 +82,8 @@ export async function PUT(
       return unauthorizedResponse();
     }
 
-    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    const body = await request.json();
+    const tenantId = body.tenantId || user.tenantId || request.nextUrl.searchParams.get('tenantId');
     if (!tenantId) {
       return NextResponse.json({
         success: false,
@@ -100,8 +101,6 @@ export async function PUT(
         message: 'Database not configured',
       }, { status: 500 });
     }
-
-    const body = await request.json();
     const config = await getTenantDbConfig(tenantId);
     connection = await mysql.createConnection({
       host: config.dbHost,
@@ -153,11 +152,7 @@ export async function PUT(
       updateValues.push(body.downtimeMinutes || null);
     }
 
-    // Always update last_updated
-    updateFields.push('last_updated = CURRENT_TIMESTAMP');
-    updateValues.push(params.id);
-
-    if (updateFields.length === 1) {
+    if (updateFields.length === 0) {
       return NextResponse.json({
         success: false,
         message: 'No fields to update',
