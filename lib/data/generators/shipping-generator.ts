@@ -115,16 +115,16 @@ export class ShippingGenerator extends BaseGenerator {
     return shuffled;
   }
 
-  private selectByWeight<T extends { weight: number }>(items: T[]): string {
+  private selectByWeight<T extends { weight: number; status: string }>(items: T[]): string {
     const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
     let random = Math.random() * totalWeight;
     for (const item of items) {
       random -= item.weight;
       if (random <= 0) {
-        return (item as any).status;
+        return item.status;
       }
     }
-    return items[0].status as any;
+    return items[0].status;
   }
 }
 

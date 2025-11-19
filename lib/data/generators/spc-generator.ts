@@ -30,7 +30,7 @@ export class SPCGenerator extends BaseGenerator {
     let count = 0;
     for (let i = 1; i <= spcCount; i++) {
       try {
-        const po = this.randomElement(productionOrders);
+        const po = this.randomElement(productionOrders) as any;
         const param = this.randomElement(parameters);
         const spcId = `SPC-${this.tenantId}-${String(i).padStart(3, '0')}`;
         
