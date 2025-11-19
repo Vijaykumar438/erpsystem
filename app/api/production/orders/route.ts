@@ -42,9 +42,39 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [orders]: any = await connection.execute(
-      'SELECT * FROM production_orders ORDER BY created_at DESC'
-    );
+    // Get optional date range parameters
+    const startDate = request.nextUrl.searchParams.get('startDate');
+    const endDate = request.nextUrl.searchParams.get('endDate');
+
+    let query = 'SELECT * FROM production_orders';
+    const params: any[] = [];
+
+    // Add date filtering if provided
+    if (startDate || endDate) {
+      const conditions: string[] = [];
+      
+      if (startDate) {
+        conditions.push('start_date >= ?');
+        // Convert ISO string to MySQL datetime format
+        const mysqlStartDate = new Date(startDate).toISOString().slice(0, 19).replace('T', ' ');
+        params.push(mysqlStartDate);
+      }
+      
+      if (endDate) {
+        conditions.push('start_date <= ?');
+        // Convert ISO string to MySQL datetime format
+        const mysqlEndDate = new Date(endDate).toISOString().slice(0, 19).replace('T', ' ');
+        params.push(mysqlEndDate);
+      }
+      
+      if (conditions.length > 0) {
+        query += ' WHERE ' + conditions.join(' AND ');
+      }
+    }
+
+    query += ' ORDER BY created_at DESC';
+
+    const [orders]: any = await connection.execute(query, params);
 
     // Map snake_case to camelCase
     const mappedOrders = orders.map(mapProductionOrderResponse);

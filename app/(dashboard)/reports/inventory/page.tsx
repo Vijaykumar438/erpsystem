@@ -4,12 +4,11 @@ import { useState, useEffect } from 'react';
 import { Card, Button, Row, Col, Statistic, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
-  DownloadOutlined,
   InboxOutlined,
   WarningOutlined,
   AlertOutlined,
 } from '@ant-design/icons';
-import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Inventory } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
@@ -75,7 +74,6 @@ export default function InventoryReportPage() {
     }))
     .sort((a, b) => b.value - a.value);
 
-  const COLORS = ['#1890ff', '#52c41a', '#faad14', '#f5222d'];
 
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
@@ -126,7 +124,6 @@ export default function InventoryReportPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Inventory Report</h1>
-        <Button type="primary" icon={<DownloadOutlined />}>Export Excel</Button>
       </div>
 
       {/* Summary Metrics */}
@@ -176,7 +173,7 @@ export default function InventoryReportPage() {
 
       {/* Charts */}
       <Row gutter={16} className="mb-6">
-        <Col span={12}>
+        <Col span={24}>
           <Card title="Stock by Category">
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={categoryData}>
@@ -190,39 +187,34 @@ export default function InventoryReportPage() {
             </ResponsiveContainer>
           </Card>
         </Col>
-        <Col span={12}>
-          <Card title="Inventory Value by Category">
-            <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
-                <Pie
-                  data={categoryData}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={({ category, value }) => `${category}: ₹${value.toFixed(0)}`}
-                  outerRadius={80}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {categoryData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </Card>
-        </Col>
       </Row>
 
       {/* Low Stock Items Table */}
-      <Card title="Low Stock Items (Below Reorder Level)">
+      <Card title="Low & Critical Stock Items">
         <Table
           columns={lowStockColumns}
-          dataSource={inventory.filter(i => i.availableQty < i.reorderLevel)}
+          dataSource={inventory
+            .filter(i => {
+              const isLow = i.availableQty < i.reorderLevel;
+              const isCritical = i.availableQty < (i.reorderLevel * 0.5);
+              return isLow || isCritical;
+            })
+            .sort((a, b) => {
+              // Sort by severity: Critical first, then Low
+              const aIsCritical = a.availableQty < (a.reorderLevel * 0.5);
+              const bIsCritical = b.availableQty < (b.reorderLevel * 0.5);
+              if (aIsCritical && !bIsCritical) return -1;
+              if (!aIsCritical && bIsCritical) return 1;
+              // If same severity, sort by availableQty ascending (most critical first)
+              return a.availableQty - b.availableQty;
+            })}
           rowKey="materialCode"
           loading={loading}
-          pagination={false}
+          pagination={{
+            pageSize: 10,
+            showSizeChanger: false,
+            showTotal: (total) => `Total ${total} items`,
+          }}
         />
       </Card>
     </div>

@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { Card, DatePicker, Row, Col, Statistic, Button, Select } from 'antd';
 import {
-  DownloadOutlined,
   ThunderboltOutlined,
   ClockCircleOutlined,
   SafetyOutlined,
@@ -152,7 +151,6 @@ export default function OEEReportPage() {
               { value: '30', label: 'Last 30 Days' },
             ]}
           />
-          <Button type="primary" icon={<DownloadOutlined />}>Export PDF</Button>
         </div>
       </div>
 

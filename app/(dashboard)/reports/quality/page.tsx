@@ -1,13 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, DatePicker, Row, Col, Statistic, Button } from 'antd';
+import { Card, DatePicker, Row, Col, Statistic, Button, Select } from 'antd';
 import {
-  DownloadOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
 } from '@ant-design/icons';
 import { LineChart, Line, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import dayjs from 'dayjs';
 import { Quality } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
@@ -19,6 +19,7 @@ const { RangePicker } = DatePicker;
 export default function QualityReportPage() {
   const [inspections, setInspections] = useState<Quality[]>([]);
   const [loading, setLoading] = useState(false);
+  const [selectedQCPoints, setSelectedQCPoints] = useState<string[]>([]);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
 
@@ -31,6 +32,19 @@ export default function QualityReportPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId, tenantLoading, isTutorialMode]);
+
+  // Initialize selected QC points with top 10 most recent
+  useEffect(() => {
+    if (inspections.length > 0 && selectedQCPoints.length === 0) {
+      // Sort by inspectionDate DESC (most recent first)
+      const sortedInspections = [...inspections].sort((a, b) => 
+        new Date(b.inspectionDate).getTime() - new Date(a.inspectionDate).getTime()
+      );
+      // Take top 10 qualityIds
+      const top10QualityIds = sortedInspections.slice(0, 10).map(insp => insp.qualityId);
+      setSelectedQCPoints(top10QualityIds);
+    }
+  }, [inspections, selectedQCPoints.length]);
 
   const fetchInspections = async () => {
     if (!tenantId) return;
@@ -80,12 +94,29 @@ export default function QualityReportPage() {
     { name: 'Other', value: totalDefects.other, percentage: totalDefectCount > 0 ? Math.round((totalDefects.other / totalDefectCount) * 100) : 0 },
   ].filter(item => item.value > 0); // Only show defect types that have values
 
-  // Pass rate trend
-  const passRateTrend = inspections.map((insp, index) => ({
-    inspection: `QC-${index + 1}`,
-    passRate: insp.passRate,
-    target: 95,
-  }));
+  // Get QC point options for dropdown
+  const getQCPointOptions = () => {
+    // Sort by inspectionDate DESC (most recent first)
+    const sortedInspections = [...inspections].sort((a, b) => 
+      new Date(b.inspectionDate).getTime() - new Date(a.inspectionDate).getTime()
+    );
+    
+    return sortedInspections.map(insp => ({
+      value: insp.qualityId,
+      label: `${insp.qualityId} - ${dayjs(insp.inspectionDate).format('MMM DD')}`,
+    }));
+  };
+
+  // Pass rate trend - filter by selected QC points and include qualityId
+  const passRateTrend = inspections
+    .filter(insp => selectedQCPoints.length === 0 || selectedQCPoints.includes(insp.qualityId))
+    .sort((a, b) => new Date(a.inspectionDate).getTime() - new Date(b.inspectionDate).getTime())
+    .map((insp) => ({
+      qualityId: insp.qualityId,
+      inspection: `${insp.qualityId} - ${dayjs(insp.inspectionDate).format('MMM DD')}`,
+      passRate: insp.passRate,
+      target: 95,
+    }));
 
   const COLORS = ['#f5222d', '#faad14', '#fa8c16', '#1890ff', '#52c41a', '#bfbfbf'];
 
@@ -100,7 +131,6 @@ export default function QualityReportPage() {
         <h1 className="text-3xl font-bold text-gray-800">Quality Report</h1>
         <div className="flex gap-3">
           <RangePicker />
-          <Button type="primary" icon={<DownloadOutlined />}>Export PDF</Button>
         </div>
       </div>
 
@@ -149,7 +179,24 @@ export default function QualityReportPage() {
       {/* Charts */}
       <Row gutter={16} className="mb-6">
         <Col span={16}>
-          <Card title="Pass Rate Trend">
+          <Card 
+            title="Pass Rate Trend"
+            extra={
+              <Select
+                mode="multiple"
+                value={selectedQCPoints}
+                onChange={setSelectedQCPoints}
+                options={getQCPointOptions()}
+                placeholder="Select QC Points"
+                showSearch
+                filterOption={(input, option) =>
+                  (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                }
+                style={{ width: '100%', minWidth: 300 }}
+                maxTagCount="responsive"
+              />
+            }
+          >
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={passRateTrend}>
                 <CartesianGrid strokeDasharray="3 3" />

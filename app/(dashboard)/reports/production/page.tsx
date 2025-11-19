@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { Card, Select, DatePicker, Row, Col, Statistic, Button } from 'antd';
 import {
-  DownloadOutlined,
   CheckCircleOutlined,
   SyncOutlined,
   CloseCircleOutlined,
@@ -21,6 +20,7 @@ const { RangePicker } = DatePicker;
 export default function ProductionReportPage() {
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [loading, setLoading] = useState(false);
+  const [efficiencyDateRange, setEfficiencyDateRange] = useState<'7' | '15' | '30' | '90'>('7');
   const { tenantId, isLoading: tenantLoading } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
 
@@ -32,13 +32,20 @@ export default function ProductionReportPage() {
       fetchProductionOrders();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading, isTutorialMode]);
+  }, [tenantId, tenantLoading, isTutorialMode, efficiencyDateRange]);
 
   const fetchProductionOrders = async () => {
     if (!tenantId) return;
     setLoading(true);
     try {
-      const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
+      // Calculate date range based on efficiencyDateRange
+      const days = parseInt(efficiencyDateRange);
+      const startDate = dayjs().subtract(days - 1, 'day').startOf('day').toISOString();
+      const endDate = dayjs().endOf('day').toISOString();
+      
+      const response = await api.get(
+        `/api/production/orders?tenantId=${tenantId}&startDate=${startDate}&endDate=${endDate}`
+      );
       const data = await response.json();
       if (data.success) {
         setProductionOrders(data.data || []);
@@ -69,13 +76,13 @@ export default function ProductionReportPage() {
     : 0;
 
   // Generate daily production trend from actual data
-  const generateDailyTrend = () => {
-    const last7Days = Array.from({ length: 7 }, (_, i) => {
-      const date = dayjs().subtract(6 - i, 'day');
+  const generateDailyTrend = (days: number) => {
+    const dateRange = Array.from({ length: days }, (_, i) => {
+      const date = dayjs().subtract(days - 1 - i, 'day');
       return date.format('MMM DD');
     });
 
-    return last7Days.map(date => {
+    return dateRange.map(date => {
       const dayOrders = productionOrders.filter(po => {
         const orderDate = dayjs(po.startDate);
         return orderDate.format('MMM DD') === date;
@@ -88,7 +95,7 @@ export default function ProductionReportPage() {
     });
   };
 
-  const dailyTrendData = generateDailyTrend();
+  const dailyTrendData = generateDailyTrend(parseInt(efficiencyDateRange));
 
   // Production by product from actual data
   const generateProductData = () => {
@@ -165,7 +172,6 @@ export default function ProductionReportPage() {
             style={{ width: 150 }}
             options={lineOptions}
           />
-          <Button type="primary" icon={<DownloadOutlined />}>Export</Button>
         </div>
       </div>
 
@@ -285,7 +291,26 @@ export default function ProductionReportPage() {
         </Col>
       </Row>
 
-      <Card title="Efficiency Trend (Last 7 Days)">
+      <Card 
+        title={
+          <div className="flex justify-between items-center">
+            <span>
+              Efficiency Trend (Last {efficiencyDateRange === '30' ? '1 Month' : `${efficiencyDateRange} Days`})
+            </span>
+            <Select
+              value={efficiencyDateRange}
+              onChange={(value) => setEfficiencyDateRange(value)}
+              style={{ width: 150 }}
+              options={[
+                { value: '7', label: '7 Days' },
+                { value: '15', label: '15 Days' },
+                { value: '30', label: '1 Month' },
+                { value: '90', label: '90 Days' },
+              ]}
+            />
+          </div>
+        }
+      >
         <ResponsiveContainer width="100%" height={250}>
           <LineChart data={dailyTrendData}>
             <CartesianGrid strokeDasharray="3 3" />
