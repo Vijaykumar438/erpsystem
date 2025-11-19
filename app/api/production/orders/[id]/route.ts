@@ -192,7 +192,6 @@ export async function PUT(
 
     // Always update last_updated
     updateFields.push('last_updated = CURRENT_TIMESTAMP');
-    updateValues.push(params.id);
 
     if (updateFields.length === 1) {
       // Only last_updated, no other fields to update
@@ -201,6 +200,9 @@ export async function PUT(
         message: 'No fields to update',
       }, { status: 400 });
     }
+
+    // Add the production_order_id for the WHERE clause
+    updateValues.push(params.id);
 
     const [result]: any = await connection.execute(
       `UPDATE production_orders SET ${updateFields.join(', ')} WHERE production_order_id = ?`,

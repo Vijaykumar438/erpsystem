@@ -159,6 +159,9 @@ export async function PUT(
       }, { status: 400 });
     }
 
+    // Add the operation_id for the WHERE clause
+    updateValues.push(params.id);
+
     const [result]: any = await connection.execute(
       `UPDATE operations SET ${updateFields.join(', ')} WHERE operation_id = ?`,
       updateValues

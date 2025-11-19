@@ -139,6 +139,9 @@ export async function PUT(
       }, { status: 400 });
     }
 
+    // Add the maintenance_id for the WHERE clause
+    updateValues.push(params.id);
+
     const [result]: any = await connection.execute(
       `UPDATE maintenance SET ${updateFields.join(', ')} WHERE maintenance_id = ?`,
       updateValues

@@ -81,7 +81,6 @@ export async function PUT(
 
     // Always update last_updated
     updateFields.push('last_updated = CURRENT_TIMESTAMP');
-    updateValues.push(params.id);
 
     if (updateFields.length === 1) {
       return NextResponse.json({
@@ -89,6 +88,9 @@ export async function PUT(
         message: 'No fields to update',
       }, { status: 400 });
     }
+
+    // Add the product_code for the WHERE clause
+    updateValues.push(params.id);
 
     const [result]: any = await connection.execute(
       `UPDATE products SET ${updateFields.join(', ')} WHERE product_code = ?`,

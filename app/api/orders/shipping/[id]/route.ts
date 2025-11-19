@@ -176,6 +176,9 @@ export async function PUT(
       }, { status: 400 });
     }
 
+    // Add the shipping_id for the WHERE clause
+    updateValues.push(params.id);
+
     const [result]: any = await connection.execute(
       `UPDATE shipping_schedules SET ${updateFields.join(', ')} WHERE shipping_id = ?`,
       updateValues
