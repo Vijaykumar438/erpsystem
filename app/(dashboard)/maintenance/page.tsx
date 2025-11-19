@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, Alert } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, Alert, notification } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -154,10 +154,177 @@ export default function MaintenancePage() {
         setModalOpen(false);
         fetchMaintenances();
       } else {
-        message.error(data.message || 'Operation failed');
+        // Show detailed error notification
+        const status = response.status;
+        const errorMessage = data.message || 'Operation failed';
+        
+        // Check if this is a schedule conflict
+        const isScheduleConflict = errorMessage.toLowerCase().includes('conflict') || 
+                                   errorMessage.toLowerCase().includes('overlap') ||
+                                   errorMessage.toLowerCase().includes('already scheduled') ||
+                                   errorMessage.toLowerCase().includes('scheduled');
+        
+        let errorType = 'Unknown Error';
+        let troubleshootingTips: string[] = [];
+        
+        if (status === 400) {
+          errorType = 'Validation Error';
+          if (errorMessage.includes('Tenant ID')) {
+            troubleshootingTips = [
+              'Ensure you are logged in and have selected a tenant',
+              'Try refreshing the page and logging in again',
+            ];
+          } else if (errorMessage.includes('required') || errorMessage.includes('missing')) {
+            troubleshootingTips = [
+              'Please check all required fields are filled correctly',
+              'Ensure all form fields are completed',
+            ];
+          } else {
+            troubleshootingTips = [
+              'Please check all required fields are filled correctly',
+              'Verify the data format matches the expected type',
+            ];
+          }
+        } else if (status === 404) {
+          errorType = 'Not Found';
+          troubleshootingTips = [
+            'The maintenance schedule may have been deleted by another user',
+            'Try refreshing the page to see the latest schedules',
+            'Verify the maintenance ID is correct',
+          ];
+        } else if (status === 500) {
+          errorType = 'Server Error';
+          if (errorMessage.includes('Database not configured')) {
+            troubleshootingTips = [
+              'Database connection is not properly configured',
+              'Contact your system administrator',
+            ];
+          } else if (errorMessage.includes('Duplicate entry') || errorMessage.includes('UNIQUE constraint')) {
+            errorType = 'Duplicate Entry';
+            troubleshootingTips = [
+              'A maintenance schedule with this ID or similar details already exists',
+              'Try using a different maintenance ID or check existing schedules',
+            ];
+          } else if (isScheduleConflict) {
+            errorType = 'Schedule Conflict';
+            troubleshootingTips = [
+              'Another maintenance is already scheduled for this equipment during this time',
+              'Check existing maintenance schedules for the same equipment',
+              'Adjust the start date, end date, or equipment to avoid conflicts',
+              'Consider rescheduling one of the conflicting maintenance tasks',
+            ];
+          } else if (errorMessage.includes('Foreign key constraint') || errorMessage.includes('FOREIGN KEY')) {
+            errorType = 'Reference Error';
+            troubleshootingTips = [
+              'The equipment ID may not exist',
+              'Verify the equipment ID is valid',
+              'Check that the equipment exists in the system',
+            ];
+          } else {
+            troubleshootingTips = [
+              'An unexpected error occurred on the server',
+              'Try again in a few moments',
+              'If the problem persists, contact support with the error details below',
+            ];
+          }
+        }
+        
+        notification.error({
+          message: isScheduleConflict 
+            ? 'Schedule Conflict Detected'
+            : `Failed to ${editingMaintenance ? 'Update' : 'Schedule'} Maintenance`,
+          description: (
+            <div>
+              <div style={{ marginBottom: '12px', color: '#262626' }}>
+                {errorMessage}
+              </div>
+              {isScheduleConflict && (
+                <div style={{ padding: '8px', backgroundColor: '#fff7e6', borderRadius: '4px', border: '1px solid #ffe58f', marginBottom: '12px' }}>
+                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>⚠️ Schedule Conflict Details:</div>
+                  <div style={{ fontSize: '13px', color: '#595959', lineHeight: '1.6' }}>
+                    {values.equipmentId && (
+                      <div><strong>Equipment ID:</strong> {values.equipmentId}</div>
+                    )}
+                    {values.equipmentName && (
+                      <div><strong>Equipment:</strong> {values.equipmentName}</div>
+                    )}
+                    {values.startDate && (
+                      <div><strong>Planned Start:</strong> {dayjs(values.startDate).format('YYYY-MM-DD HH:mm')}</div>
+                    )}
+                    {values.endDate && (
+                      <div><strong>Planned End:</strong> {dayjs(values.endDate).format('YYYY-MM-DD HH:mm')}</div>
+                    )}
+                    {values.assignedTechnician && (
+                      <div><strong>Assigned Technician:</strong> {values.assignedTechnician}</div>
+                    )}
+                  </div>
+                </div>
+              )}
+              <div style={{ padding: '8px', backgroundColor: '#fff2f0', borderRadius: '4px', border: '1px solid #ffccc7', marginBottom: '12px' }}>
+                <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Error Details:</div>
+                <div style={{ fontSize: '13px', color: '#595959', lineHeight: '1.6' }}>
+                  <div><strong>Error Type:</strong> {errorType}</div>
+                  <div><strong>HTTP Status:</strong> {status}</div>
+                  {editingMaintenance && (
+                    <div><strong>Maintenance ID:</strong> {editingMaintenance.maintenanceId}</div>
+                  )}
+                  {values.maintenanceType && (
+                    <div><strong>Maintenance Type:</strong> {values.maintenanceType}</div>
+                  )}
+                </div>
+              </div>
+              {troubleshootingTips.length > 0 && (
+                <div>
+                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Troubleshooting:</div>
+                  <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
+                    {troubleshootingTips.map((tip, index) => (
+                      <li key={index}>{tip}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          ),
+          placement: 'topRight',
+          duration: 0, // Don't auto-close
+          style: {
+            width: 500,
+          },
+        });
       }
-    } catch (error) {
-      message.error('Failed to save maintenance');
+    } catch (error: any) {
+      // Handle network errors or other exceptions
+      notification.error({
+        message: 'Failed to Save Maintenance',
+        description: (
+          <div>
+            <div style={{ marginBottom: '12px', color: '#262626' }}>
+              {error.message || 'An unexpected error occurred while saving the maintenance schedule'}
+            </div>
+            <div style={{ padding: '8px', backgroundColor: '#fff2f0', borderRadius: '4px', border: '1px solid #ffccc7' }}>
+              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Possible Causes:</div>
+              <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
+                <li>Network connection issue - check your internet connection</li>
+                <li>Server is temporarily unavailable - try again in a few moments</li>
+                <li>Request timeout - the operation may have taken too long</li>
+              </ul>
+            </div>
+            {editingMaintenance && (
+              <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
+                <strong>Maintenance ID:</strong> {editingMaintenance.maintenanceId}
+              </div>
+            )}
+            <div style={{ marginTop: '8px', fontSize: '12px', color: '#8c8c8c' }}>
+              If this problem persists, please contact support.
+            </div>
+          </div>
+        ),
+        placement: 'topRight',
+        duration: 0, // Don't auto-close
+        style: {
+          width: 500,
+        },
+      });
     } finally {
       setLoading(false);
     }

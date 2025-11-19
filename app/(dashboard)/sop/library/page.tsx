@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, Select, message, Tag, Upload } from 'antd';
+import { Table, Button, Modal, Form, Input, Select, message, Tag, Upload, notification } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { UploadFile } from 'antd';
 import {
@@ -94,10 +94,183 @@ export default function SOPLibraryPage() {
         setModalOpen(false);
         fetchSOPs();
       } else {
-        message.error(data.message || 'Upload failed');
+        // Show detailed error notification
+        const status = response.status;
+        const errorMessage = data.message || 'Upload failed';
+        const file = fileList[0];
+        
+        // Format file size
+        const formatFileSize = (bytes: number) => {
+          if (bytes === 0) return '0 Bytes';
+          const k = 1024;
+          const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+          const i = Math.floor(Math.log(bytes) / Math.log(k));
+          return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        };
+        
+        // Get file extension
+        const getFileExtension = (filename: string) => {
+          return filename.split('.').pop()?.toUpperCase() || 'Unknown';
+        };
+        
+        let errorType = 'Unknown Error';
+        let troubleshootingTips: string[] = [];
+        
+        if (status === 400) {
+          errorType = 'Validation Error';
+          if (errorMessage.includes('Tenant ID')) {
+            troubleshootingTips = [
+              'Ensure you are logged in and have selected a tenant',
+              'Try refreshing the page and logging in again',
+            ];
+          } else if (errorMessage.includes('required') || errorMessage.includes('missing')) {
+            troubleshootingTips = [
+              'Please check all required fields are filled correctly',
+              'Ensure the file is selected and all form fields are completed',
+            ];
+          } else {
+            troubleshootingTips = [
+              'Please check all required fields are filled correctly',
+              'Verify the data format matches the expected type',
+            ];
+          }
+        } else if (status === 404) {
+          errorType = 'Not Found';
+          troubleshootingTips = [
+            'The resource may have been deleted or moved',
+            'Try refreshing the page',
+            'Verify the SOP code or ID is correct',
+          ];
+        } else if (status === 500) {
+          errorType = 'Server Error';
+          if (errorMessage.includes('Database not configured')) {
+            troubleshootingTips = [
+              'Database connection is not properly configured',
+              'Contact your system administrator',
+            ];
+          } else if (errorMessage.includes('Duplicate entry') || errorMessage.includes('UNIQUE constraint')) {
+            errorType = 'Duplicate Entry';
+            troubleshootingTips = [
+              'An SOP with this code or similar details already exists',
+              'Try using a different SOP code or check existing SOPs',
+              'Consider updating the version number if this is a new version',
+            ];
+          } else if (errorMessage.includes('File') || errorMessage.includes('file')) {
+            errorType = 'File Error';
+            troubleshootingTips = [
+              'The file may be corrupted or in an unsupported format',
+              'Try uploading a different file',
+              'Ensure the file is not too large (recommended: under 10MB)',
+              'Check that the file extension is supported (PDF, DOC, DOCX, etc.)',
+            ];
+          } else {
+            troubleshootingTips = [
+              'An unexpected error occurred on the server',
+              'Try again in a few moments',
+              'If the problem persists, contact support with the error details below',
+            ];
+          }
+        }
+        
+        notification.error({
+          message: 'Failed to Upload SOP',
+          description: (
+            <div>
+              <div style={{ marginBottom: '12px', color: '#262626' }}>
+                {errorMessage}
+              </div>
+              {file && (
+                <div style={{ padding: '8px', backgroundColor: '#e6f7ff', borderRadius: '4px', border: '1px solid #91d5ff', marginBottom: '12px' }}>
+                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>File Details:</div>
+                  <div style={{ fontSize: '13px', color: '#595959', lineHeight: '1.6' }}>
+                    <div><strong>File Name:</strong> {file.name}</div>
+                    <div><strong>File Size:</strong> {formatFileSize(file.size || 0)}</div>
+                    <div><strong>File Type:</strong> {getFileExtension(file.name)}</div>
+                    {file.type && (
+                      <div><strong>MIME Type:</strong> {file.type}</div>
+                    )}
+                  </div>
+                </div>
+              )}
+              <div style={{ padding: '8px', backgroundColor: '#fff2f0', borderRadius: '4px', border: '1px solid #ffccc7', marginBottom: '12px' }}>
+                <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Error Details:</div>
+                <div style={{ fontSize: '13px', color: '#595959', lineHeight: '1.6' }}>
+                  <div><strong>Error Type:</strong> {errorType}</div>
+                  <div><strong>HTTP Status:</strong> {status}</div>
+                  {values.sopCode && (
+                    <div><strong>SOP Code:</strong> {values.sopCode}</div>
+                  )}
+                  {values.title && (
+                    <div><strong>Title:</strong> {values.title}</div>
+                  )}
+                </div>
+              </div>
+              {troubleshootingTips.length > 0 && (
+                <div>
+                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Troubleshooting:</div>
+                  <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
+                    {troubleshootingTips.map((tip, index) => (
+                      <li key={index}>{tip}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          ),
+          placement: 'topRight',
+          duration: 0, // Don't auto-close
+          style: {
+            width: 500,
+          },
+        });
       }
-    } catch (error) {
-      message.error('Failed to upload SOP');
+    } catch (error: any) {
+      // Handle network errors or other exceptions
+      const file = fileList[0];
+      const formatFileSize = (bytes: number) => {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+      };
+      
+      notification.error({
+        message: 'Failed to Upload SOP',
+        description: (
+          <div>
+            <div style={{ marginBottom: '12px', color: '#262626' }}>
+              {error.message || 'An unexpected error occurred while uploading the SOP'}
+            </div>
+            {file && (
+              <div style={{ padding: '8px', backgroundColor: '#e6f7ff', borderRadius: '4px', border: '1px solid #91d5ff', marginBottom: '12px' }}>
+                <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>File Details:</div>
+                <div style={{ fontSize: '13px', color: '#595959', lineHeight: '1.6' }}>
+                  <div><strong>File Name:</strong> {file.name}</div>
+                  <div><strong>File Size:</strong> {formatFileSize(file.size || 0)}</div>
+                </div>
+              </div>
+            )}
+            <div style={{ padding: '8px', backgroundColor: '#fff2f0', borderRadius: '4px', border: '1px solid #ffccc7' }}>
+              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Possible Causes:</div>
+              <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
+                <li>Network connection issue - check your internet connection</li>
+                <li>Server is temporarily unavailable - try again in a few moments</li>
+                <li>Request timeout - the file may be too large or upload took too long</li>
+                <li>File may be corrupted - try uploading a different file</li>
+              </ul>
+            </div>
+            <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
+              If this problem persists, please contact support.
+            </div>
+          </div>
+        ),
+        placement: 'topRight',
+        duration: 0, // Don't auto-close
+        style: {
+          width: 500,
+        },
+      });
     } finally {
       setLoading(false);
     }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, Suspense } from 'react';
-import { Table, Button, Modal, Form, Input, Select, message, Tag, Space, Dropdown } from 'antd';
+import { Table, Button, Modal, Form, Input, Select, message, Tag, Space, Dropdown, notification } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -179,7 +179,35 @@ function UserManagementContent() {
         form.resetFields();
         fetchUsers();
       } else {
-        message.error(data.message || 'Operation failed');
+        // Check if this is a duplicate email error (409 status or specific message)
+        if (response.status === 409 || data.message?.toLowerCase().includes('email already exists')) {
+          notification.warning({
+            message: 'Email Already Exists',
+            description: (
+              <div>
+                <div style={{ marginBottom: '12px', color: '#262626' }}>
+                  {data.message || 'This email address is already registered in the system.'}
+                </div>
+                <div style={{ padding: '8px', backgroundColor: '#fff7e6', borderRadius: '4px', border: '1px solid #ffe58f' }}>
+                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Suggestions:</div>
+                  <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
+                    <li>Use a different email address</li>
+                    <li>Check if the user already exists in the system</li>
+                    <li>If updating, ensure you're editing the correct user</li>
+                    <li>Contact system administrator if you believe this is an error</li>
+                  </ul>
+                </div>
+              </div>
+            ),
+            placement: 'topRight',
+            duration: 0, // Don't auto-close
+            style: {
+              width: 500,
+            },
+          });
+        } else {
+          message.error(data.message || 'Operation failed');
+        }
       }
     } catch (error) {
       message.error('Failed to save user');

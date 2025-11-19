@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Progress, Card, Statistic, Row, Col, Checkbox, AutoComplete } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Progress, Card, Statistic, Row, Col, Checkbox, AutoComplete, notification } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   PlusOutlined,
@@ -153,7 +153,62 @@ export default function QualityInspectionPage() {
   const handleSubmit = async (values: any) => {
     // Validate defect breakdown
     if (failed > 0 && totalDefects !== failed) {
-      message.error(`Defect breakdown (${totalDefects}) must equal Failed Qty (${failed})`);
+      const difference = totalDefects - failed;
+      const isOver = difference > 0;
+      const isUnder = difference < 0;
+      
+      const defectBreakdown = [
+        { name: 'Visual Defects', value: visualDefects },
+        { name: 'Dimension Issues', value: dimensionIssues },
+        { name: 'Weight Deviation', value: weightDeviation },
+        { name: 'Cap Defects', value: capDefects },
+        { name: 'Label Issues', value: labelIssues },
+        { name: 'Other Defects', value: otherDefects },
+      ];
+
+      notification.error({
+        message: 'Defect Breakdown Mismatch',
+        description: (
+          <div>
+            <div style={{ marginBottom: '12px', color: '#262626' }}>
+              The total defect breakdown does not match the Failed Quantity.
+            </div>
+            <div style={{ marginBottom: '12px', fontSize: '13px', color: '#595959' }}>
+              <div><strong>Failed Quantity:</strong> {failed}</div>
+              <div><strong>Total Defects:</strong> {totalDefects}</div>
+              <div style={{ color: isOver ? '#ff4d4f' : '#faad14', marginTop: '4px' }}>
+                <strong>Difference:</strong> {isOver ? '+' : ''}{difference} ({isOver ? 'Over by' : 'Under by'} {Math.abs(difference)})
+              </div>
+            </div>
+            <div style={{ padding: '8px', backgroundColor: '#fff7e6', borderRadius: '4px', border: '1px solid #ffe58f' }}>
+              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Defect Breakdown:</div>
+              <div style={{ fontSize: '12px', color: '#595959', lineHeight: '1.8' }}>
+                {defectBreakdown.map((defect, index) => (
+                  <div key={index} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+                    <span>{defect.name}:</span>
+                    <span style={{ fontWeight: 500 }}>{defect.value}</span>
+                  </div>
+                ))}
+                <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #f0f0f0', display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
+                  <span>Total:</span>
+                  <span style={{ color: totalDefects !== failed ? '#ff4d4f' : '#52c41a' }}>{totalDefects}</span>
+                </div>
+              </div>
+            </div>
+            <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
+              {isOver 
+                ? `Please reduce defect counts by ${Math.abs(difference)} to match the Failed Quantity.`
+                : `Please increase defect counts by ${Math.abs(difference)} to match the Failed Quantity.`
+              }
+            </div>
+          </div>
+        ),
+        placement: 'topRight',
+        duration: 0, // Don't auto-close
+        style: {
+          width: 500,
+        },
+      });
       return;
     }
 

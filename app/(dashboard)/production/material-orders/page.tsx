@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Select, Input, message, Tag, Space, Card, Statistic, Alert } from 'antd';
+import { Table, Button, Modal, Form, Select, Input, message, Tag, Space, Card, Statistic, Alert, notification } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   PlusOutlined,
@@ -174,7 +174,44 @@ export default function MaterialOrdersPage() {
       });
       const data = await response.json();
       if (data.success) {
-        message.success('Material issued successfully');
+        // Check if shortage was detected after issuing
+        if (data.data?.shortageFlag) {
+          const materialOrder = data.data;
+          const remainingRequired = materialOrder.quantityRequired - materialOrder.quantityIssued;
+          
+          notification.warning({
+            message: 'Material Shortage Detected After Issue',
+            description: (
+              <div>
+                <div style={{ marginBottom: '12px', color: '#262626' }}>
+                  Material has been issued, but inventory is now insufficient to meet remaining requirements.
+                </div>
+                <div style={{ padding: '8px', backgroundColor: '#fff7e6', borderRadius: '4px', border: '1px solid #ffe58f' }}>
+                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Material Details:</div>
+                  <div style={{ fontSize: '13px', color: '#595959', lineHeight: '1.6' }}>
+                    <div><strong>Material Code:</strong> {materialOrder.materialCode}</div>
+                    <div><strong>Material:</strong> {materialOrder.materialDescription || materialOrder.materialName || 'N/A'}</div>
+                    <div><strong>Quantity Required:</strong> {materialOrder.quantityRequired.toLocaleString()} {materialOrder.unitOfMeasure || 'units'}</div>
+                    <div><strong>Quantity Issued:</strong> {materialOrder.quantityIssued.toLocaleString()} {materialOrder.unitOfMeasure || 'units'}</div>
+                    <div style={{ color: '#ff4d4f', marginTop: '4px' }}>
+                      <strong>Remaining Required:</strong> {remainingRequired.toLocaleString()} {materialOrder.unitOfMeasure || 'units'}
+                    </div>
+                  </div>
+                </div>
+                <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
+                  Please check inventory levels and consider creating a purchase order for additional materials.
+                </div>
+              </div>
+            ),
+            placement: 'topRight',
+            duration: 0, // Don't auto-close
+            style: {
+              width: 500,
+            },
+          });
+        } else {
+          message.success('Material issued successfully');
+        }
         fetchOrders();
       } else {
         message.error(data.message || 'Failed to issue material');

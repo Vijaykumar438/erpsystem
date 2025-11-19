@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Dropdown } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Dropdown, notification } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -70,6 +70,80 @@ export default function TenantManagementPage() {
     }
   };
 
+  const showConnectionErrorNotification = (errorData: { message: string; errorCode?: string }) => {
+    const getTroubleshootingTips = (errorCode?: string) => {
+      switch (errorCode) {
+        case 'ECONNREFUSED':
+          return [
+            'Verify the database host and port are correct',
+            'Ensure the database server is running',
+            'Check if the port is not blocked by firewall',
+            'Try connecting from another machine to verify network connectivity',
+          ];
+        case 'ER_ACCESS_DENIED_ERROR':
+          return [
+            'Verify the username and password are correct',
+            'Check if the user has proper permissions',
+            'Ensure the user exists in the database',
+            'Try connecting with a different user account',
+          ];
+        case 'ER_BAD_DB_ERROR':
+          return [
+            'Verify the database name is correct',
+            'Check if the database exists',
+            'Create the database if it does not exist',
+            'Ensure you have permission to access this database',
+          ];
+        case 'ETIMEDOUT':
+        case 'ENOTFOUND':
+          return [
+            'Verify the hostname or IP address is correct',
+            'Check network connectivity to the database server',
+            'Ensure DNS resolution is working (if using hostname)',
+            'Try using IP address instead of hostname',
+          ];
+        default:
+          return [
+            'Verify all connection parameters are correct',
+            'Check database server logs for more details',
+            'Ensure the database server is accessible',
+            'Contact database administrator if issue persists',
+          ];
+      }
+    };
+
+    const tips = getTroubleshootingTips(errorData.errorCode);
+
+    notification.error({
+      message: 'Database Connection Failed',
+      description: (
+        <div>
+          <div style={{ marginBottom: '12px', color: '#262626' }}>
+            {errorData.message}
+          </div>
+          {errorData.errorCode && (
+            <div style={{ marginBottom: '12px', fontSize: '12px', color: '#8c8c8c' }}>
+              <strong>Error Code:</strong> {errorData.errorCode}
+            </div>
+          )}
+          <div style={{ padding: '8px', backgroundColor: '#fff7e6', borderRadius: '4px', border: '1px solid #ffe58f' }}>
+            <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Troubleshooting Tips:</div>
+            <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
+              {tips.map((tip, index) => (
+                <li key={index}>{tip}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ),
+      placement: 'topRight',
+      duration: 0, // Don't auto-close
+      style: {
+        width: 500,
+      },
+    });
+  };
+
   const handleAdd = () => {
     setEditingTenant(null);
     form.resetFields();
@@ -105,7 +179,10 @@ export default function TenantManagementPage() {
         message.success('✅ Database connection successful!');
       } else {
         setConnectionStatus('failed');
-        message.error(`❌ Connection failed: ${data.message}`);
+        showConnectionErrorNotification({
+          message: data.message || 'Connection failed',
+          errorCode: data.errorCode,
+        });
       }
     } catch (error) {
       setConnectionStatus('failed');
@@ -148,7 +225,86 @@ export default function TenantManagementPage() {
         message.success(`✅ Created ${data.tables?.length || 0} tables in database for ${editingTenant?.tenantName || 'tenant'}!`);
       } else {
         setSchemaStatus('failed');
-        message.error(`❌ Schema creation failed: ${data.message}`);
+        
+        // Check if we have detailed table information
+        if (data.missingTables && data.missingTables.length > 0) {
+          const createdCount = data.createdTables?.length || 0;
+          const missingCount = data.missingTables.length;
+          const totalRequired = data.requiredCount || (createdCount + missingCount);
+          
+          const createdList = data.createdTables && data.createdTables.length > 0 ? (
+            <div style={{ marginBottom: '12px' }}>
+              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '6px' }}>Created Tables ({createdCount}):</div>
+              <div style={{ fontSize: '12px', color: '#52c41a', maxHeight: '150px', overflowY: 'auto' }}>
+                {data.createdTables.map((table: string, index: number) => (
+                  <div key={index} style={{ padding: '2px 0' }}>✓ {table}</div>
+                ))}
+              </div>
+            </div>
+          ) : null;
+          
+          const missingList = (
+            <div>
+              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '6px' }}>Missing Tables ({missingCount}):</div>
+              <div style={{ fontSize: '12px', color: '#ff4d4f', maxHeight: '150px', overflowY: 'auto' }}>
+                {data.missingTables.map((table: string, index: number) => (
+                  <div key={index} style={{ padding: '2px 0' }}>✗ {table}</div>
+                ))}
+              </div>
+            </div>
+          );
+
+          notification.error({
+            message: 'Schema Creation Partially Failed',
+            description: (
+              <div>
+                <div style={{ marginBottom: '12px', color: '#262626' }}>
+                  {data.message || 'Some tables were not created successfully'}
+                </div>
+                <div style={{ marginBottom: '12px', fontSize: '12px', color: '#8c8c8c' }}>
+                  <strong>Progress:</strong> {createdCount} of {totalRequired} tables created
+                </div>
+                <div style={{ padding: '8px', backgroundColor: '#fff7e6', borderRadius: '4px', border: '1px solid #ffe58f' }}>
+                  {createdList}
+                  {missingList}
+                </div>
+                <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
+                  Please check database permissions and try again. Missing tables need to be created manually or the schema creation process needs to be retried.
+                </div>
+              </div>
+            ),
+            placement: 'topRight',
+            duration: 0, // Don't auto-close
+            style: {
+              width: 500,
+            },
+          });
+        } else {
+          // Generic error without table details
+          notification.error({
+            message: 'Schema Creation Failed',
+            description: (
+              <div>
+                <div style={{ marginBottom: '12px', color: '#262626' }}>
+                  {data.message || 'Failed to initialize tenant database'}
+                </div>
+                {data.error && (
+                  <div style={{ fontSize: '12px', color: '#8c8c8c', marginBottom: '12px' }}>
+                    <strong>Error Code:</strong> {data.error}
+                  </div>
+                )}
+                <div style={{ fontSize: '12px', color: '#8c8c8c' }}>
+                  Please check database connection and permissions, then try again.
+                </div>
+              </div>
+            ),
+            placement: 'topRight',
+            duration: 0, // Don't auto-close
+            style: {
+              width: 500,
+            },
+          });
+        }
       }
     } catch (error) {
       setSchemaStatus('failed');
@@ -181,10 +337,76 @@ export default function TenantManagementPage() {
       
       if (data.success) {
         setSeedStatus('success');
-        message.success(`✅ Seeded ${data.seeded?.products || 0} products and ${data.seeded?.inventory || 0} inventory items!`);
+        
+        // Check if there are any errors during seeding
+        const seeded = data.seeded || {};
+        const productsCount = seeded.products || 0;
+        const inventoryCount = seeded.inventory || 0;
+        const errors = seeded.errors || [];
+        
+        if (errors.length > 0) {
+          // Partial success with errors
+          const errorList = errors.map((error: string, index: number) => (
+            <div key={index} style={{ padding: '4px 0', borderBottom: index < errors.length - 1 ? '1px solid #f0f0f0' : 'none' }}>
+              <div style={{ fontSize: '12px', color: '#ff4d4f' }}>{error}</div>
+            </div>
+          ));
+
+          notification.warning({
+            message: 'Data Seeding Completed with Errors',
+            description: (
+              <div>
+                <div style={{ marginBottom: '12px', color: '#262626' }}>
+                  Seeding completed, but some items failed to seed.
+                </div>
+                <div style={{ marginBottom: '12px', fontSize: '12px', color: '#8c8c8c' }}>
+                  <strong>Successfully Seeded:</strong>
+                </div>
+                <div style={{ marginBottom: '12px', fontSize: '13px', color: '#52c41a' }}>
+                  ✓ Products: {productsCount}<br />
+                  ✓ Inventory Items: {inventoryCount}
+                </div>
+                <div style={{ padding: '8px', backgroundColor: '#fff7e6', borderRadius: '4px', border: '1px solid #ffe58f' }}>
+                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Errors ({errors.length}):</div>
+                  <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                    {errorList}
+                  </div>
+                </div>
+                <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
+                  Some items may already exist or have validation errors. Please review the errors above.
+                </div>
+              </div>
+            ),
+            placement: 'topRight',
+            duration: 0, // Don't auto-close
+            style: {
+              width: 500,
+            },
+          });
+        } else {
+          // Complete success
+          message.success(`✅ Seeded ${productsCount} products and ${inventoryCount} inventory items!`);
+        }
       } else {
         setSeedStatus('failed');
-        message.error(`❌ Seeding failed: ${data.message}`);
+        notification.error({
+          message: 'Data Seeding Failed',
+          description: (
+            <div>
+              <div style={{ marginBottom: '12px', color: '#262626' }}>
+                {data.message || 'Failed to seed tenant data'}
+              </div>
+              <div style={{ fontSize: '12px', color: '#8c8c8c' }}>
+                Please check database connection and permissions, then try again.
+              </div>
+            </div>
+          ),
+          placement: 'topRight',
+          duration: 0, // Don't auto-close
+          style: {
+            width: 500,
+          },
+        });
       }
     } catch (error) {
       setSeedStatus('failed');
@@ -289,7 +511,10 @@ export default function TenantManagementPage() {
         message.success('✅ Database connection successful!');
       } else {
         setConnectionTestResult({ status: 'failed', message: data.message || 'Connection failed' });
-        message.error(`❌ Connection failed: ${data.message}`);
+        showConnectionErrorNotification({
+          message: data.message || 'Connection failed',
+          errorCode: data.errorCode,
+        });
       }
     } catch (error: any) {
       setConnectionTestResult({ status: 'failed', message: error.message || 'Connection failed' });

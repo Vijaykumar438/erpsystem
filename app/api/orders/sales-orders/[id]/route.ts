@@ -275,6 +275,7 @@ export async function PUT(
           productionOrder: {
             productionOrderId,
             materialOrdersCreated: materialOrdersCreated.length,
+            materialOrders: materialOrdersCreated, // Include full array with shortage details
           },
           message: `Sales order released and production order created with ${materialOrdersCreated.length} material order(s)`,
         });

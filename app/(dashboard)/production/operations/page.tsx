@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, notification } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -149,10 +149,131 @@ export default function OperationsPage() {
         form.resetFields();
         fetchOperations();
       } else {
-        message.error(data.message || 'Failed to save operation');
+        // Show detailed error notification
+        const status = response.status;
+        const errorMessage = data.message || 'Failed to save operation';
+        
+        let errorType = 'Unknown Error';
+        let troubleshootingTips: string[] = [];
+        
+        if (status === 400) {
+          errorType = 'Validation Error';
+          if (errorMessage.includes('Tenant ID')) {
+            troubleshootingTips = [
+              'Ensure you are logged in and have selected a tenant',
+              'Try refreshing the page and logging in again',
+            ];
+          } else if (errorMessage.includes('No fields to update')) {
+            troubleshootingTips = [
+              'At least one field must be modified to update the operation',
+              'Make sure you have changed at least one value in the form',
+            ];
+          } else {
+            troubleshootingTips = [
+              'Please check all required fields are filled correctly',
+              'Verify the data format matches the expected type',
+            ];
+          }
+        } else if (status === 404) {
+          errorType = 'Not Found';
+          troubleshootingTips = [
+            'The operation may have been deleted by another user',
+            'Try refreshing the page to see the latest data',
+            'If creating a new operation, ensure all required fields are provided',
+          ];
+        } else if (status === 500) {
+          errorType = 'Server Error';
+          if (errorMessage.includes('Database not configured')) {
+            troubleshootingTips = [
+              'Database connection is not properly configured',
+              'Contact your system administrator',
+            ];
+          } else if (errorMessage.includes('Duplicate entry') || errorMessage.includes('UNIQUE constraint')) {
+            errorType = 'Duplicate Entry';
+            troubleshootingTips = [
+              'An operation with this ID or similar details already exists',
+              'Try using a different operation ID or check existing operations',
+            ];
+          } else if (errorMessage.includes('Foreign key constraint') || errorMessage.includes('FOREIGN KEY')) {
+            errorType = 'Reference Error';
+            troubleshootingTips = [
+              'The production order ID or station ID may not exist',
+              'Verify the production order and station IDs are valid',
+              'Check that the referenced records exist in the system',
+            ];
+          } else {
+            troubleshootingTips = [
+              'An unexpected error occurred on the server',
+              'Try again in a few moments',
+              'If the problem persists, contact support with the error details below',
+            ];
+          }
+        }
+        
+        notification.error({
+          message: `Failed to ${editingOperation ? 'Update' : 'Create'} Operation`,
+          description: (
+            <div>
+              <div style={{ marginBottom: '12px', color: '#262626' }}>
+                {errorMessage}
+              </div>
+              <div style={{ padding: '8px', backgroundColor: '#fff2f0', borderRadius: '4px', border: '1px solid #ffccc7', marginBottom: '12px' }}>
+                <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Error Details:</div>
+                <div style={{ fontSize: '13px', color: '#595959', lineHeight: '1.6' }}>
+                  <div><strong>Error Type:</strong> {errorType}</div>
+                  <div><strong>HTTP Status:</strong> {status}</div>
+                  {editingOperation && (
+                    <div><strong>Operation ID:</strong> {editingOperation.operationId}</div>
+                  )}
+                </div>
+              </div>
+              {troubleshootingTips.length > 0 && (
+                <div>
+                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Troubleshooting:</div>
+                  <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
+                    {troubleshootingTips.map((tip, index) => (
+                      <li key={index}>{tip}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          ),
+          placement: 'topRight',
+          duration: 0, // Don't auto-close
+          style: {
+            width: 500,
+          },
+        });
       }
-    } catch (error) {
-      message.error('Failed to save operation');
+    } catch (error: any) {
+      // Handle network errors or other exceptions
+      notification.error({
+        message: 'Failed to Save Operation',
+        description: (
+          <div>
+            <div style={{ marginBottom: '12px', color: '#262626' }}>
+              {error.message || 'An unexpected error occurred while saving the operation'}
+            </div>
+            <div style={{ padding: '8px', backgroundColor: '#fff2f0', borderRadius: '4px', border: '1px solid #ffccc7' }}>
+              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Possible Causes:</div>
+              <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
+                <li>Network connection issue - check your internet connection</li>
+                <li>Server is temporarily unavailable - try again in a few moments</li>
+                <li>Request timeout - the operation may have taken too long</li>
+              </ul>
+            </div>
+            <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
+              If this problem persists, please contact support.
+            </div>
+          </div>
+        ),
+        placement: 'topRight',
+        duration: 0, // Don't auto-close
+        style: {
+          width: 500,
+        },
+      });
     } finally {
       setLoading(false);
     }

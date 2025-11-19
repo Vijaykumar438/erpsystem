@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, AutoComplete } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, AutoComplete, notification } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -197,10 +197,151 @@ export default function CustomerOrdersPage() {
         setModalOpen(false);
         fetchOrders();
       } else {
-        message.error(data.message || 'Operation failed');
+        // Show detailed error notification
+        const status = response.status;
+        const errorMessage = data.message || 'Operation failed';
+        
+        // Check if this is a status change (approval/rejection)
+        const isStatusChange = editingOrder && values.status && editingOrder.status !== values.status;
+        const isApprovalRejection = isStatusChange && (values.status === 'approved' || values.status === 'rejected');
+        
+        let errorType = 'Unknown Error';
+        let troubleshootingTips: string[] = [];
+        
+        if (status === 400) {
+          errorType = 'Validation Error';
+          if (errorMessage.includes('Tenant ID')) {
+            troubleshootingTips = [
+              'Ensure you are logged in and have selected a tenant',
+              'Try refreshing the page and logging in again',
+            ];
+          } else {
+            troubleshootingTips = [
+              'Please check all required fields are filled correctly',
+              'Verify the data format matches the expected type',
+              isApprovalRejection && 'Ensure the order meets all requirements for approval/rejection',
+            ].filter(Boolean) as string[];
+          }
+        } else if (status === 404) {
+          errorType = 'Not Found';
+          troubleshootingTips = [
+            'The order may have been deleted by another user',
+            'Try refreshing the page to see the latest orders',
+            'Verify the order ID is correct',
+          ];
+        } else if (status === 500) {
+          errorType = 'Server Error';
+          if (errorMessage.includes('Database not configured')) {
+            troubleshootingTips = [
+              'Database connection is not properly configured',
+              'Contact your system administrator',
+            ];
+          } else if (errorMessage.includes('Duplicate entry') || errorMessage.includes('UNIQUE constraint')) {
+            errorType = 'Duplicate Entry';
+            troubleshootingTips = [
+              'An order with this ID or similar details already exists',
+              'Try using a different order ID or check existing orders',
+            ];
+          } else if (errorMessage.includes('Foreign key constraint') || errorMessage.includes('FOREIGN KEY')) {
+            errorType = 'Reference Error';
+            troubleshootingTips = [
+              'The product code or delivery location may not exist',
+              'Verify the product code and delivery location are valid',
+              'Check that the referenced records exist in the system',
+            ];
+          } else {
+            troubleshootingTips = [
+              'An unexpected error occurred on the server',
+              'Try again in a few moments',
+              isApprovalRejection && 'The order may not meet requirements for this status change',
+              'If the problem persists, contact support with the error details below',
+            ].filter(Boolean) as string[];
+          }
+        }
+        
+        notification.error({
+          message: isApprovalRejection 
+            ? `Failed to ${values.status === 'approved' ? 'Approve' : 'Reject'} Order`
+            : `Failed to ${editingOrder ? 'Update' : 'Create'} Order`,
+          description: (
+            <div>
+              <div style={{ marginBottom: '12px', color: '#262626' }}>
+                {errorMessage}
+              </div>
+              {isStatusChange && (
+                <div style={{ padding: '8px', backgroundColor: '#e6f7ff', borderRadius: '4px', border: '1px solid #91d5ff', marginBottom: '12px' }}>
+                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '4px' }}>Status Change:</div>
+                  <div style={{ fontSize: '13px', color: '#595959' }}>
+                    <div><strong>Previous Status:</strong> {editingOrder.status}</div>
+                    <div><strong>New Status:</strong> {values.status}</div>
+                  </div>
+                </div>
+              )}
+              <div style={{ padding: '8px', backgroundColor: '#fff2f0', borderRadius: '4px', border: '1px solid #ffccc7', marginBottom: '12px' }}>
+                <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Error Details:</div>
+                <div style={{ fontSize: '13px', color: '#595959', lineHeight: '1.6' }}>
+                  <div><strong>Error Type:</strong> {errorType}</div>
+                  <div><strong>HTTP Status:</strong> {status}</div>
+                  {editingOrder && (
+                    <div><strong>Order ID:</strong> {editingOrder.customerOrderId}</div>
+                  )}
+                  {values.customerName && (
+                    <div><strong>Customer:</strong> {values.customerName}</div>
+                  )}
+                </div>
+              </div>
+              {troubleshootingTips.length > 0 && (
+                <div>
+                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Troubleshooting:</div>
+                  <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
+                    {troubleshootingTips.map((tip, index) => (
+                      <li key={index}>{tip}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          ),
+          placement: 'topRight',
+          duration: 0, // Don't auto-close
+          style: {
+            width: 500,
+          },
+        });
       }
-    } catch (error) {
-      message.error('Failed to save order');
+    } catch (error: any) {
+      // Handle network errors or other exceptions
+      notification.error({
+        message: 'Failed to Save Order',
+        description: (
+          <div>
+            <div style={{ marginBottom: '12px', color: '#262626' }}>
+              {error.message || 'An unexpected error occurred while saving the order'}
+            </div>
+            <div style={{ padding: '8px', backgroundColor: '#fff2f0', borderRadius: '4px', border: '1px solid #ffccc7' }}>
+              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Possible Causes:</div>
+              <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
+                <li>Network connection issue - check your internet connection</li>
+                <li>Server is temporarily unavailable - try again in a few moments</li>
+                <li>Request timeout - the operation may have taken too long</li>
+              </ul>
+            </div>
+            {editingOrder && (
+              <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
+                <strong>Order ID:</strong> {editingOrder.customerOrderId}
+              </div>
+            )}
+            <div style={{ marginTop: '8px', fontSize: '12px', color: '#8c8c8c' }}>
+              If this problem persists, please contact support.
+            </div>
+          </div>
+        ),
+        placement: 'topRight',
+        duration: 0, // Don't auto-close
+        style: {
+          width: 500,
+        },
+      });
     } finally {
       setLoading(false);
     }

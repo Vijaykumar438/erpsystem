@@ -130,8 +130,22 @@ export async function POST(request: NextRequest) {
     );
 
     if (Array.isArray(existing) && existing.length > 0) {
+      const existingBOM = existing[0];
       return NextResponse.json(
-        { success: false, message: 'BOM item already exists for this product and material' },
+        { 
+          success: false, 
+          message: 'BOM item already exists for this product and material',
+          existingBOM: {
+            bomId: existingBOM.bom_id,
+            productCode: existingBOM.product_code,
+            materialCode: existingBOM.material_code,
+            quantityPerUnit: existingBOM.quantity_per_unit,
+            isActive: existingBOM.is_active === 1 || existingBOM.is_active === true,
+            effectiveDate: existingBOM.effective_date,
+            expiryDate: existingBOM.expiry_date,
+            recipeId: existingBOM.recipe_id,
+          },
+        },
         { status: 409 }
       );
     }
