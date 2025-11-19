@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, AutoComplete, notification } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, AutoComplete, notification, Spin } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -31,6 +31,9 @@ export default function CustomerOrdersPage() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<CustomerOrder | null>(null);
+  const [viewDetailsModalOpen, setViewDetailsModalOpen] = useState(false);
+  const [viewingOrder, setViewingOrder] = useState<CustomerOrder | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
@@ -359,12 +362,34 @@ export default function CustomerOrdersPage() {
     return colors[status] || 'default';
   };
 
+  const handleViewDetails = async (order: CustomerOrder) => {
+    setDetailLoading(true);
+    try {
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        return;
+      }
+      const response = await api.get(`/api/orders/customer-orders/${order.customerOrderId}?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        setViewingOrder(data.data);
+        setViewDetailsModalOpen(true);
+      } else {
+        message.error(data.message || 'Failed to load order details');
+      }
+    } catch (error) {
+      message.error('Failed to load order details');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const getActionMenuItems = (order: CustomerOrder): MenuProps['items'] => [
     {
       key: 'view',
       icon: <EyeOutlined />,
       label: 'View Details',
-      onClick: () => message.info('View details coming soon'),
+      onClick: () => handleViewDetails(order),
     },
     {
       key: 'edit',
@@ -698,6 +723,159 @@ export default function CustomerOrdersPage() {
             </Space>
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* View Details Modal */}
+      <Modal
+        title={`Customer Order Details - ${viewingOrder?.customerOrderId || ''}`}
+        open={viewDetailsModalOpen}
+        onCancel={() => {
+          setViewDetailsModalOpen(false);
+          setViewingOrder(null);
+        }}
+        footer={[
+          <Button key="close" onClick={() => {
+            setViewDetailsModalOpen(false);
+            setViewingOrder(null);
+          }}>
+            Close
+          </Button>,
+          viewingOrder && (viewingOrder.status !== 'completed' && viewingOrder.status !== 'cancelled') && (
+            <Button 
+              key="edit" 
+              type="primary" 
+              onClick={() => {
+                setViewDetailsModalOpen(false);
+                handleEdit(viewingOrder);
+              }}
+            >
+              Edit Order
+            </Button>
+          ),
+        ]}
+        width={800}
+      >
+        {detailLoading ? (
+          <div className="text-center py-8">
+            <Spin size="large" />
+          </div>
+        ) : viewingOrder ? (
+          <div className="space-y-6 mt-4">
+            {/* Basic Information */}
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Basic Information</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm text-gray-500">Customer Order ID</label>
+                  <p className="font-medium">{viewingOrder.customerOrderId}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Customer Name</label>
+                  <p className="font-medium">{viewingOrder.customerName}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Product Code</label>
+                  <p className="font-medium">{viewingOrder.productCode}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Product Name</label>
+                  <p className="font-medium">
+                    {products.find(p => p.productCode === viewingOrder.productCode)?.productName || '-'}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Status</label>
+                  <p>
+                    <Tag color={getStatusColor(viewingOrder.status)}>
+                      {viewingOrder.status.replace('_', ' ').toUpperCase()}
+                    </Tag>
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Order Details */}
+            <div className="border-t pt-4">
+              <h3 className="text-lg font-semibold mb-4">Order Details</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm text-gray-500">Order Date</label>
+                  <p className="font-medium">
+                    {dayjs(viewingOrder.orderDate).format('MMM DD, YYYY')}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Delivery Date</label>
+                  <p className="font-medium">
+                    {dayjs(viewingOrder.deliveryDate).format('MMM DD, YYYY')}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Delivery Location</label>
+                  <p className="font-medium">{viewingOrder.deliveryLocation}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Quantity</label>
+                  <p className="font-medium">{viewingOrder.quantity.toLocaleString()}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Price per Unit</label>
+                  <p className="font-medium">₹{viewingOrder.price.toLocaleString()}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Tax Amount</label>
+                  <p className="font-medium">₹{viewingOrder.tax.toLocaleString()}</p>
+                </div>
+                <div className="col-span-2">
+                  <label className="text-sm text-gray-500">Total Amount</label>
+                  <p className="font-medium text-lg text-blue-600">₹{viewingOrder.total.toLocaleString()}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Payment Information */}
+            <div className="border-t pt-4">
+              <h3 className="text-lg font-semibold mb-4">Payment Information</h3>
+              <div>
+                <label className="text-sm text-gray-500">Payment Terms</label>
+                <p className="font-medium">{viewingOrder.paymentTerms}</p>
+              </div>
+            </div>
+
+            {/* Internal Notes */}
+            {viewingOrder.internalNotes && (
+              <div className="border-t pt-4">
+                <h3 className="text-lg font-semibold mb-4">Internal Notes</h3>
+                <p className="text-gray-700 whitespace-pre-wrap">{viewingOrder.internalNotes}</p>
+              </div>
+            )}
+
+            {/* Audit Information */}
+            <div className="border-t pt-4">
+              <h3 className="text-lg font-semibold mb-4">Audit Information</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm text-gray-500">Created By</label>
+                  <p className="font-medium">{viewingOrder.createdBy}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Created At</label>
+                  <p className="font-medium">
+                    {dayjs(viewingOrder.createdAt).format('MMM DD, YYYY HH:mm')}
+                  </p>
+                </div>
+                {viewingOrder.lastUpdated && (
+                  <div>
+                    <label className="text-sm text-gray-500">Last Updated</label>
+                    <p className="font-medium">
+                      {dayjs(viewingOrder.lastUpdated).format('MMM DD, YYYY HH:mm')}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

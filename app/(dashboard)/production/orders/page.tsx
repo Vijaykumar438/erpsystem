@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, Progress, notification } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, Progress, notification, Spin } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -30,6 +30,9 @@ export default function ProductionOrdersPage() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<ProductionOrder | null>(null);
+  const [viewDetailsModalOpen, setViewDetailsModalOpen] = useState(false);
+  const [viewingOrder, setViewingOrder] = useState<ProductionOrder | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
@@ -237,13 +240,35 @@ export default function ProductionOrdersPage() {
     return colors[status] || 'default';
   };
 
+  const handleViewDetails = async (order: ProductionOrder) => {
+    setDetailLoading(true);
+    try {
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        return;
+      }
+      const response = await api.get(`/api/production/orders/${order.productionOrderId}?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        setViewingOrder(data.data);
+        setViewDetailsModalOpen(true);
+      } else {
+        message.error(data.message || 'Failed to load order details');
+      }
+    } catch (error) {
+      message.error('Failed to load order details');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const getActionMenuItems = (order: ProductionOrder): MenuProps['items'] => {
     const items: MenuProps['items'] = [
       {
         key: 'view',
         icon: <EyeOutlined />,
         label: 'View Details',
-        onClick: () => message.info('View details coming soon'),
+        onClick: () => handleViewDetails(order),
       },
       {
         key: 'edit',
@@ -657,6 +682,193 @@ export default function ProductionOrdersPage() {
             </Space>
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* View Details Modal */}
+      <Modal
+        title={`Production Order Details - ${viewingOrder?.productionOrderId || ''}`}
+        open={viewDetailsModalOpen}
+        onCancel={() => {
+          setViewDetailsModalOpen(false);
+          setViewingOrder(null);
+        }}
+        footer={[
+          <Button key="close" onClick={() => {
+            setViewDetailsModalOpen(false);
+            setViewingOrder(null);
+          }}>
+            Close
+          </Button>,
+          viewingOrder && (viewingOrder.status !== 'completed' && viewingOrder.status !== 'cancelled') && (
+            <Button 
+              key="edit" 
+              type="primary" 
+              onClick={() => {
+                setViewDetailsModalOpen(false);
+                handleEdit(viewingOrder);
+              }}
+            >
+              Edit Order
+            </Button>
+          ),
+        ]}
+        width={800}
+      >
+        {detailLoading ? (
+          <div className="text-center py-8">
+            <Spin size="large" />
+          </div>
+        ) : viewingOrder ? (
+          <div className="space-y-6 mt-4">
+            {/* Basic Information */}
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Basic Information</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm text-gray-500">Production Order ID</label>
+                  <p className="font-medium">{viewingOrder.productionOrderId}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Sales Order ID</label>
+                  <p className="font-medium">{viewingOrder.salesOrderId}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Product Code</label>
+                  <p className="font-medium">{viewingOrder.productCode}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Product Name</label>
+                  <p className="font-medium">
+                    {products.find(p => p.productCode === viewingOrder.productCode)?.productName || '-'}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Status</label>
+                  <p>
+                    <Tag color={getStatusColor(viewingOrder.status)}>
+                      {viewingOrder.status.replace('_', ' ').toUpperCase()}
+                    </Tag>
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Priority</label>
+                  <p>
+                    <Tag color={viewingOrder.priority === 'high' ? 'red' : viewingOrder.priority === 'normal' ? 'blue' : 'default'}>
+                      {viewingOrder.priority.toUpperCase()}
+                    </Tag>
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Production Metrics */}
+            <div className="border-t pt-4">
+              <h3 className="text-lg font-semibold mb-4">Production Metrics</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm text-gray-500">Planned Quantity</label>
+                  <p className="font-medium">{viewingOrder.plannedQty.toLocaleString()}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Produced Quantity</label>
+                  <p className="font-medium">{viewingOrder.producedQty.toLocaleString()}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Good Count</label>
+                  <p className="font-medium">{viewingOrder.goodCount.toLocaleString()}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Reject Count</label>
+                  <p className="font-medium">{viewingOrder.rejectCount.toLocaleString()}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">TACT Time</label>
+                  <p className="font-medium">{viewingOrder.tactTime}s</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Actual Cycle Time</label>
+                  <p className="font-medium">
+                    {viewingOrder.actualCycleTime ? `${viewingOrder.actualCycleTime}s` : '-'}
+                  </p>
+                </div>
+                <div className="col-span-2">
+                  <label className="text-sm text-gray-500 mb-2 block">Progress</label>
+                  <Progress 
+                    percent={Math.round((viewingOrder.producedQty / viewingOrder.plannedQty) * 100)} 
+                    status={viewingOrder.producedQty >= viewingOrder.plannedQty ? 'success' : 'active'}
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    {viewingOrder.producedQty} / {viewingOrder.plannedQty} units
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Schedule Information */}
+            <div className="border-t pt-4">
+              <h3 className="text-lg font-semibold mb-4">Schedule Information</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm text-gray-500">Start Date</label>
+                  <p className="font-medium">
+                    {dayjs(viewingOrder.startDate).format('MMM DD, YYYY HH:mm')}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">End Date</label>
+                  <p className="font-medium">
+                    {dayjs(viewingOrder.endDate).format('MMM DD, YYYY HH:mm')}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Production Line</label>
+                  <p className="font-medium">{viewingOrder.productionLine}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Shift ID</label>
+                  <p className="font-medium">{viewingOrder.shiftId || '-'}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Operator Name</label>
+                  <p className="font-medium">{viewingOrder.operatorName || '-'}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Notes */}
+            {viewingOrder.notes && (
+              <div className="border-t pt-4">
+                <h3 className="text-lg font-semibold mb-4">Production Notes</h3>
+                <p className="text-gray-700 whitespace-pre-wrap">{viewingOrder.notes}</p>
+              </div>
+            )}
+
+            {/* Audit Information */}
+            <div className="border-t pt-4">
+              <h3 className="text-lg font-semibold mb-4">Audit Information</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm text-gray-500">Created By</label>
+                  <p className="font-medium">{viewingOrder.createdBy}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Created At</label>
+                  <p className="font-medium">
+                    {dayjs(viewingOrder.createdAt).format('MMM DD, YYYY HH:mm')}
+                  </p>
+                </div>
+                {viewingOrder.lastUpdated && (
+                  <div>
+                    <label className="text-sm text-gray-500">Last Updated</label>
+                    <p className="font-medium">
+                      {dayjs(viewingOrder.lastUpdated).format('MMM DD, YYYY HH:mm')}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

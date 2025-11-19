@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, notification } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, notification, Spin } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -29,6 +29,9 @@ export default function ShippingPage() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingShipment, setEditingShipment] = useState<ShippingSchedule | null>(null);
+  const [viewDetailsModalOpen, setViewDetailsModalOpen] = useState(false);
+  const [viewingShipment, setViewingShipment] = useState<ShippingSchedule | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
@@ -370,13 +373,35 @@ export default function ShippingPage() {
     return colors[status] || 'default';
   };
 
+  const handleViewDetails = async (shipment: ShippingSchedule) => {
+    setDetailLoading(true);
+    try {
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        return;
+      }
+      const response = await api.get(`/api/orders/shipping/${shipment.shippingId}?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        setViewingShipment(data.data);
+        setViewDetailsModalOpen(true);
+      } else {
+        message.error(data.message || 'Failed to load shipment details');
+      }
+    } catch (error) {
+      message.error('Failed to load shipment details');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const getActionMenuItems = (shipment: ShippingSchedule): MenuProps['items'] => {
     const items: MenuProps['items'] = [
       {
         key: 'view',
         icon: <EyeOutlined />,
         label: 'View Details',
-        onClick: () => message.info('View details coming soon'),
+        onClick: () => handleViewDetails(shipment),
       },
       {
         key: 'edit',
@@ -727,6 +752,182 @@ export default function ShippingPage() {
             </Space>
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* View Details Modal */}
+      <Modal
+        title={`Shipping Schedule Details - ${viewingShipment?.shippingId || ''}`}
+        open={viewDetailsModalOpen}
+        onCancel={() => {
+          setViewDetailsModalOpen(false);
+          setViewingShipment(null);
+        }}
+        footer={[
+          <Button key="close" onClick={() => {
+            setViewDetailsModalOpen(false);
+            setViewingShipment(null);
+          }}>
+            Close
+          </Button>,
+          viewingShipment && (viewingShipment.status !== 'delivered' && viewingShipment.status !== 'pod_received') && (
+            <Button 
+              key="edit" 
+              type="primary" 
+              onClick={() => {
+                setViewDetailsModalOpen(false);
+                handleEdit(viewingShipment);
+              }}
+            >
+              Edit Shipment
+            </Button>
+          ),
+        ]}
+        width={800}
+      >
+        {detailLoading ? (
+          <div className="text-center py-8">
+            <Spin size="large" />
+          </div>
+        ) : viewingShipment ? (
+          <div className="space-y-6 mt-4">
+            {/* Basic Information */}
+            <div>
+              <h3 className="text-lg font-semibold mb-4">Basic Information</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm text-gray-500">Shipping ID</label>
+                  <p className="font-medium">{viewingShipment.shippingId}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Sales Order ID</label>
+                  <p className="font-medium">{viewingShipment.salesOrderId}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Customer Order ID</label>
+                  <p className="font-medium">{viewingShipment.customerOrderId}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Status</label>
+                  <p>
+                    <Tag color={getStatusColor(viewingShipment.status)}>
+                      {viewingShipment.status.replace('_', ' ').toUpperCase()}
+                    </Tag>
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Shipping Details */}
+            <div className="border-t pt-4">
+              <h3 className="text-lg font-semibold mb-4">Shipping Details</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm text-gray-500">Dispatch Date</label>
+                  <p className="font-medium">
+                    {dayjs(viewingShipment.dispatchDate).format('MMM DD, YYYY')}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Expected Delivery Date</label>
+                  <p className="font-medium">
+                    {viewingShipment.expectedDeliveryDate 
+                      ? dayjs(viewingShipment.expectedDeliveryDate).format('MMM DD, YYYY')
+                      : '-'}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Destination</label>
+                  <p className="font-medium">{viewingShipment.destination}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Quantity</label>
+                  <p className="font-medium">{viewingShipment.quantity.toLocaleString()}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Vehicle & Driver Information */}
+            {(viewingShipment.vehicleNumber || viewingShipment.driverName || viewingShipment.driverContact) && (
+              <div className="border-t pt-4">
+                <h3 className="text-lg font-semibold mb-4">Vehicle & Driver Information</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  {viewingShipment.vehicleNumber && (
+                    <div>
+                      <label className="text-sm text-gray-500">Vehicle Number</label>
+                      <p className="font-medium">{viewingShipment.vehicleNumber}</p>
+                    </div>
+                  )}
+                  {viewingShipment.driverName && (
+                    <div>
+                      <label className="text-sm text-gray-500">Driver Name</label>
+                      <p className="font-medium">{viewingShipment.driverName}</p>
+                    </div>
+                  )}
+                  {viewingShipment.driverContact && (
+                    <div>
+                      <label className="text-sm text-gray-500">Driver Contact</label>
+                      <p className="font-medium">{viewingShipment.driverContact}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Bottle IDs */}
+            {viewingShipment.bottleIdsShipped && (
+              <div className="border-t pt-4">
+                <h3 className="text-lg font-semibold mb-4">Bottle IDs Shipped</h3>
+                <div className="max-h-40 overflow-y-auto">
+                  <p className="text-sm text-gray-700 font-mono break-words">
+                    {Array.isArray(viewingShipment.bottleIdsShipped) 
+                      ? viewingShipment.bottleIdsShipped.join(', ')
+                      : viewingShipment.bottleIdsShipped}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Timeline Information */}
+            <div className="border-t pt-4">
+              <h3 className="text-lg font-semibold mb-4">Timeline</h3>
+              <div className="grid grid-cols-2 gap-4">
+                {viewingShipment.dispatchedAt && (
+                  <div>
+                    <label className="text-sm text-gray-500">Dispatched At</label>
+                    <p className="font-medium">
+                      {dayjs(viewingShipment.dispatchedAt).format('MMM DD, YYYY HH:mm')}
+                    </p>
+                  </div>
+                )}
+                {viewingShipment.deliveredAt && (
+                  <div>
+                    <label className="text-sm text-gray-500">Delivered At</label>
+                    <p className="font-medium">
+                      {dayjs(viewingShipment.deliveredAt).format('MMM DD, YYYY HH:mm')}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Audit Information */}
+            <div className="border-t pt-4">
+              <h3 className="text-lg font-semibold mb-4">Audit Information</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm text-gray-500">Created By</label>
+                  <p className="font-medium">{viewingShipment.createdBy}</p>
+                </div>
+                <div>
+                  <label className="text-sm text-gray-500">Created At</label>
+                  <p className="font-medium">
+                    {dayjs(viewingShipment.createdAt).format('MMM DD, YYYY HH:mm')}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

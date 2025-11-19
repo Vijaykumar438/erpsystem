@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Form, Input, Select, Button, Switch, Divider, message } from 'antd';
+import { Card, Form, Input, Select, Button, Switch, Divider, message, Spin } from 'antd';
 import {
   SaveOutlined,
   BellOutlined,
@@ -9,38 +9,90 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 export default function SettingsPage() {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(true);
   const { session } = useAuthStore();
+  const { tenantId, isLoading: tenantLoading } = useTenantId();
 
   useEffect(() => {
-    // Load settings
-    form.setFieldsValue({
-      companyName: session?.user?.tenantName || 'Wondersys',
-      timezone: 'Asia/Kolkata',
-      dateFormat: 'DD/MM/YYYY',
-      currency: 'INR',
-      notifications: true,
-      emailNotifications: true,
-      lowStockAlerts: true,
-      productionAlerts: true,
-    });
-  }, [session, form]);
+    if (!tenantLoading && tenantId) {
+      fetchSettings();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
+
+  const fetchSettings = async () => {
+    if (!tenantId) return;
+    setFetching(true);
+    try {
+      const response = await api.get(`/api/settings?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        form.setFieldsValue(data.data);
+      } else {
+        // Fallback to defaults
+        form.setFieldsValue({
+          companyName: session?.user?.tenantName || 'Wondersys',
+          timezone: 'Asia/Kolkata',
+          dateFormat: 'DD/MM/YYYY',
+          currency: 'INR',
+          notifications: true,
+          emailNotifications: true,
+          lowStockAlerts: true,
+          productionAlerts: true,
+        });
+      }
+    } catch (error) {
+      console.error('Failed to load settings:', error);
+      // Fallback to defaults
+      form.setFieldsValue({
+        companyName: session?.user?.tenantName || 'Wondersys',
+        timezone: 'Asia/Kolkata',
+        dateFormat: 'DD/MM/YYYY',
+        currency: 'INR',
+        notifications: true,
+        emailNotifications: true,
+        lowStockAlerts: true,
+        productionAlerts: true,
+      });
+    } finally {
+      setFetching(false);
+    }
+  };
 
   const handleSave = async (values: any) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
     setLoading(true);
     try {
-      // Mock save
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      message.success('Settings saved successfully');
+      const response = await api.post(`/api/settings?tenantId=${tenantId}`, values);
+      const data = await response.json();
+      if (data.success) {
+        message.success('Settings saved successfully');
+      } else {
+        message.error(data.message || 'Failed to save settings');
+      }
     } catch (error) {
       message.error('Failed to save settings');
     } finally {
       setLoading(false);
     }
   };
+
+  if (fetching) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" />
+      </div>
+    );
+  }
 
   return (
     <div>

@@ -157,9 +157,9 @@ export default function LoginPage() {
           <Form.Item>
             <div className="flex justify-between items-center">
               <Checkbox>Remember me</Checkbox>
-              <a href="#" className="text-blue-600 hover:text-blue-700">
-                Forgot Password?
-              </a>
+              <span className="text-gray-500 text-sm">
+                Forgot Password? Contact your administrator
+              </span>
             </div>
           </Form.Item>
 
