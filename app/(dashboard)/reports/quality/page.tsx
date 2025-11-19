@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, DatePicker, Row, Col, Statistic, Button, Select } from 'antd';
+import { Card, Row, Col, Statistic, Button, Select } from 'antd';
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -14,12 +14,12 @@ import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import QualityReportTutorial from '@/components/tutorial/QualityReportTutorial';
 
-const { RangePicker } = DatePicker;
 
 export default function QualityReportPage() {
   const [inspections, setInspections] = useState<Quality[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedQCPoints, setSelectedQCPoints] = useState<string[]>([]);
+  const [isInitialized, setIsInitialized] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
 
@@ -33,9 +33,9 @@ export default function QualityReportPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId, tenantLoading, isTutorialMode]);
 
-  // Initialize selected QC points with top 10 most recent
+  // Initialize selected QC points with top 10 most recent (only once on first load)
   useEffect(() => {
-    if (inspections.length > 0 && selectedQCPoints.length === 0) {
+    if (inspections.length > 0 && !isInitialized) {
       // Sort by inspectionDate DESC (most recent first)
       const sortedInspections = [...inspections].sort((a, b) => 
         new Date(b.inspectionDate).getTime() - new Date(a.inspectionDate).getTime()
@@ -43,8 +43,9 @@ export default function QualityReportPage() {
       // Take top 10 qualityIds
       const top10QualityIds = sortedInspections.slice(0, 10).map(insp => insp.qualityId);
       setSelectedQCPoints(top10QualityIds);
+      setIsInitialized(true);
     }
-  }, [inspections, selectedQCPoints.length]);
+  }, [inspections, isInitialized]);
 
   const fetchInspections = async () => {
     if (!tenantId) return;
@@ -129,9 +130,6 @@ export default function QualityReportPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Quality Report</h1>
-        <div className="flex gap-3">
-          <RangePicker />
-        </div>
       </div>
 
       {/* Summary Metrics */}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, DatePicker, Row, Col, Statistic, Button, Select } from 'antd';
+import { Card, Row, Col, Statistic, Button, Select } from 'antd';
 import {
   ThunderboltOutlined,
   ClockCircleOutlined,
@@ -15,7 +15,6 @@ import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import OEEReportTutorial from '@/components/tutorial/OEEReportTutorial';
 
-const { RangePicker } = DatePicker;
 
 export default function OEEReportPage() {
   const [oeeData, setOeeData] = useState<OEE[]>([]);

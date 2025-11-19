@@ -49,8 +49,14 @@ export default function InventoryReportPage() {
 
   // Calculate metrics
   const totalItems = inventory.length;
-  const lowStockItems = inventory.filter(i => i.availableQty < i.reorderLevel).length;
+  // Critical items: availableQty < (reorderLevel * 0.5)
   const criticalItems = inventory.filter(i => i.availableQty < (i.reorderLevel * 0.5)).length;
+  // Low stock items: availableQty < reorderLevel BUT >= (reorderLevel * 0.5) - excludes critical
+  const lowStockItems = inventory.filter(i => {
+    const isLow = i.availableQty < i.reorderLevel;
+    const isCritical = i.availableQty < (i.reorderLevel * 0.5);
+    return isLow && !isCritical; // Low but not critical
+  }).length;
   const totalValue = inventory.reduce((sum, i) => sum + ((i.costPerUnit || 0) * i.availableQty), 0);
 
   // Stock by category - dynamically calculate from actual inventory data

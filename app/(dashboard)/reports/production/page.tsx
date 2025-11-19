@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Select, DatePicker, Row, Col, Statistic, Button } from 'antd';
+import { Card, Select, Row, Col, Statistic, Button } from 'antd';
 import {
   CheckCircleOutlined,
   SyncOutlined,
@@ -15,7 +15,6 @@ import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import ProductionReportTutorial from '@/components/tutorial/ProductionReportTutorial';
 
-const { RangePicker } = DatePicker;
 
 export default function ProductionReportPage() {
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
@@ -166,7 +165,6 @@ export default function ProductionReportPage() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Production Report</h1>
         <div className="flex gap-3">
-          <RangePicker />
           <Select
             defaultValue="all"
             style={{ width: 150 }}
