@@ -193,7 +193,7 @@ function UserManagementContent() {
                   <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
                     <li>Use a different email address</li>
                     <li>Check if the user already exists in the system</li>
-                    <li>If updating, ensure you're editing the correct user</li>
+                    <li>If updating, ensure you&apos;re editing the correct user</li>
                     <li>Contact system administrator if you believe this is an error</li>
                   </ul>
                 </div>
