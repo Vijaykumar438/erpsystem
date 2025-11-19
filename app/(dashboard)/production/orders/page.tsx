@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, Progress } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, Progress, notification } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -92,6 +92,39 @@ export default function ProductionOrdersPage() {
     } catch (error) {
       console.error('Failed to load sales orders');
     }
+  };
+
+  const showMaterialShortageNotification = (shortMaterials: any[]) => {
+    const materialList = shortMaterials.map((mat: any, index: number) => (
+      <div key={index} style={{ marginBottom: '8px', padding: '4px 0', borderBottom: index < shortMaterials.length - 1 ? '1px solid #f0f0f0' : 'none' }}>
+        <div style={{ fontWeight: 500, color: '#262626' }}>{mat.materialCode}</div>
+        <div style={{ fontSize: '12px', color: '#8c8c8c', marginTop: '2px' }}>
+          Material Order: {mat.materialOrderId}
+        </div>
+        <div style={{ fontSize: '12px', color: '#ff4d4f', marginTop: '2px' }}>
+          Shortage Quantity: {mat.shortageQty.toLocaleString()}
+        </div>
+      </div>
+    ));
+
+    notification.error({
+      message: 'Shortage in Materials Detected',
+      description: (
+        <div>
+          <div style={{ marginBottom: '12px', color: '#262626' }}>
+            Cannot start production due to material shortages. Please resolve the following material shortages:
+          </div>
+          <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+            {materialList}
+          </div>
+        </div>
+      ),
+      placement: 'topRight',
+      duration: 0, // Don't auto-close
+      style: {
+        width: 500,
+      },
+    });
   };
 
   const handleAdd = () => {
@@ -237,14 +270,23 @@ export default function ProductionOrdersPage() {
               status: 'in_progress',
               tenantId,
             });
+            
             const data = await response.json();
+            
             if (data.success) {
               message.success('Production started');
               fetchOrders();
             } else {
-              message.error(data.message || 'Failed to start production');
+              // Check if this is a material shortage error (status 400 with PRODUCTION_BLOCKED)
+              if ((response.status === 400 || !response.ok) && data.error === 'PRODUCTION_BLOCKED' && data.shortMaterials && data.shortMaterials.length > 0) {
+                showMaterialShortageNotification(data.shortMaterials);
+              } else {
+                message.error(data.message || 'Failed to start production');
+              }
             }
-          } catch (error) {
+          } catch (error: any) {
+            // Handle network errors or JSON parsing errors
+            console.error('Error starting production:', error);
             message.error('Failed to start production');
           }
         },
