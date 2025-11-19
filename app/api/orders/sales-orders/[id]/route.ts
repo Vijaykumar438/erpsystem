@@ -83,7 +83,8 @@ export async function PUT(
       return unauthorizedResponse();
     }
 
-    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    const body = await request.json();
+    const tenantId = body.tenantId || user.tenantId || request.nextUrl.searchParams.get('tenantId');
     if (!tenantId) {
       return NextResponse.json({
         success: false,
@@ -101,8 +102,6 @@ export async function PUT(
         message: 'Database not configured',
       }, { status: 500 });
     }
-
-    const body = await request.json();
     const config = await getTenantDbConfig(tenantId);
     connection = await mysql.createConnection({
       host: config.dbHost,

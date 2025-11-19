@@ -81,7 +81,7 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const tenantId = body.tenantId || user.tenantId;
+    const tenantId = body.tenantId || user.tenantId || request.nextUrl.searchParams.get('tenantId');
 
     if (!tenantId) {
       return NextResponse.json({
