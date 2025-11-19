@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapBOMResponse } from '@/lib/utils/data-mapper';
+import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -217,6 +218,18 @@ export async function POST(request: NextRequest) {
       'SELECT * FROM bom WHERE product_code = ? AND material_code = ?',
       [body.productCode, body.materialCode]
     );
+
+    // Log audit event
+    await logAuditEvent({
+      tenantId,
+      userEmail: createdBy || user.email,
+      action: 'CREATE',
+      entityType: 'BOM',
+      entityId: `${body.productCode}-${body.materialCode}`,
+      newValue: serializeForAudit(newBOM[0]),
+      ipAddress: getIpAddress(request),
+      userAgent: getUserAgent(request),
+    });
 
     return NextResponse.json({
       success: true,

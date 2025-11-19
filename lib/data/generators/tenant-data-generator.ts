@@ -1,0 +1,213 @@
+// Main Tenant Data Generator
+// Orchestrates generation of all data for a tenant
+
+import mysql from 'mysql2/promise';
+import { ProductGenerator } from './product-generator';
+import { MaterialGenerator } from './material-generator';
+import { BOMGenerator } from './bom-generator';
+import { CustomerOrderGenerator } from './customer-order-generator';
+import { SalesOrderGenerator } from './sales-order-generator';
+import { ProductionOrderGenerator } from './production-order-generator';
+import { MaterialOrderGenerator } from './material-order-generator';
+import { QualityGenerator } from './quality-generator';
+import { ShippingGenerator } from './shipping-generator';
+import { OEEGenerator } from './oee-generator';
+import { SPCGenerator } from './spc-generator';
+import { OperationsGenerator } from './operations-generator';
+import { MaintenanceGenerator } from './maintenance-generator';
+import { SOPGenerator } from './sop-generator';
+import { TraceabilityGenerator } from './traceability-generator';
+import { UserGenerator } from './user-generator';
+
+export interface GenerationResult {
+  products: number;
+  materials: number;
+  bom: number;
+  customerOrders: number;
+  salesOrders: number;
+  productionOrders: number;
+  materialOrders: number;
+  qualityInspections: number;
+  shippingSchedules: number;
+  oeeRecords: number;
+  spcRecords: number;
+  operations: number;
+  maintenance: number;
+  sops: number;
+  traceability: number;
+  users: number;
+  total: number;
+}
+
+export class TenantDataGenerator {
+  private connection: mysql.Connection;
+  private tenantId: string;
+  private generators: {
+    products: ProductGenerator;
+    materials: MaterialGenerator;
+    bom: BOMGenerator;
+    customerOrders: CustomerOrderGenerator;
+    salesOrders: SalesOrderGenerator;
+    productionOrders: ProductionOrderGenerator;
+    materialOrders: MaterialOrderGenerator;
+    quality: QualityGenerator;
+    shipping: ShippingGenerator;
+    oee: OEEGenerator;
+    spc: SPCGenerator;
+    operations: OperationsGenerator;
+    maintenance: MaintenanceGenerator;
+    sops: SOPGenerator;
+    traceability: TraceabilityGenerator;
+    users: UserGenerator;
+  };
+
+  constructor(connection: mysql.Connection, tenantId: string) {
+    this.connection = connection;
+    this.tenantId = tenantId;
+
+    // Initialize all generators
+    this.generators = {
+      products: new ProductGenerator(connection, tenantId),
+      materials: new MaterialGenerator(connection, tenantId),
+      bom: new BOMGenerator(connection, tenantId),
+      customerOrders: new CustomerOrderGenerator(connection, tenantId),
+      salesOrders: new SalesOrderGenerator(connection, tenantId),
+      productionOrders: new ProductionOrderGenerator(connection, tenantId),
+      materialOrders: new MaterialOrderGenerator(connection, tenantId),
+      quality: new QualityGenerator(connection, tenantId),
+      shipping: new ShippingGenerator(connection, tenantId),
+      oee: new OEEGenerator(connection, tenantId),
+      spc: new SPCGenerator(connection, tenantId),
+      operations: new OperationsGenerator(connection, tenantId),
+      maintenance: new MaintenanceGenerator(connection, tenantId),
+      sops: new SOPGenerator(connection, tenantId),
+      traceability: new TraceabilityGenerator(connection, tenantId),
+      users: new UserGenerator(connection, tenantId),
+    };
+  }
+
+  /**
+   * Clear all existing data from tenant database
+   */
+  async clearAllData(): Promise<void> {
+    const tables = [
+      'audit_log',
+      'bottle_traceability',
+      'spc',
+      'oee',
+      'operations',
+      'quality_inspections',
+      'shipping_schedules',
+      'material_orders',
+      'production_orders',
+      'sales_orders',
+      'customer_orders',
+      'bom',
+      'inventory',
+      'products',
+      'maintenance',
+      'sop_library',
+      'delivery_locations',
+      'dashboard',
+      'scada_data',
+    ];
+
+    for (const table of tables) {
+      try {
+        await this.connection.execute(`DELETE FROM ${table}`);
+      } catch (error: any) {
+        console.warn(`Could not clear table ${table}:`, error.message);
+      }
+    }
+  }
+
+  /**
+   * Generate all data for the tenant
+   */
+  async generateAllData(): Promise<GenerationResult> {
+    const result: GenerationResult = {
+      products: 0,
+      materials: 0,
+      bom: 0,
+      customerOrders: 0,
+      salesOrders: 0,
+      productionOrders: 0,
+      materialOrders: 0,
+      qualityInspections: 0,
+      shippingSchedules: 0,
+      oeeRecords: 0,
+      spcRecords: 0,
+      operations: 0,
+      maintenance: 0,
+      sops: 0,
+      traceability: 0,
+      users: 0,
+      total: 0,
+    };
+
+    try {
+      // Step 1: Generate users first (needed for audit logs)
+      console.log('Generating users...');
+      result.users = await this.generators.users.generate();
+
+      // Step 2: Generate master data
+      console.log('Generating products...');
+      result.products = await this.generators.products.generate();
+
+      console.log('Generating materials...');
+      result.materials = await this.generators.materials.generate();
+
+      console.log('Generating BOM...');
+      result.bom = await this.generators.bom.generate();
+
+      // Step 3: Generate orders (in sequence to maintain relationships)
+      console.log('Generating customer orders...');
+      result.customerOrders = await this.generators.customerOrders.generate();
+
+      console.log('Generating sales orders...');
+      result.salesOrders = await this.generators.salesOrders.generate();
+
+      console.log('Generating production orders...');
+      result.productionOrders = await this.generators.productionOrders.generate();
+
+      console.log('Generating material orders...');
+      result.materialOrders = await this.generators.materialOrders.generate();
+
+      // Step 4: Generate production-related data
+      console.log('Generating quality inspections...');
+      result.qualityInspections = await this.generators.quality.generate();
+
+      console.log('Generating shipping schedules...');
+      result.shippingSchedules = await this.generators.shipping.generate();
+
+      console.log('Generating OEE records...');
+      result.oeeRecords = await this.generators.oee.generate();
+
+      console.log('Generating SPC records...');
+      result.spcRecords = await this.generators.spc.generate();
+
+      console.log('Generating operations...');
+      result.operations = await this.generators.operations.generate();
+
+      console.log('Generating traceability...');
+      result.traceability = await this.generators.traceability.generate();
+
+      // Step 5: Generate other data
+      console.log('Generating maintenance...');
+      result.maintenance = await this.generators.maintenance.generate();
+
+      console.log('Generating SOPs...');
+      result.sops = await this.generators.sops.generate();
+
+      // Calculate total
+      result.total = Object.values(result).reduce((sum, val) => sum + (typeof val === 'number' ? val : 0), 0);
+
+      console.log('Data generation completed:', result);
+      return result;
+    } catch (error: any) {
+      console.error('Error generating data:', error);
+      throw error;
+    }
+  }
+}
+

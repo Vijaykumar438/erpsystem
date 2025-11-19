@@ -1,0 +1,148 @@
+// Customer Order Generator
+// Generates customer orders over 6 months
+
+import mysql from 'mysql2/promise';
+import { BaseGenerator } from './base-generator';
+
+export class CustomerOrderGenerator extends BaseGenerator {
+  private customerNames: string[] = [];
+  private productCodes: string[] = [];
+  private deliveryLocations: string[] = [];
+
+  async generate(): Promise<number> {
+    // Get products
+    const [products]: any = await this.connection.execute('SELECT product_code, standard_price FROM products');
+    this.productCodes = products.map((p: any) => p.product_code);
+    const productPrices: Record<string, number> = {};
+    products.forEach((p: any) => {
+      productPrices[p.product_code] = parseFloat(p.standard_price) || 100;
+    });
+
+    if (this.productCodes.length === 0) {
+      return 0;
+    }
+
+    // Generate unique customer names
+    const customerPrefixes = ['ABC', 'XYZ', 'Global', 'Premium', 'Elite', 'Prime', 'Super', 'Mega'];
+    const customerSuffixes = ['Corp', 'Industries', 'Ltd', 'Inc', 'Group', 'Solutions', 'Enterprises'];
+    for (let i = 1; i <= 15; i++) {
+      const prefix = this.randomElement(customerPrefixes);
+      const suffix = this.randomElement(customerSuffixes);
+      this.customerNames.push(`${prefix} ${suffix} ${i}`);
+    }
+
+    // Generate delivery locations
+    const cities = ['Mumbai', 'Delhi', 'Bangalore', 'Chennai', 'Kolkata', 'Hyderabad', 'Pune', 'Ahmedabad'];
+    const states = ['Maharashtra', 'Karnataka', 'Tamil Nadu', 'West Bengal', 'Gujarat', 'Telangana'];
+    for (let i = 0; i < 20; i++) {
+      const city = this.randomElement(cities);
+      const state = this.randomElement(states);
+      const address = `${this.randomInt(1, 999)} ${this.randomElement(['Street', 'Road', 'Avenue', 'Lane'])}`;
+      this.deliveryLocations.push(`${address}, ${city}, ${state} ${this.randomInt(100000, 999999)}`);
+    }
+
+    // Generate 60-80 customer orders over 6 months
+    const orderCount = this.randomInt(60, 80);
+    const statusDistribution = [
+      { status: 'completed', weight: 60 },
+      { status: 'submitted', weight: 25 },
+      { status: 'draft', weight: 10 },
+      { status: 'cancelled', weight: 5 },
+    ];
+
+    let count = 0;
+    for (let i = 1; i <= orderCount; i++) {
+      try {
+        const orderDate = this.randomDateInPast(6);
+        const deliveryDate = new Date(orderDate);
+        deliveryDate.setDate(deliveryDate.getDate() + this.randomInt(7, 30));
+
+        const productCode = this.randomElement(this.productCodes);
+        const quantity = this.randomInt(100, 5000);
+        const price = productPrices[productCode] || 100;
+        const subtotal = price * quantity;
+        const tax = subtotal * 0.18; // 18% GST
+        const total = subtotal + tax;
+
+        // Select status based on distribution
+        const status = this.selectByWeight(statusDistribution);
+
+        const customerOrderId = `CO-${this.tenantId}-${String(i).padStart(3, '0')}`;
+        const customerName = this.randomElement(this.customerNames);
+        const deliveryLocation = this.randomElement(this.deliveryLocations);
+        const paymentTerms = this.randomElement([
+          'Net 30',
+          'Net 45',
+          'Net 60',
+          'COD',
+          'Advance 50%, Balance on Delivery',
+        ]);
+        const internalNotes = this.randomBoolean() ? `Order notes for ${customerName}` : null;
+        const userEmail = await this.getRandomUserEmail();
+
+        // Check if order exists
+        const [existing]: any = await this.connection.execute(
+          'SELECT * FROM customer_orders WHERE customer_order_id = ?',
+          [customerOrderId]
+        );
+
+        if (existing.length === 0) {
+          await this.connection.execute(
+            `INSERT INTO customer_orders (
+              customer_order_id, customer_name, order_date, delivery_date,
+              delivery_location, product_code, quantity, price, tax, total,
+              payment_terms, internal_notes, status, created_by
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              customerOrderId,
+              customerName,
+              this.formatDateTime(orderDate),
+              this.formatDateTime(deliveryDate),
+              deliveryLocation,
+              productCode,
+              quantity,
+              price,
+              tax,
+              total,
+              paymentTerms,
+              internalNotes,
+              status,
+              userEmail,
+            ]
+          );
+
+          // Add delivery location if not exists
+          try {
+            await this.connection.execute(
+              `INSERT INTO delivery_locations (location, usage_count)
+               VALUES (?, 1)
+               ON DUPLICATE KEY UPDATE usage_count = usage_count + 1`,
+              [deliveryLocation]
+            );
+          } catch (error) {
+            // Ignore duplicate location errors
+          }
+
+          count++;
+        }
+      } catch (error: any) {
+        console.warn(`Could not create customer order ${i}:`, error.message);
+      }
+    }
+
+    return count;
+  }
+
+  private selectByWeight<T extends { weight: number }>(items: T[]): string {
+    const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
+    let random = Math.random() * totalWeight;
+    for (const item of items) {
+      random -= item.weight;
+      if (random <= 0) {
+        return (item as any).status;
+      }
+    }
+    return items[0].status as any;
+  }
+}
+

@@ -5,67 +5,38 @@ import { Table, DatePicker, Select, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { AuditLog } from '@/lib/types';
+import { useTenantId } from '@/lib/hooks/useTenantId';
+import { api } from '@/lib/utils/api-client';
 
 const { RangePicker } = DatePicker;
 
 export default function AuditLogPage() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(false);
+  const { tenantId, isLoading: tenantLoading } = useTenantId();
 
   useEffect(() => {
-    fetchLogs();
-  }, []);
+    if (!tenantLoading && tenantId) {
+      fetchLogs();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, tenantLoading]);
 
   const fetchLogs = async () => {
+    if (!tenantId) return;
+    
     setLoading(true);
     try {
-      // Generate mock audit logs
-      const mockLogs: AuditLog[] = [
-        {
-          auditId: 1,
-          userEmail: 'admin@acmeplastics.com',
-          action: 'CREATE',
-          entityType: 'CustomerOrder',
-          entityId: 'CO-005',
-          newValue: 'Created new customer order',
-          ipAddress: '192.168.1.100',
-          timestamp: '2024-11-17T10:00:00Z',
-        },
-        {
-          auditId: 2,
-          userEmail: 'operator1@acmeplastics.com',
-          action: 'UPDATE',
-          entityType: 'ProductionOrder',
-          entityId: 'PO-002',
-          oldValue: 'Status: scheduled',
-          newValue: 'Status: in_progress',
-          ipAddress: '192.168.1.101',
-          timestamp: '2024-11-17T09:30:00Z',
-        },
-        {
-          auditId: 3,
-          userEmail: 'admin@acmeplastics.com',
-          action: 'DELETE',
-          entityType: 'Tenant',
-          entityId: 'TNT-003',
-          oldValue: 'Deleted tenant TestCorp',
-          ipAddress: '192.168.1.100',
-          timestamp: '2024-11-16T15:20:00Z',
-        },
-        {
-          auditId: 4,
-          userEmail: 'operator2@acmeplastics.com',
-          action: 'CREATE',
-          entityType: 'Quality',
-          entityId: 'QC-002',
-          newValue: 'Quality inspection completed',
-          ipAddress: '192.168.1.102',
-          timestamp: '2024-11-17T10:15:00Z',
-        },
-      ];
-      setLogs(mockLogs);
+      const response = await api.get(`/api/audit-log?tenantId=${tenantId}&limit=100`);
+      const data = await response.json();
+      
+      if (data.success) {
+        setLogs(data.data || []);
+      } else {
+        console.error('Failed to load audit logs:', data.message);
+      }
     } catch (error) {
-      console.error('Failed to load audit logs');
+      console.error('Failed to load audit logs:', error);
     } finally {
       setLoading(false);
     }

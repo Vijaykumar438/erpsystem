@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapQualityInspectionResponse } from '@/lib/utils/data-mapper';
+import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -176,6 +177,18 @@ export async function POST(request: NextRequest) {
     const [newInspection]: any = await connection.execute(
       'SELECT * FROM quality_inspections ORDER BY created_at DESC LIMIT 1'
     );
+
+    // Log audit event
+    await logAuditEvent({
+      tenantId,
+      userEmail: createdBy || user.email,
+      action: 'CREATE',
+      entityType: 'QualityInspection',
+      entityId: qualityId,
+      newValue: serializeForAudit(newInspection[0]),
+      ipAddress: getIpAddress(request),
+      userAgent: getUserAgent(request),
+    });
 
     return NextResponse.json({
       success: true,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapInventoryResponse } from '@/lib/utils/data-mapper';
+import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import mysql from 'mysql2/promise';
 
 export async function GET(
@@ -111,6 +112,19 @@ export async function PUT(
       database: config.dbName,
       connectTimeout: 30000,
     });
+
+    // Get current inventory for audit log
+    const [current]: any = await connection.execute(
+      'SELECT * FROM inventory WHERE material_code = ?',
+      [params.id]
+    );
+
+    if (current.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Material not found' },
+        { status: 404 }
+      );
+    }
 
     // Calculate low_stock_flag and shortage_qty
     const availableQty = body.availableQty !== undefined ? body.availableQty : 0;
@@ -224,6 +238,19 @@ export async function PUT(
       'SELECT * FROM inventory WHERE material_code = ?',
       [params.id]
     );
+
+    // Log audit event
+    await logAuditEvent({
+      tenantId,
+      userEmail: body.updatedBy || user.email,
+      action: 'UPDATE',
+      entityType: 'Inventory',
+      entityId: params.id,
+      oldValue: serializeForAudit(current[0]),
+      newValue: serializeForAudit(updated[0]),
+      ipAddress: getIpAddress(request),
+      userAgent: getUserAgent(request),
+    });
 
     return NextResponse.json({
       success: true,

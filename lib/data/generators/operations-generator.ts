@@ -1,0 +1,90 @@
+// Operations Generator
+// Generates production operations records
+
+import mysql from 'mysql2/promise';
+import { BaseGenerator } from './base-generator';
+
+export class OperationsGenerator extends BaseGenerator {
+  async generate(): Promise<number> {
+    // Get production orders
+    const [productionOrders]: any = await this.connection.execute(
+      `SELECT production_order_id, tact_time, actual_cycle_time, production_line
+       FROM production_orders
+       WHERE status IN ('completed', 'in_progress')`
+    );
+
+    if (productionOrders.length === 0) {
+      return 0;
+    }
+
+    // Generate 60-80 operation records
+    const operationCount = Math.min(this.randomInt(60, 80), productionOrders.length);
+    const selectedOrders = this.shuffleArray([...productionOrders]).slice(0, operationCount);
+
+    const stations = ['Station 1', 'Station 2', 'Station 3', 'Molding', 'Assembly', 'Packaging'];
+    const operators = ['Operator 1', 'Operator 2', 'Operator 3', 'John Doe', 'Jane Smith'];
+    const statuses = ['completed', 'in_progress', 'pending'];
+
+    let count = 0;
+    for (let i = 0; i < selectedOrders.length; i++) {
+      try {
+        const po = selectedOrders[i];
+        const operationId = `OP-${this.tenantId}-${String(i + 1).padStart(3, '0')}`;
+        
+        const stationId = this.randomElement(stations);
+        const operatorName = this.randomElement(operators);
+        const startTime = this.randomDateInPast(2);
+        const endTime = new Date(startTime);
+        endTime.setMinutes(endTime.getMinutes() + this.randomInt(30, 480));
+        
+        const plannedCycleTime = po.tact_time || 3.0;
+        const actualCycleTime = po.actual_cycle_time || plannedCycleTime * this.randomDecimal(0.9, 1.2);
+        const status = this.randomElement(statuses);
+        const downtimeMinutes = status === 'completed' ? this.randomInt(0, 30) : this.randomInt(0, 60);
+
+        // Check if operation exists
+        const [existing]: any = await this.connection.execute(
+          'SELECT * FROM operations WHERE operation_id = ?',
+          [operationId]
+        );
+
+        if (existing.length === 0) {
+          await this.connection.execute(
+            `INSERT INTO operations (
+              operation_id, production_order_id, station_id, operator_name,
+              start_time, end_time, planned_cycle_time, actual_cycle_time,
+              status, downtime_minutes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              operationId,
+              po.production_order_id,
+              stationId,
+              operatorName,
+              this.formatDateTime(startTime),
+              this.formatDateTime(endTime),
+              plannedCycleTime,
+              actualCycleTime,
+              status,
+              downtimeMinutes,
+            ]
+          );
+          count++;
+        }
+      } catch (error: any) {
+        console.warn(`Could not create operation ${i + 1}:`, error.message);
+      }
+    }
+
+    return count;
+  }
+
+  private shuffleArray<T>(array: T[]): T[] {
+    const shuffled = [...array];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  }
+}
+

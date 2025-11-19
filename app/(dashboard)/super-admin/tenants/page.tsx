@@ -13,6 +13,7 @@ import {
   DeleteOutlined,
   TeamOutlined,
   ApiOutlined,
+  DatabaseOutlined,
 } from '@ant-design/icons';
 import { Tenant } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
@@ -35,6 +36,9 @@ export default function TenantManagementPage() {
   const [viewingTenant, setViewingTenant] = useState<Tenant | null>(null);
   const [testingConnectionFromDropdown, setTestingConnectionFromDropdown] = useState(false);
   const [connectionTestResult, setConnectionTestResult] = useState<{ status: 'idle' | 'success' | 'failed'; message: string }>({ status: 'idle', message: '' });
+  const [populatingData, setPopulatingData] = useState(false);
+  const [populateStatus, setPopulateStatus] = useState<'idle' | 'success' | 'failed'>('idle');
+  const [populateResult, setPopulateResult] = useState<any>(null);
   const [form] = Form.useForm();
   const { session } = useAuthStore();
   const { isTutorialMode } = useTutorialStore();
@@ -300,6 +304,64 @@ export default function TenantManagementPage() {
     window.location.href = `/user-management?tenantId=${tenant.tenantId}`;
   };
 
+  const handlePopulateTenantData = async (tenant: Tenant) => {
+    if (!tenant.tenantId) {
+      message.warning('Tenant ID is required');
+      return;
+    }
+
+    Modal.confirm({
+      title: 'Populate Tenant Data',
+      width: 600,
+      content: (
+        <div className="space-y-3">
+          <p>This will generate comprehensive test data for <strong>{tenant.tenantName}</strong> including:</p>
+          <ul className="list-disc list-inside space-y-1 text-sm">
+            <li>Products, Materials, and BOM</li>
+            <li>Customer Orders, Sales Orders, Production Orders</li>
+            <li>Material Orders, Quality Inspections, Shipping</li>
+            <li>OEE, SPC, Operations, Maintenance, SOPs</li>
+            <li>Bottle Traceability and Audit Logs</li>
+          </ul>
+          <p className="text-sm text-gray-600 mt-3">
+            <strong>Note:</strong> This will generate 6 months of backdated data. The process may take a few minutes.
+          </p>
+        </div>
+      ),
+      okText: 'Yes, Populate Data',
+      okType: 'primary',
+      cancelText: 'Cancel',
+      onOk: async () => {
+        setPopulatingData(true);
+        setPopulateStatus('idle');
+        setPopulateResult(null);
+
+        try {
+          const response = await api.post('/api/setup/populate-tenant-data', {
+            tenantId: tenant.tenantId,
+            clearExisting: false, // Don't clear existing data by default
+          });
+
+          const data = await response.json();
+          
+          if (data.success) {
+            setPopulateStatus('success');
+            setPopulateResult(data.data);
+            message.success(`✅ Data populated successfully! Generated ${data.data?.total || 0} records.`);
+          } else {
+            setPopulateStatus('failed');
+            message.error(`❌ Failed to populate data: ${data.message}`);
+          }
+        } catch (error: any) {
+          setPopulateStatus('failed');
+          message.error(`❌ Failed to populate data: ${error.message || 'Unknown error'}`);
+        } finally {
+          setPopulatingData(false);
+        }
+      },
+    });
+  };
+
   const getActionMenuItems = (tenant: Tenant): MenuProps['items'] => [
     {
       key: 'view',
@@ -324,6 +386,12 @@ export default function TenantManagementPage() {
       icon: <ApiOutlined />,
       label: 'Test DB Connection',
       onClick: () => handleTestConnectionFromDropdown(tenant),
+    },
+    {
+      key: 'populate',
+      icon: <DatabaseOutlined />,
+      label: 'Populate Tenant Data',
+      onClick: () => handlePopulateTenantData(tenant),
     },
     { type: 'divider' },
     {

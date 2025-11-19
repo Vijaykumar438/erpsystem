@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapInventoryResponse } from '@/lib/utils/data-mapper';
+import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -164,6 +165,18 @@ export async function POST(request: NextRequest) {
       'SELECT * FROM inventory WHERE material_code = ?',
       [body.materialCode]
     );
+
+    // Log audit event
+    await logAuditEvent({
+      tenantId,
+      userEmail: updatedBy || user.email,
+      action: 'CREATE',
+      entityType: 'Inventory',
+      entityId: body.materialCode,
+      newValue: serializeForAudit(newItem[0]),
+      ipAddress: getIpAddress(request),
+      userAgent: getUserAgent(request),
+    });
 
     return NextResponse.json({
       success: true,

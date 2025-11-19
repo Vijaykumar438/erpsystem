@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapSalesOrderResponse } from '@/lib/utils/data-mapper';
+import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -149,6 +150,18 @@ export async function POST(request: NextRequest) {
     const [newOrder]: any = await connection.execute(
       'SELECT * FROM sales_orders ORDER BY created_at DESC LIMIT 1'
     );
+
+    // Log audit event
+    await logAuditEvent({
+      tenantId,
+      userEmail: createdBy || user.email,
+      action: 'CREATE',
+      entityType: 'SalesOrder',
+      entityId: salesOrderId,
+      newValue: serializeForAudit(newOrder[0]),
+      ipAddress: getIpAddress(request),
+      userAgent: getUserAgent(request),
+    });
 
     return NextResponse.json({
       success: true,

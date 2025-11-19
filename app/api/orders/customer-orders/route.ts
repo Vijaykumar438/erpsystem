@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapCustomerOrderResponse } from '@/lib/utils/data-mapper';
+import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import mysql from 'mysql2/promise';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 
@@ -163,6 +164,18 @@ export async function POST(request: NextRequest) {
       'SELECT * FROM customer_orders WHERE customer_order_id = ?',
       [orderId]
     );
+
+    // Log audit event
+    await logAuditEvent({
+      tenantId,
+      userEmail: createdBy || user.email,
+      action: 'CREATE',
+      entityType: 'CustomerOrder',
+      entityId: orderId,
+      newValue: serializeForAudit(newOrder[0]),
+      ipAddress: getIpAddress(request),
+      userAgent: getUserAgent(request),
+    });
 
     return NextResponse.json({
       success: true,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapProductResponse } from '@/lib/utils/data-mapper';
+import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import mysql from 'mysql2/promise';
 
 export async function PUT(
@@ -44,6 +45,19 @@ export async function PUT(
       database: config.dbName,
       connectTimeout: 30000,
     });
+
+    // Get current product for audit log
+    const [current]: any = await connection.execute(
+      'SELECT * FROM products WHERE product_code = ?',
+      [params.id]
+    );
+
+    if (current.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Product not found' },
+        { status: 404 }
+      );
+    }
 
     // Build dynamic UPDATE query - only update fields that are provided
     const updateFields: string[] = [];
@@ -93,6 +107,19 @@ export async function PUT(
       'SELECT * FROM products WHERE product_code = ?',
       [params.id]
     );
+
+    // Log audit event
+    await logAuditEvent({
+      tenantId,
+      userEmail: user.email,
+      action: 'UPDATE',
+      entityType: 'Product',
+      entityId: params.id,
+      oldValue: serializeForAudit(current[0]),
+      newValue: serializeForAudit(updated[0]),
+      ipAddress: getIpAddress(request),
+      userAgent: getUserAgent(request),
+    });
 
     return NextResponse.json({
       success: true,
@@ -150,17 +177,35 @@ export async function DELETE(
       connectTimeout: 30000,
     });
 
-    const [result]: any = await connection.execute(
-      'DELETE FROM products WHERE product_code = ?',
+    // Get current product for audit log
+    const [current]: any = await connection.execute(
+      'SELECT * FROM products WHERE product_code = ?',
       [params.id]
     );
 
-    if (result.affectedRows === 0) {
+    if (current.length === 0) {
       return NextResponse.json(
         { success: false, message: 'Product not found' },
         { status: 404 }
       );
     }
+
+    const [result]: any = await connection.execute(
+      'DELETE FROM products WHERE product_code = ?',
+      [params.id]
+    );
+
+    // Log audit event
+    await logAuditEvent({
+      tenantId,
+      userEmail: user.email,
+      action: 'DELETE',
+      entityType: 'Product',
+      entityId: params.id,
+      oldValue: serializeForAudit(current[0]),
+      ipAddress: getIpAddress(request),
+      userAgent: getUserAgent(request),
+    });
 
     return NextResponse.json({
       success: true,

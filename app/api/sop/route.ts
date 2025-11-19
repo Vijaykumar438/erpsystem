@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapSOPResponse } from '@/lib/utils/data-mapper';
+import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -139,6 +140,18 @@ export async function POST(request: NextRequest) {
       'SELECT * FROM sop_library WHERE sop_code = ? ORDER BY uploaded_at DESC LIMIT 1',
       [body.sopCode]
     );
+
+    // Log audit event
+    await logAuditEvent({
+      tenantId,
+      userEmail: uploadedBy || user.email,
+      action: 'CREATE',
+      entityType: 'SOP',
+      entityId: body.sopCode,
+      newValue: serializeForAudit(newSOP[0]),
+      ipAddress: getIpAddress(request),
+      userAgent: getUserAgent(request),
+    });
 
     return NextResponse.json({
       success: true,
