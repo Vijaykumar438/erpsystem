@@ -88,9 +88,17 @@ export default function SOPLibraryPage() {
       return;
     }
 
-    const file = fileList[0].originFileObj || fileList[0];
-    if (!file) {
+    const uploadFile = fileList[0];
+    if (!uploadFile) {
       message.warning('Please select a file to upload');
+      return;
+    }
+
+    // Extract the actual File object from UploadFile
+    // originFileObj is the original File/RcFile object from antd Upload
+    const file = uploadFile.originFileObj;
+    if (!file || !(file instanceof File)) {
+      message.error('Invalid file. Please select a file again.');
       return;
     }
 

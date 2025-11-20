@@ -1,0 +1,27 @@
+#!/bin/sh
+#
+# Git pre-push hook to run TypeScript type checking before pushing
+# This prevents pushing code that doesn't compile
+
+echo "🔍 Running pre-push checks..."
+
+# Run TypeScript type checking
+echo "📝 Checking TypeScript types..."
+npm run build > /tmp/build-output.log 2>&1
+
+if [ $? -ne 0 ]; then
+    echo ""
+    echo "❌ TypeScript type checking failed!"
+    echo ""
+    echo "Build errors:"
+    tail -50 /tmp/build-output.log | grep -A 20 "Type error\|Failed to compile\|error TS" || tail -30 /tmp/build-output.log
+    echo ""
+    echo "💡 Fix the errors above before pushing."
+    echo "💡 Run 'npm run build' locally to see full errors."
+    echo ""
+    exit 1
+fi
+
+echo "✅ All checks passed!"
+exit 0
+

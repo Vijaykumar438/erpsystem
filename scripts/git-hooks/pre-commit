@@ -1,0 +1,40 @@
+#!/bin/sh
+#
+# Git pre-commit hook to run linting and type checking before committing
+# This prevents committing code with errors
+
+echo "🔍 Running pre-commit checks..."
+
+# Run linting
+echo "📝 Running ESLint..."
+npm run lint > /tmp/lint-output.log 2>&1
+
+if [ $? -ne 0 ]; then
+    echo ""
+    echo "❌ ESLint found errors!"
+    echo ""
+    tail -30 /tmp/lint-output.log
+    echo ""
+    echo "💡 Fix the linting errors above before committing."
+    echo ""
+    exit 1
+fi
+
+# Run TypeScript type checking (faster than full build)
+echo "📝 Checking TypeScript types..."
+npm run type-check > /tmp/tsc-output.log 2>&1
+
+if [ $? -ne 0 ]; then
+    echo ""
+    echo "❌ TypeScript type checking failed!"
+    echo ""
+    tail -30 /tmp/tsc-output.log
+    echo ""
+    echo "💡 Fix the type errors above before committing."
+    echo ""
+    exit 1
+fi
+
+echo "✅ All checks passed!"
+exit 0
+
