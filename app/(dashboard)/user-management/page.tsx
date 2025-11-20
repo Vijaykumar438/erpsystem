@@ -13,11 +13,13 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useSearchParams } from 'next/navigation';
-import { User } from '@/lib/types';
+import { User, Tenant } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
+import { useTenantStore } from '@/lib/store/tenantStore';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import UserManagementTutorial from '@/components/tutorial/UserManagementTutorial';
+import { Alert } from 'antd';
 
 function UserManagementContent() {
   const [users, setUsers] = useState<User[]>([]);
@@ -26,12 +28,32 @@ function UserManagementContent() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [resetPasswordModalOpen, setResetPasswordModalOpen] = useState(false);
   const [resettingPasswordFor, setResettingPasswordFor] = useState<User | null>(null);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
   const [resetPasswordForm] = Form.useForm();
   const [form] = Form.useForm();
   const { session } = useAuthStore();
+  const { selectedTenantId } = useTenantStore();
   const { isTutorialMode } = useTutorialStore();
   const searchParams = useSearchParams();
   const tenantIdFromUrl = searchParams.get('tenantId');
+
+  // Fetch tenants for super admin to display tenant names
+  useEffect(() => {
+    const fetchTenants = async () => {
+      if (session?.user?.role === 'super_admin' && session) {
+        try {
+          const response = await api.get('/api/super-admin/tenants');
+          const data = await response.json();
+          if (data.success && data.data) {
+            setTenants(data.data);
+          }
+        } catch (error) {
+          console.error('Failed to load tenants', error);
+        }
+      }
+    };
+    fetchTenants();
+  }, [session?.user?.role, session]);
 
   useEffect(() => {
     // Don't fetch data if tutorial mode is enabled
@@ -39,14 +61,34 @@ function UserManagementContent() {
     
     fetchUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantIdFromUrl, isTutorialMode]);
+  }, [tenantIdFromUrl, selectedTenantId, session?.user?.role, isTutorialMode]);
 
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      // If tenantId is in URL (from tenant management), use it
-      // Otherwise, use session tenantId for non-super-admins
-      const tenantId = tenantIdFromUrl || (session?.user?.role !== 'super_admin' ? session?.user?.tenantId : undefined);
+      // Determine tenantId based on user role:
+      // 1. If tenantId is in URL (from tenant management), use it (highest priority)
+      // 2. For super_admin: use selectedTenantId from tenant store
+      // 3. For tenant_admin: use their session tenantId (required)
+      const isSuperAdmin = session?.user?.role === 'super_admin';
+      const tenantId = tenantIdFromUrl || (isSuperAdmin ? selectedTenantId : session?.user?.tenantId);
+      
+      // Security check: tenant_admin must have a tenantId
+      if (!isSuperAdmin && !tenantId) {
+        message.error('Unable to determine tenant. Please contact support.');
+        setUsers([]);
+        setLoading(false);
+        return;
+      }
+      
+      // Super admin can fetch all users if no tenant selected, but we prefer to show a message
+      if (isSuperAdmin && !tenantId) {
+        message.warning('Please select a tenant to view users');
+        setUsers([]);
+        setLoading(false);
+        return;
+      }
+      
       const url = tenantId ? `/api/users?tenantId=${tenantId}` : '/api/users';
       
       const response = await api.get(url);
@@ -159,9 +201,27 @@ function UserManagementContent() {
         userData.password = values.password;
       }
 
-      // Only include tenantId for new users or if super admin is editing
+      // Determine tenantId for new users:
+      // 1. If tenantId is in URL (from tenant management), use it (highest priority)
+      // 2. For super_admin: use selectedTenantId from tenant store
+      // 3. For tenant_admin: use their session tenantId (required)
       if (!editingUser) {
-        userData.tenantId = tenantIdFromUrl || session?.user?.tenantId;
+        const isSuperAdmin = session?.user?.role === 'super_admin';
+        userData.tenantId = tenantIdFromUrl || (isSuperAdmin ? selectedTenantId : session?.user?.tenantId);
+        
+        // Security check: tenant_admin must have a tenantId
+        if (!isSuperAdmin && !userData.tenantId) {
+          message.error('Unable to determine tenant. Please contact support.');
+          setLoading(false);
+          return;
+        }
+        
+        // Warn super admin if no tenant is selected
+        if (isSuperAdmin && !userData.tenantId) {
+          message.warning('Please select a tenant from the header dropdown before adding a user');
+          setLoading(false);
+          return;
+        }
       }
 
       const url = editingUser
@@ -193,7 +253,7 @@ function UserManagementContent() {
                   <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
                     <li>Use a different email address</li>
                     <li>Check if the user already exists in the system</li>
-                    <li>If updating, ensure you&apos;re editing the correct user</li>
+                    <li>If updating, ensure you're editing the correct user</li>
                     <li>Contact system administrator if you believe this is an error</li>
                   </ul>
                 </div>
@@ -360,6 +420,39 @@ function UserManagementContent() {
           onFinish={handleSubmit}
           className="mt-6"
         >
+          {!editingUser && (() => {
+            const isSuperAdmin = session?.user?.role === 'super_admin';
+            const targetTenantId = tenantIdFromUrl || (isSuperAdmin ? selectedTenantId : session?.user?.tenantId);
+            const targetTenant = tenants.find(t => t.tenantId === targetTenantId);
+            const tenantName = targetTenant?.tenantName || session?.user?.tenantName;
+            
+            if (isSuperAdmin && !targetTenantId) {
+              return (
+                <Alert
+                  message="No Tenant Selected"
+                  description="Please select a tenant from the dropdown in the header before adding a user."
+                  type="warning"
+                  showIcon
+                  className="mb-4"
+                />
+              );
+            }
+            
+            if (targetTenantId) {
+              return (
+                <Alert
+                  message={`User will be added to: ${tenantName || targetTenantId}`}
+                  description={isSuperAdmin ? "You can change the tenant selection from the header dropdown." : "This user will belong to your tenant."}
+                  type="info"
+                  showIcon
+                  className="mb-4"
+                />
+              );
+            }
+            
+            return null;
+          })()}
+          
           <Form.Item
             name="fullName"
             label="Full Name"
@@ -457,7 +550,17 @@ function UserManagementContent() {
           <Form.Item className="mb-0 mt-6">
             <Space className="w-full justify-end">
               <Button onClick={() => setModalOpen(false)}>Cancel</Button>
-              <Button type="primary" htmlType="submit" loading={loading}>
+              <Button 
+                type="primary" 
+                htmlType="submit" 
+                loading={loading}
+                disabled={!editingUser && (() => {
+                  // Disable submit button if super admin hasn't selected a tenant
+                  const isSuperAdmin = session?.user?.role === 'super_admin';
+                  const targetTenantId = tenantIdFromUrl || (isSuperAdmin ? selectedTenantId : session?.user?.tenantId);
+                  return isSuperAdmin && !targetTenantId;
+                })()}
+              >
                 {editingUser ? 'Update User' : 'Add User'}
               </Button>
             </Space>
