@@ -596,38 +596,6 @@ export default function TraceabilityTutorial() {
         />
       </Card>
 
-      {/* Action Buttons */}
-      <Card>
-        <Title level={3}>
-          <InfoCircleOutlined className="mr-2 text-blue-500" />
-          Action Buttons
-        </Title>
-        
-        <List
-          dataSource={[
-            {
-              button: 'Print Label',
-              description: 'Generate and print a traceability label for the item. Useful for physical labeling and documentation.',
-            },
-            {
-              button: 'View Reports',
-              description: 'View detailed traceability reports for the item, including all production, quality, and shipping data.',
-            },
-            {
-              button: 'Export',
-              description: 'Export traceability data in various formats (PDF, Excel, CSV) for external use, compliance, or record-keeping.',
-            },
-          ]}
-          renderItem={(item) => (
-            <List.Item>
-              <div>
-                <Text strong className="text-green-600">{item.button}:</Text> {item.description}
-              </div>
-            </List.Item>
-          )}
-        />
-      </Card>
-
       {/* Use Cases */}
       <Card>
         <Title level={3}>

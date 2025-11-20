@@ -337,12 +337,6 @@ export default function TraceabilityPage() {
               items={getTimelineItems()}
             />
           </Card>
-
-          <div className="mt-6 flex gap-3">
-            <Button type="primary">📄 Print Label</Button>
-            <Button>📊 View Reports</Button>
-            <Button>📤 Export</Button>
-          </div>
         </Card>
       ) : (
         <Card>

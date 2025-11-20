@@ -115,11 +115,6 @@
 - **Awaiting Shipment** (gray, clock icon):
   - If not yet shipped
 
-**Action Buttons**:
-- **Print Label**: Print traceability label
-- **View Reports**: View related reports
-- **Export**: Export traceability data
-
 ### 2.3 Empty State (When No Bottle Selected)
 
 **Empty Card**:
