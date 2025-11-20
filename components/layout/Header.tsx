@@ -92,12 +92,13 @@ export default function Header() {
       disabled: true,
     },
     { type: 'divider' },
-    {
-      key: 'settings',
-      icon: <SettingOutlined />,
-      label: 'Settings',
-      onClick: () => router.push('/settings'),
-    },
+    // Settings menu item - Hidden
+    // {
+    //   key: 'settings',
+    //   icon: <SettingOutlined />,
+    //   label: 'Settings',
+    //   onClick: () => router.push('/settings'),
+    // },
     {
       key: 'audit-log',
       icon: <FileTextOutlined />,

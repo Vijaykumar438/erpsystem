@@ -191,11 +191,12 @@ export default function Sidebar() {
     // Add admin-only menus
     if (role === 'tenant_admin' || role === 'super_admin') {
       items.push(
-        {
-          key: '/settings',
-          icon: <SettingOutlined />,
-          label: 'Settings',
-        },
+        // Settings menu item - Hidden
+        // {
+        //   key: '/settings',
+        //   icon: <SettingOutlined />,
+        //   label: 'Settings',
+        // },
         {
           key: '/user-management',
           icon: <TeamOutlined />,
