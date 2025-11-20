@@ -81,12 +81,42 @@ export default function OEEDashboardPage() {
   };
 
   // Get unique shift IDs from OEE data
-  const uniqueShifts = Array.from(new Set(oeeData.map(o => o.shiftId).filter(Boolean)));
+  const uniqueShifts = Array.from(new Set(oeeData.map(o => o.shiftId).filter((id): id is string => Boolean(id))));
 
-  // Filter OEE data by shift if selected
-  const filteredOeeData = selectedShift === 'all' 
-    ? oeeData 
-    : oeeData.filter(o => o.shiftId === selectedShift);
+  // Format shift label - avoid duplicating "Shift" if already in the ID
+  const formatShiftLabel = (shiftId: string) => {
+    if (!shiftId) return '';
+    // If shift ID already contains "Shift", just return it as is
+    if (shiftId.toLowerCase().includes('shift')) {
+      return shiftId;
+    }
+    // Otherwise, add "Shift" prefix
+    return `Shift ${shiftId}`;
+  };
+
+  // Get unique production lines from production orders
+  const uniqueLines = Array.from(new Set(productionOrders.map(po => po.productionLine).filter(Boolean)));
+
+  // Filter OEE data by shift and line
+  let filteredOeeData = oeeData;
+  
+  // Filter by shift if selected
+  if (selectedShift !== 'all') {
+    filteredOeeData = filteredOeeData.filter(o => o.shiftId === selectedShift);
+  }
+  
+  // Filter by production line if selected
+  if (selectedLine !== 'all') {
+    // Get production order IDs for the selected line
+    const lineProductionOrderIds = productionOrders
+      .filter(po => po.productionLine === selectedLine)
+      .map(po => po.productionOrderId);
+    
+    // Filter OEE data to only include OEE records for production orders on the selected line
+    filteredOeeData = filteredOeeData.filter(o => 
+      lineProductionOrderIds.includes(o.productionOrderId)
+    );
+  }
 
   // Calculate current/average OEE
   const currentOEE = filteredOeeData.length > 0 ? filteredOeeData[filteredOeeData.length - 1] : null;
@@ -249,7 +279,7 @@ export default function OEEDashboardPage() {
             style={{ width: 200 }}
             options={[
               { value: 'all', label: 'All Shifts' },
-              ...uniqueShifts.map(shift => ({ value: shift, label: `Shift ${shift}` })),
+              ...uniqueShifts.map(shift => ({ value: shift, label: formatShiftLabel(shift) })),
             ]}
             placeholder="Filter by Shift"
           />
@@ -259,10 +289,9 @@ export default function OEEDashboardPage() {
             style={{ width: 200 }}
             options={[
               { value: 'all', label: 'All Production Lines' },
-              { value: 'Line 1', label: 'Line 1' },
-              { value: 'Line 2', label: 'Line 2' },
-              { value: 'Line 3', label: 'Line 3' },
+              ...uniqueLines.map(line => ({ value: line, label: line })),
             ]}
+            placeholder="Filter by Line"
           />
         </div>
       </div>

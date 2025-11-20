@@ -75,7 +75,8 @@ export default function ReorderModulePage() {
     {
       title: 'Severity',
       key: 'severity',
-      width: 100,
+      width: 110,
+      align: 'center',
       render: (_, record) => {
         const severity = getStockSeverity(record);
         if (severity === 'critical') {
@@ -93,21 +94,27 @@ export default function ReorderModulePage() {
       title: 'Material Code',
       dataIndex: 'materialCode',
       key: 'materialCode',
+      width: 140,
+      ellipsis: true,
     },
     {
       title: 'Description',
       dataIndex: 'materialDescription',
       key: 'materialDescription',
+      width: 200,
+      ellipsis: true,
     },
     {
       title: 'Current Stock',
       dataIndex: 'availableQty',
       key: 'availableQty',
+      width: 130,
+      align: 'right',
       render: (qty, record) => {
         const severity = getStockSeverity(record);
         return (
           <span className={severity === 'critical' ? 'font-bold text-red-600' : 'font-semibold text-orange-600'}>
-            {qty} {record.unitOfMeasure}
+            {qty.toLocaleString()} {record.unitOfMeasure}
           </span>
         );
       },
@@ -116,24 +123,30 @@ export default function ReorderModulePage() {
       title: 'Reorder Level',
       dataIndex: 'reorderLevel',
       key: 'reorderLevel',
-      render: (qty, record) => `${qty} ${record.unitOfMeasure}`,
+      width: 130,
+      align: 'right',
+      render: (qty, record) => `${qty.toLocaleString()} ${record.unitOfMeasure}`,
     },
     {
       title: 'Stock %',
       key: 'stockPercentage',
+      width: 100,
+      align: 'center',
       render: (_, record) => {
         const percentage = (record.availableQty / record.reorderLevel) * 100;
         return `${percentage.toFixed(0)}%`;
       },
     },
     {
-      title: 'Suggested Reorder Qty',
+      title: 'Suggested Qty',
       key: 'reorderQty',
+      width: 140,
+      align: 'right',
       render: (_, record) => {
         const qty = calculateReorderQty(record);
         return (
           <span className="font-semibold text-blue-600">
-            {qty} {record.unitOfMeasure}
+            {qty.toLocaleString()} {record.unitOfMeasure}
           </span>
         );
       },
@@ -142,16 +155,23 @@ export default function ReorderModulePage() {
       title: 'Supplier',
       dataIndex: 'supplierName',
       key: 'supplierName',
+      width: 150,
+      ellipsis: true,
     },
     {
       title: 'Lead Time',
       dataIndex: 'leadTimeDays',
       key: 'leadTimeDays',
+      width: 110,
+      align: 'center',
       render: (days) => days ? `${days} days` : '-',
     },
     {
       title: 'Actions',
       key: 'actions',
+      width: 120,
+      align: 'center',
+      fixed: 'right',
       render: (_, record) => (
         <Button
           size="small"
@@ -224,11 +244,12 @@ export default function ReorderModulePage() {
             dataSource={lowStockItems}
             rowKey="materialCode"
             loading={loading}
-            scroll={{ x: 1400 }}
+            scroll={{ x: 1200 }}
             pagination={{
               showSizeChanger: true,
               showTotal: (total) => `Total ${total} items requiring reorder`,
             }}
+            className="[&_.ant-table-thead>tr>th]:whitespace-nowrap [&_.ant-table-thead>tr>th]:bg-gray-50 [&_.ant-table-thead>tr>th]:font-semibold"
           />
         </div>
       ) : (

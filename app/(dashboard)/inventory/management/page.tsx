@@ -191,18 +191,22 @@ export default function InventoryManagementPage() {
       title: 'Material Code',
       dataIndex: 'materialCode',
       key: 'materialCode',
-      width: 150,
+      width: 140,
       fixed: 'left',
+      ellipsis: true,
     },
     {
       title: 'Description',
       dataIndex: 'materialDescription',
       key: 'materialDescription',
+      width: 200,
+      ellipsis: true,
     },
     {
       title: 'Category',
       dataIndex: 'category',
       key: 'category',
+      width: 120,
       filters: [
         { text: 'Raw Material', value: 'Raw Material' },
         { text: 'Packaging', value: 'Packaging' },
@@ -213,6 +217,8 @@ export default function InventoryManagementPage() {
       title: 'Available Stock',
       dataIndex: 'availableQty',
       key: 'availableQty',
+      width: 140,
+      align: 'right',
       sorter: (a, b) => a.availableQty - b.availableQty,
       render: (qty, record) => {
         const stockStatus = getStockStatus(record);
@@ -230,11 +236,14 @@ export default function InventoryManagementPage() {
       title: 'Reorder Level',
       dataIndex: 'reorderLevel',
       key: 'reorderLevel',
+      width: 130,
+      align: 'right',
       render: (qty, record) => `${qty.toLocaleString()} ${record.unitOfMeasure}`,
     },
     {
       title: 'Stock Status',
       key: 'stockStatus',
+      width: 140,
       render: (_, record) => {
         const stockStatus = getStockStatus(record);
         return (
@@ -259,18 +268,24 @@ export default function InventoryManagementPage() {
       title: 'Max Stock',
       dataIndex: 'maxStockLevel',
       key: 'maxStockLevel',
+      width: 120,
+      align: 'right',
       render: (max, record) => max ? `${max.toLocaleString()} ${record.unitOfMeasure}` : '-',
     },
     {
       title: 'Consumption Rate',
       dataIndex: 'consumptionRate',
       key: 'consumptionRate',
+      width: 150,
+      align: 'right',
       render: (rate, record) => rate ? `${rate.toFixed(2)} ${record.unitOfMeasure}/day` : '-',
     },
     {
       title: 'Shortage Qty',
       dataIndex: 'shortageQty',
       key: 'shortageQty',
+      width: 120,
+      align: 'right',
       render: (qty, record) => qty > 0 ? (
         <Tag color="red">{qty.toLocaleString()} {record.unitOfMeasure}</Tag>
       ) : '-',
@@ -279,17 +294,23 @@ export default function InventoryManagementPage() {
       title: 'Suggested Order',
       dataIndex: 'suggestedOrderQty',
       key: 'suggestedOrderQty',
+      width: 140,
+      align: 'right',
       render: (qty, record) => qty ? `${qty.toLocaleString()} ${record.unitOfMeasure}` : '-',
     },
     {
       title: 'Supplier',
       dataIndex: 'supplierName',
       key: 'supplierName',
+      width: 150,
+      ellipsis: true,
     },
     {
       title: 'Cost/Unit',
       dataIndex: 'costPerUnit',
       key: 'costPerUnit',
+      width: 110,
+      align: 'right',
       render: (cost) => cost ? `₹${cost.toFixed(2)}` : '-',
       sorter: (a, b) => (a.costPerUnit || 0) - (b.costPerUnit || 0),
     },
@@ -298,6 +319,7 @@ export default function InventoryManagementPage() {
       key: 'actions',
       width: 80,
       fixed: 'right',
+      align: 'center',
       render: (_, record) => (
         <Dropdown menu={{ items: getActionMenuItems(record) }} trigger={['click']}>
           <Button type="text" icon={<MoreOutlined />} />
@@ -336,6 +358,7 @@ export default function InventoryManagementPage() {
         <Table
           columns={columns}
           dataSource={inventory}
+          className="[&_.ant-table-thead>tr>th]:whitespace-nowrap [&_.ant-table-thead>tr>th]:bg-gray-50 [&_.ant-table-thead>tr>th]:font-semibold"
           rowKey="materialCode"
           loading={loading}
           scroll={{ x: 1200 }}

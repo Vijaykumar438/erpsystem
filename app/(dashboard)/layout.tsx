@@ -6,6 +6,7 @@ import { Layout } from 'antd';
 import Header from '@/components/layout/Header';
 import Sidebar, { setCollapseCallback } from '@/components/layout/Sidebar';
 import Breadcrumb from '@/components/layout/Breadcrumb';
+import PageTitle from '@/components/layout/PageTitle';
 import { useAuthStore } from '@/lib/store/authStore';
 
 const { Content } = Layout;
@@ -48,6 +49,7 @@ export default function DashboardLayout({
 
   return (
     <Layout className="min-h-screen">
+      <PageTitle />
       <Header />
       <Layout className="pt-16">
         <Sidebar />

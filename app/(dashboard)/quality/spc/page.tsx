@@ -19,7 +19,7 @@ import SPCMonitoringTutorial from '@/components/tutorial/SPCMonitoringTutorial';
 
 export default function SPCMonitoringPage() {
   const [spcData, setSpcData] = useState<SPC[]>([]);
-  const [selectedParameter, setSelectedParameter] = useState<string>('PARAM-001');
+  const [selectedParameter, setSelectedParameter] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
@@ -41,7 +41,14 @@ export default function SPCMonitoringPage() {
       const response = await api.get(`/api/quality/spc?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        setSpcData(data.data || []);
+        const fetchedData = data.data || [];
+        setSpcData(fetchedData);
+        
+        // Auto-select first parameter if none selected and data exists
+        if (fetchedData.length > 0) {
+          const firstParamId = fetchedData[0].parameterId;
+          setSelectedParameter(prev => prev || firstParamId);
+        }
       }
     } catch (error) {
       console.error('Failed to load SPC data');
@@ -160,11 +167,31 @@ export default function SPCMonitoringPage() {
     },
   ];
 
-  const parameters = [
-    { value: 'PARAM-001', label: 'Product Weight (grams)' },
-    { value: 'PARAM-002', label: 'Bottle Height (cm)' },
-    { value: 'PARAM-003', label: 'Cap Torque (Nm)' },
+  // Get unique parameters from actual data
+  const getAvailableParameters = () => {
+    const uniqueParams = new Map<string, string>();
+    spcData.forEach(item => {
+      if (!uniqueParams.has(item.parameterId)) {
+        uniqueParams.set(item.parameterId, item.parameterName);
+      }
+    });
+    
+    // Convert to array and sort by parameter name
+    return Array.from(uniqueParams.entries())
+      .map(([id, name]) => ({ value: id, label: name }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  };
+
+  const parameters = getAvailableParameters();
+  
+  // If no parameters available, show default options
+  const defaultParameters = [
+    { value: 'WEIGHT', label: 'Product Weight (grams)' },
+    { value: 'HEIGHT', label: 'Bottle Height (cm)' },
+    { value: 'CAP_TORQUE', label: 'Cap Torque (Nm)' },
   ];
+  
+  const displayParameters = parameters.length > 0 ? parameters : defaultParameters;
 
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
@@ -227,44 +254,64 @@ export default function SPCMonitoringPage() {
               value={selectedParameter}
               onChange={setSelectedParameter}
               style={{ width: 250 }}
-              options={parameters}
+              options={displayParameters}
+              placeholder="Select parameter"
+              notFoundContent={spcData.length === 0 ? "No data available" : "No parameters found"}
             />
           </div>
         }
         className="mb-6"
       >
-        <ResponsiveContainer width="100%" height={400}>
-          <LineChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="time" label={{ value: 'Time', position: 'insideBottom', offset: -5 }} />
-            <YAxis label={{ value: 'Value', angle: -90, position: 'insideLeft' }} />
-            <Tooltip />
-            <Legend />
-            <ReferenceLine y={limits.ucl} stroke="#f5222d" strokeDasharray="3 3" label="UCL" />
-            <ReferenceLine y={limits.lcl} stroke="#f5222d" strokeDasharray="3 3" label="LCL" />
-            <ReferenceLine y={limits.targetValue} stroke="#1890ff" strokeDasharray="5 5" label="Target" />
-            <Line 
-              type="monotone" 
-              dataKey="value" 
-              stroke="#52c41a" 
-              strokeWidth={2} 
-              name="Measured Value"
-              dot={(props: any) => {
-                const isOutOfControl = chartData[props.payload?.index]?.outOfControl;
-                return (
-                  <circle
-                    cx={props.cx}
-                    cy={props.cy}
-                    r={4}
-                    fill={isOutOfControl ? '#f5222d' : '#52c41a'}
-                    stroke={isOutOfControl ? '#f5222d' : '#52c41a'}
-                    strokeWidth={isOutOfControl ? 2 : 1}
-                  />
-                );
-              }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
+        {chartData.length > 0 ? (
+          <ResponsiveContainer width="100%" height={400}>
+            <LineChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis 
+                dataKey="time" 
+                label={{ value: 'Time', position: 'insideBottom', offset: -5 }} 
+                angle={-45}
+                textAnchor="end"
+                height={60}
+              />
+              <YAxis label={{ value: 'Value', angle: -90, position: 'insideLeft' }} />
+              <Tooltip />
+              <Legend />
+              <ReferenceLine y={limits.ucl} stroke="#f5222d" strokeDasharray="3 3" label={{ value: 'UCL', position: 'right' }} />
+              <ReferenceLine y={limits.lcl} stroke="#f5222d" strokeDasharray="3 3" label={{ value: 'LCL', position: 'right' }} />
+              <ReferenceLine y={limits.targetValue} stroke="#1890ff" strokeDasharray="5 5" label={{ value: 'Target', position: 'right' }} />
+              <Line 
+                type="monotone" 
+                dataKey="value" 
+                stroke="#52c41a" 
+                strokeWidth={2} 
+                name="Measured Value"
+                dot={(props: any) => {
+                  const isOutOfControl = chartData[props.payload?.index]?.outOfControl;
+                  return (
+                    <circle
+                      cx={props.cx}
+                      cy={props.cy}
+                      r={4}
+                      fill={isOutOfControl ? '#f5222d' : '#52c41a'}
+                      stroke={isOutOfControl ? '#f5222d' : '#52c41a'}
+                      strokeWidth={isOutOfControl ? 2 : 1}
+                    />
+                  );
+                }}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="flex flex-col items-center justify-center h-[400px] border-2 border-dashed border-gray-300 rounded-lg bg-gray-50">
+            <LineChartOutlined className="text-6xl text-gray-400 mb-4" />
+            <p className="text-lg text-gray-600 font-semibold mb-2">No Data Available</p>
+            <p className="text-sm text-gray-500">
+              {selectedParameter 
+                ? `No data found for selected parameter. Try selecting a different parameter.`
+                : 'Please select a parameter to view chart data.'}
+            </p>
+          </div>
+        )}
 
         <div className="mt-6 grid grid-cols-4 gap-4 p-4 bg-gray-50 rounded">
           <div className="text-center">

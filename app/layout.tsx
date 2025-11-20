@@ -4,8 +4,12 @@ import { ConfigProvider } from 'antd';
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Wondersys Digital Factory ERP",
+  title: "Wondersys ERP",
   description: "Complete manufacturing ERP system for bottle production",
+  icons: {
+    icon: '/logo.png',
+    apple: '/logo.png',
+  },
 };
 
 export default function RootLayout({
