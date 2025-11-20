@@ -95,10 +95,10 @@ export default function SOPLibraryPage() {
     }
 
     // Extract the actual File object from UploadFile
-    // originFileObj is the original File/RcFile object from antd Upload
+    // originFileObj is set in beforeUpload handler
     const file = uploadFile.originFileObj;
     if (!file || !(file instanceof File)) {
-      message.error('Invalid file. Please select a file again.');
+      message.error('Invalid file. Please select the file again.');
       return;
     }
 
@@ -615,7 +615,15 @@ export default function SOPLibraryPage() {
                   return false;
                 }
                 
-                setFileList([file]);
+                // Create UploadFile object with originFileObj to preserve the File
+                const uploadFile: UploadFile = {
+                  uid: `${Date.now()}`,
+                  name: file.name,
+                  status: 'done',
+                  originFileObj: file, // Preserve the original File object
+                };
+                
+                setFileList([uploadFile]);
                 return false; // Prevent auto upload
               }}
               onRemove={() => setFileList([])}
