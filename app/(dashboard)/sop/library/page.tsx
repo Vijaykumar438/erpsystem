@@ -106,7 +106,7 @@ export default function SOPLibraryPage() {
 
     // Validate file size (10MB)
     const maxSize = 10 * 1024 * 1024; // 10MB
-    if (file.size > maxSize) {
+    if (file.size && file.size > maxSize) {
       message.error('File size exceeds 10MB limit');
       return;
     }
@@ -602,7 +602,7 @@ export default function SOPLibraryPage() {
                 
                 // Validate file size (10MB)
                 const maxSize = 10 * 1024 * 1024;
-                if (file.size > maxSize) {
+                if (file.size && file.size > maxSize) {
                   message.error('File size exceeds 10MB limit');
                   return false;
                 }
