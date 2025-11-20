@@ -20,10 +20,17 @@ export default function LoginPage() {
   const { login, verifyOtp, checkSession, session } = useAuthStore();
 
   useEffect(() => {
-    // Check if already logged in
-    if (checkSession()) {
-      router.push('/dashboard');
-    }
+    // Wait a bit for session to load from localStorage (Zustand persist)
+    const timer = setTimeout(() => {
+      if (checkSession()) {
+        // Redirect to stored path or default to dashboard
+        const redirectPath = sessionStorage.getItem('redirectAfterLogin') || '/dashboard';
+        sessionStorage.removeItem('redirectAfterLogin');
+        router.push(redirectPath);
+      }
+    }, 100); // Small delay to allow Zustand to hydrate from localStorage
+
+    return () => clearTimeout(timer);
   }, [session, router, checkSession]);
 
   useEffect(() => {
@@ -70,7 +77,10 @@ export default function LoginPage() {
       if (success) {
         message.success('Login successful!');
         setOtpModalVisible(false);
-        router.push('/dashboard');
+        // Redirect to stored path or default to dashboard
+        const redirectPath = sessionStorage.getItem('redirectAfterLogin') || '/dashboard';
+        sessionStorage.removeItem('redirectAfterLogin');
+        router.push(redirectPath);
       } else {
         const newAttempts = otpAttempts + 1;
         setOtpAttempts(newAttempts);

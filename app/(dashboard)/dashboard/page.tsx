@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Card, Row, Col, Statistic, Table, Tag, Button } from 'antd';
+import { Card, Row, Col, Statistic, Table, Tag, Button, Spin } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   InboxOutlined,
@@ -304,6 +304,15 @@ export default function DashboardPage() {
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
     return <DashboardTutorial />;
+  }
+
+  // Show loading spinner during initial load
+  if (loading && !dashboardKPIs) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading dashboard data..." />
+      </div>
+    );
   }
 
   return (

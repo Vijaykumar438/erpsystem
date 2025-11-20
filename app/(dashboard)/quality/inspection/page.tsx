@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Progress, Card, Statistic, Row, Col, Checkbox, AutoComplete, notification } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Progress, Card, Statistic, Row, Col, Checkbox, AutoComplete, notification, Spin } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   PlusOutlined,
@@ -284,6 +284,15 @@ export default function QualityInspectionPage() {
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
     return <QualityInspectionTutorial />;
+  }
+
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && inspections.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading quality inspections..." />
+      </div>
+    );
   }
 
   const columns: ColumnsType<Quality> = [

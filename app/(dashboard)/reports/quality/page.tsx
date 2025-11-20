@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Row, Col, Statistic, Button, Select } from 'antd';
+import { Card, Row, Col, Statistic, Button, Select, Spin } from 'antd';
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -124,6 +124,15 @@ export default function QualityReportPage() {
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
     return <QualityReportTutorial />;
+  }
+
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && inspections.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading quality report..." />
+      </div>
+    );
   }
 
   return (

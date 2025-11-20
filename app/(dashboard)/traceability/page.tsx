@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Input, Button, Timeline, Tag, Descriptions, Empty, message, Space, Collapse } from 'antd';
+import { Card, Input, Button, Timeline, Tag, Descriptions, Empty, message, Space, Collapse, Spin } from 'antd';
 import {
   SearchOutlined,
   CheckCircleOutlined,
@@ -38,6 +38,7 @@ export default function TraceabilityPage() {
 
   const fetchBottles = async () => {
     if (!tenantId) return;
+    setLoading(true);
     try {
       const response = await api.get(`/api/traceability?tenantId=${tenantId}`);
       const data = await response.json();
@@ -46,6 +47,9 @@ export default function TraceabilityPage() {
       }
     } catch (error) {
       console.error('Failed to load traceability data');
+      message.error('Failed to load traceability data');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -183,6 +187,15 @@ export default function TraceabilityPage() {
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
     return <TraceabilityTutorial />;
+  }
+
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && allBottles.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading traceability data..." />
+      </div>
+    );
   }
 
   return (

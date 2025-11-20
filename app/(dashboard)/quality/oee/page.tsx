@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Row, Col, Statistic, Select, Table, Progress, Tag } from 'antd';
+import { Card, Row, Col, Statistic, Select, Table, Progress, Tag, Spin } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   CheckCircleOutlined,
@@ -227,6 +227,15 @@ export default function OEEDashboardPage() {
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
     return <OEEDashboardTutorial />;
+  }
+
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && oeeData.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading OEE data..." />
+      </div>
+    );
   }
 
   return (

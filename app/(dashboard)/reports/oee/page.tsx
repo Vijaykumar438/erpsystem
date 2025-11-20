@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Row, Col, Statistic, Button, Select } from 'antd';
+import { Card, Row, Col, Statistic, Button, Select, Spin } from 'antd';
 import {
   ThunderboltOutlined,
   ClockCircleOutlined,
@@ -131,6 +131,15 @@ export default function OEEReportPage() {
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
     return <OEEReportTutorial />;
+  }
+
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && oeeData.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading OEE report..." />
+      </div>
+    );
   }
 
   return (

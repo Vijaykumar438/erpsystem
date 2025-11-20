@@ -479,6 +479,15 @@ export default function ProductionOrdersPage() {
     return <ProductionOrdersTutorial />;
   }
 
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && orders.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading production orders..." />
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">

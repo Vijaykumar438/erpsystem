@@ -496,6 +496,15 @@ export default function CustomerOrdersPage() {
     return <CustomerOrdersTutorial />;
   }
 
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && orders.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading customer orders..." />
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">

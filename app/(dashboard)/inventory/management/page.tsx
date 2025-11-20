@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Dropdown, Alert, notification } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Dropdown, Alert, notification, Spin } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -175,6 +175,15 @@ export default function InventoryManagementPage() {
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
     return <InventoryManagementTutorial />;
+  }
+
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && inventory.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading inventory..." />
+      </div>
+    );
   }
 
   const columns: ColumnsType<Inventory> = [

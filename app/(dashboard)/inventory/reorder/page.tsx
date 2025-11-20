@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Card, Tag, message, Statistic, Row, Col } from 'antd';
+import { Table, Button, Card, Tag, message, Statistic, Row, Col, Spin } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   WarningOutlined,
@@ -168,6 +168,15 @@ export default function ReorderModulePage() {
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
     return <ReorderModuleTutorial />;
+  }
+
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && inventory.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading reorder data..." />
+      </div>
+    );
   }
 
   return (

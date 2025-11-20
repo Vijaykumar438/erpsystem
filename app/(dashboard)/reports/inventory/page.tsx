@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Button, Row, Col, Statistic, Table, Tag } from 'antd';
+import { Card, Button, Row, Col, Statistic, Table, Tag, Spin } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   InboxOutlined,
@@ -84,6 +84,15 @@ export default function InventoryReportPage() {
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
     return <InventoryReportTutorial />;
+  }
+
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && inventory.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading inventory report..." />
+      </div>
+    );
   }
 
   const lowStockColumns: ColumnsType<Inventory> = [

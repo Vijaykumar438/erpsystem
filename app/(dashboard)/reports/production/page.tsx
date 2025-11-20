@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Select, Row, Col, Statistic, Button } from 'antd';
+import { Card, Select, Row, Col, Statistic, Button, Spin } from 'antd';
 import {
   CheckCircleOutlined,
   SyncOutlined,
@@ -158,6 +158,15 @@ export default function ProductionReportPage() {
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
     return <ProductionReportTutorial />;
+  }
+
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && productionOrders.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading production report..." />
+      </div>
+    );
   }
 
   return (

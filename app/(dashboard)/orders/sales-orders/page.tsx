@@ -310,6 +310,15 @@ export default function SalesOrdersPage() {
     return <SalesOrdersTutorial />;
   }
 
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && orders.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading sales orders..." />
+      </div>
+    );
+  }
+
   const columns: ColumnsType<SalesOrder> = [
     {
       title: 'SO ID',

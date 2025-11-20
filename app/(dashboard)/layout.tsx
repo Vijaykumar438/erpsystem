@@ -20,11 +20,20 @@ export default function DashboardLayout({
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   useEffect(() => {
-    // Check session on mount and redirect if not authenticated
-    const isValid = checkSession();
-    if (!isValid || !isAuthenticated) {
-      router.push('/login');
-    }
+    // Wait a bit for session to load from localStorage (Zustand persist)
+    const timer = setTimeout(() => {
+      const isValid = checkSession();
+      if (!isValid || !isAuthenticated) {
+        // Store the current path so we can redirect back after login
+        const currentPath = window.location.pathname;
+        if (currentPath !== '/login' && currentPath !== '/') {
+          sessionStorage.setItem('redirectAfterLogin', currentPath);
+        }
+        router.push('/login');
+      }
+    }, 100); // Small delay to allow Zustand to hydrate from localStorage
+
+    return () => clearTimeout(timer);
   }, [router, checkSession, isAuthenticated]);
 
   // Listen for sidebar collapse state changes

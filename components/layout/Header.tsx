@@ -35,10 +35,12 @@ export default function Header() {
         const response = await api.get('/api/super-admin/tenants');
         const data = await response.json();
         if (data.success && data.data?.length > 0) {
-          setTenants(data.data);
-          // Auto-select first tenant if none selected
-          if (!selectedTenantId && data.data[0]?.tenantId) {
-            setSelectedTenantId(data.data[0].tenantId);
+          // Filter only active tenants
+          const activeTenants = data.data.filter((tenant: Tenant) => tenant.status === 'active');
+          setTenants(activeTenants);
+          // Auto-select first active tenant if none selected
+          if (!selectedTenantId && activeTenants[0]?.tenantId) {
+            setSelectedTenantId(activeTenants[0].tenantId);
           }
         }
       } catch (error) {
@@ -196,22 +198,26 @@ export default function Header() {
           <div className="ml-8">
             <Select
               value={selectedTenantId || undefined}
-              onChange={(value) => setSelectedTenantId(value)}
+              onChange={(value) => {
+                setSelectedTenantId(value);
+                // Trigger page reload to refresh all data with new tenant
+                window.location.reload();
+              }}
               style={{ width: 200 }}
               placeholder="Select Tenant"
               className="tenant-selector"
-              options={tenants.map((tenant) => ({
-                value: tenant.tenantId,
-                label: (
-                  <div className="flex items-center gap-2">
-                    <ApartmentOutlined />
-                    <span>{tenant.tenantName}</span>
-                    <span className={`text-xs ${tenant.status === 'active' ? 'text-green-500' : 'text-gray-400'}`}>
-                      {tenant.status}
-                    </span>
-                  </div>
-                ),
-              }))}
+              options={tenants
+                .filter((tenant) => tenant.status === 'active') // Only show active tenants
+                .map((tenant) => ({
+                  value: tenant.tenantId,
+                  label: (
+                    <div className="flex items-center gap-2">
+                      <ApartmentOutlined />
+                      <span>{tenant.tenantName}</span>
+                      <span className="text-xs text-green-500">active</span>
+                    </div>
+                  ),
+                }))}
             />
           </div>
         )}

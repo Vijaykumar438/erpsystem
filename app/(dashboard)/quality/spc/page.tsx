@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Card, Tag, Select, Row, Col, Statistic, Button, Space } from 'antd';
+import { Table, Card, Tag, Select, Row, Col, Statistic, Button, Space, Spin } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   CheckCircleOutlined,
@@ -169,6 +169,15 @@ export default function SPCMonitoringPage() {
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {
     return <SPCMonitoringTutorial />;
+  }
+
+  // Show loading spinner during initial load
+  if (tenantLoading || (loading && spcData.length === 0)) {
+    return (
+      <div className="flex justify-center items-center min-h-[400px]">
+        <Spin size="large" tip="Loading SPC data..." />
+      </div>
+    );
   }
 
   return (
