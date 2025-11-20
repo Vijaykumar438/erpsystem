@@ -28,6 +28,76 @@ export default function DashboardTutorial() {
         </div>
       </Card>
 
+      {/* Dashboard Position in Workflow - PROMINENT */}
+      <Card className="border-2 border-blue-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <DashboardOutlined className="mr-2 text-blue-500" />
+            Dashboard: Your Command Center
+          </Title>
+          <Tag color="blue" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
+        <Paragraph>
+          The <strong>Dashboard</strong> is your central hub - it shows real-time data from <strong>all modules</strong> in one place. 
+          It doesn't create data, but monitors everything happening across your manufacturing process.
+        </Paragraph>
+
+        <div className="my-6 p-8 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border-2 border-blue-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-blue-400">
+              <DashboardOutlined className="text-5xl text-blue-600 mb-2" />
+              <div className="text-xl font-bold text-blue-600">Dashboard</div>
+              <div className="text-sm text-gray-600 mt-2">Central Monitoring Hub</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer"
+              onClick={() => router.push('/orders/customer-orders')}
+            >
+              <ShoppingCartOutlined className="text-2xl text-blue-500 mb-2" />
+              <Text strong className="text-xs">Customer Orders</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer"
+              onClick={() => router.push('/production/orders')}
+            >
+              <ToolOutlined className="text-2xl text-cyan-500 mb-2" />
+              <Text strong className="text-xs">Production</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer"
+              onClick={() => router.push('/inventory/management')}
+            >
+              <InboxOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs">Inventory</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer"
+              onClick={() => router.push('/quality/oee')}
+            >
+              <CheckCircleOutlined className="text-2xl text-orange-500 mb-2" />
+              <Text strong className="text-xs">OEE & Quality</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Dashboard Overview"
+          description="The Dashboard monitors all modules simultaneously. Click on any KPI card or section to navigate to the detailed page for that module."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
       {/* What is Dashboard */}
       <Card>
         <Title level={3}>
@@ -46,6 +116,64 @@ export default function DashboardTutorial() {
           showIcon
           className="mt-4"
         />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          Where to Go From Dashboard?
+        </Title>
+        <Paragraph>
+          The Dashboard shows you what needs attention. Click on any section to go to the detailed page:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/orders/customer-orders')}
+          >
+            <div className="flex items-center gap-3">
+              <ShoppingCartOutlined className="text-2xl text-green-600" />
+              <div>
+                <Text strong>Customer Orders</Text>
+                <br />
+                <Text type="secondary" className="text-xs">Create new orders</Text>
+              </div>
+            </div>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/production/orders')}
+          >
+            <div className="flex items-center gap-3">
+              <ToolOutlined className="text-2xl text-blue-600" />
+              <div>
+                <Text strong>Production Orders</Text>
+                <br />
+                <Text type="secondary" className="text-xs">Schedule production</Text>
+              </div>
+            </div>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-orange-300"
+            onClick={() => router.push('/inventory/management')}
+          >
+            <div className="flex items-center gap-3">
+              <InboxOutlined className="text-2xl text-orange-600" />
+              <div>
+                <Text strong>Inventory</Text>
+                <br />
+                <Text type="secondary" className="text-xs">Manage materials</Text>
+              </div>
+            </div>
+          </Card>
+        </div>
       </Card>
 
       {/* Manual Refresh */}
@@ -69,7 +197,7 @@ export default function DashboardTutorial() {
             {
               feature: 'Last Updated Timestamp',
               description: 'Shows when data was last refreshed (top right of page)',
-              benefit: 'Know exactly when the data you&apos;re viewing was updated',
+              benefit: `Know exactly when the data you're viewing was updated`,
             },
             {
               feature: 'Shift Status',
@@ -107,7 +235,7 @@ export default function DashboardTutorial() {
           description={
             <div>
               <p>This alert appears when one or more inventory items are below their reorder level.</p>
-              <p className="mt-2"><strong>What to do:</strong> Click &quot;View Details&quot; to go to Inventory Management and reorder items.</p>
+              <p className="mt-2"><strong>What to do:</strong> Click "View Details" to go to Inventory Management and reorder items.</p>
               <Button 
                 type="link" 
                 size="small" 
@@ -130,7 +258,7 @@ export default function DashboardTutorial() {
           description={
             <div>
               <p>This alert appears when material orders have shortages - meaning required materials are not available.</p>
-              <p className="mt-2"><strong>What to do:</strong> Click &quot;View Details&quot; to go to Material Orders and resolve shortages.</p>
+              <p className="mt-2"><strong>What to do:</strong> Click "View Details" to go to Material Orders and resolve shortages.</p>
               <Button 
                 type="link" 
                 size="small" 
@@ -164,7 +292,7 @@ export default function DashboardTutorial() {
               <Text strong className="text-blue-600">Inventory Items</Text>
             </div>
             <Paragraph className="!mb-2 text-sm">
-              Shows the count of active inventory items (items with available quantity &gt; 0).
+              Shows the count of active inventory items (items with available quantity {'>'} 0).
             </Paragraph>
             <Text type="secondary" className="text-xs">
               <strong>Data Source:</strong> Counts items from Inventory Management
@@ -257,11 +385,11 @@ export default function DashboardTutorial() {
               <Tag color="green">World Class (≥85%)</Tag>
               <Tag color="lime">Good (70-84%)</Tag>
               <Tag color="orange">Fair (60-69%)</Tag>
-              <Tag color="red">Poor (&lt;60%)</Tag>
+              <Tag color="red">Poor ({'<'}60%)</Tag>
             </div>
             <div className="mt-2">
               <Text type="secondary" className="text-xs">
-                <strong>Color Coding:</strong> Green (≥85%), Yellow (70-84%), Orange (60-69%), Red (&lt;60%)
+                <strong>Color Coding:</strong> Green (≥85%), Yellow (70-84%), Orange (60-69%), Red ({'<'}60%)
               </Text>
             </div>
             <div className="mt-2">
@@ -325,7 +453,7 @@ export default function DashboardTutorial() {
             </Text>
             <div className="mt-2">
               <Text type="secondary" className="text-xs">
-                <strong>Compare with Target:</strong> See if you&apos;re meeting production goals
+                <strong>Compare with Target:</strong> See if you're meeting production goals
               </Text>
             </div>
             <div className="mt-2">
@@ -352,13 +480,13 @@ export default function DashboardTutorial() {
               <strong>Calculation:</strong> (Rejected Count / Produced Quantity) × 100
             </Text>
             <div className="mt-2 space-y-1">
-              <Tag color="green">Good (&lt;2%)</Tag>
+              <Tag color="green">Good ({'<'}2%)</Tag>
               <Tag color="orange">Moderate (2-5%)</Tag>
-              <Tag color="red">High (&gt;5%)</Tag>
+              <Tag color="red">High ({'>'}5%)</Tag>
             </div>
             <div className="mt-2">
               <Text type="secondary" className="text-xs">
-                <strong>Color Coding:</strong> Green (&lt;2%), Orange (2-5%), Red (&gt;5%)
+                <strong>Color Coding:</strong> Green ({'<'}2%), Orange (2-5%), Red ({'>'}5%)
               </Text>
             </div>
             <div className="mt-2">
@@ -382,7 +510,7 @@ export default function DashboardTutorial() {
               Number of inventory items that are below their reorder level (low stock).
             </Paragraph>
             <Text type="secondary" className="text-xs">
-              <strong>What triggers it:</strong> When available quantity &lt; reorder level
+              <strong>What triggers it:</strong> When available quantity {'<'} reorder level
             </Text>
             <div className="mt-2">
               <Text type="secondary" className="text-xs">
@@ -677,7 +805,7 @@ export default function DashboardTutorial() {
         </Title>
         <Paragraph>
           Shows all production orders that are currently running (status: in_progress). This gives you real-time visibility 
-          into what&apos;s being produced right now.
+          into what's being produced right now.
         </Paragraph>
 
         <div className="my-4 p-4 bg-gray-50 rounded-lg">
@@ -693,7 +821,7 @@ export default function DashboardTutorial() {
             <div>
               <Text strong>Progress Column</Text>
               <Text className="text-sm block ml-4">
-                Shows &quot;Produced / Planned&quot; (e.g., 450/1000) and a visual progress bar
+                Shows "Produced / Planned" (e.g., 450/1000) and a visual progress bar
               </Text>
               <Text className="text-xs text-gray-500 block ml-4 mt-1">
                 Progress bar fills from left to right as production completes
@@ -701,7 +829,7 @@ export default function DashboardTutorial() {
             </div>
             <div>
               <Text strong>Status Column</Text>
-              <Text className="text-sm block ml-4">Always shows &quot;ACTIVE&quot; tag (blue) for running orders</Text>
+              <Text className="text-sm block ml-4">Always shows "ACTIVE" tag (blue) for running orders</Text>
             </div>
           </div>
         </div>
@@ -810,7 +938,7 @@ export default function DashboardTutorial() {
           Where Does Dashboard Data Come From?
         </Title>
         <Paragraph>
-          All Dashboard data is calculated from your actual database. Here&apos;s where each metric comes from:
+          All Dashboard data is calculated from your actual database. Here's where each metric comes from:
         </Paragraph>
 
         <Timeline
@@ -981,7 +1109,7 @@ export default function DashboardTutorial() {
             'Review Production Trend Chart weekly to identify patterns',
             'Click on KPI cards to drill down into details when needed',
             'Use Top Products to identify your best-performing products',
-            'Check Active Production Orders to see what&apos;s running right now',
+            `Check Active Production Orders to see what's running right now`,
           ]}
           renderItem={(item) => (
             <List.Item>

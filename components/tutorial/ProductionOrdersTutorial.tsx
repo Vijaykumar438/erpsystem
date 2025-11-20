@@ -6,12 +6,16 @@ import {
   WarningOutlined, LinkOutlined, 
   ArrowRightOutlined, FileTextOutlined, BookOutlined,
   ToolOutlined, ShoppingOutlined, UserOutlined,
-  LoginOutlined, ShoppingCartOutlined, PlayCircleOutlined
+  LoginOutlined, ShoppingCartOutlined, PlayCircleOutlined,
+  ClockCircleOutlined, CarOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function ProductionOrdersTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -25,62 +29,174 @@ export default function ProductionOrdersTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-green-500" />
-          Your ERP Journey: Where Production Orders Fit
-        </Title>
+      {/* Complete Manufacturing Workflow - PROMINENT */}
+      <Card className="border-2 border-green-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-green-500" />
+            Complete Manufacturing Workflow
+          </Title>
+          <Tag color="green" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Production Orders.
-          Click on any step to navigate to that module (if available).
+          Production Orders schedule what you'll manufacture. They're created automatically when you release Sales Orders, 
+          or you can create them manually. Production Orders trigger Material Orders automatically.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
+        <div className="my-6 p-8 bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg border-2 border-green-200">
           <Steps
             direction="vertical"
-            size="small"
+            size="default"
             items={[
               {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Customer Orders',
-                description: 'Create customer orders with product requirements',
-                icon: <ShoppingCartOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingCartOutlined className="text-lg" />
+                    <span>Customer Orders</span>
+                  </div>
+                ),
+                description: 'Orders come in from customers',
                 status: 'finish',
+                onClick: () => router.push('/orders/customer-orders'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Sales Orders',
-                description: 'Convert customer orders to sales orders and approve',
-                icon: <ShoppingOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingOutlined className="text-lg" />
+                    <span>Sales Orders</span>
+                  </div>
+                ),
+                description: 'Convert to sales orders and approve',
                 status: 'finish',
+                onClick: () => router.push('/orders/sales-orders'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Production Orders',
-                description: 'Create production orders from approved sales orders',
-                icon: <ToolOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ToolOutlined className="text-2xl text-green-600" />
+                    <span className="text-lg font-bold text-green-600">Production Orders</span>
+                    <Tag color="green" className="ml-2">CURRENT STEP</Tag>
+                  </div>
+                ),
+                description: 'Schedule production - Auto-created when Sales Order is released, or create manually',
                 status: 'process',
+                icon: <ToolOutlined className="text-green-600" />,
               },
               {
-                title: 'Material Orders',
+                title: (
+                  <div className="flex items-center gap-2">
+                    <LinkOutlined className="text-lg" />
+                    <span>Material Orders</span>
+                  </div>
+                ),
                 description: 'Auto-generated from BOM based on production orders',
-                icon: <FileTextOutlined />,
+                status: 'wait',
+                onClick: () => router.push('/production/material-orders'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Quality Inspection',
-                description: 'Inspect produced items for quality',
-                icon: <CheckCircleOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CheckCircleOutlined className="text-lg" />
+                    <span>Quality Inspection</span>
+                  </div>
+                ),
+                description: 'Inspect produced items',
+                status: 'wait',
+                onClick: () => router.push('/quality/inspection'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Shipping Schedule',
-                description: 'Schedule and dispatch completed orders',
-                icon: <LinkOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CarOutlined className="text-lg" />
+                    <span>Shipping</span>
+                  </div>
+                ),
+                description: 'Dispatch to customers',
+                status: 'wait',
+                onClick: () => router.push('/orders/shipping'),
+                style: { cursor: 'pointer' },
               },
             ]}
           />
+        </div>
+
+        <Alert
+          message="Step 3 of 6: Production Orders"
+          description="Production Orders schedule what you'll manufacture. When you release a Sales Order, Production Orders are automatically created. Material Orders are also auto-generated based on the product's BOM."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Production Orders?
+        </Title>
+        <Paragraph>
+          After creating Production Orders, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/production/material-orders')}
+          >
+            <div className="flex items-center gap-3">
+              <LinkOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Material Orders</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Auto-generated from BOM - Check material availability</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/production/material-orders');
+              }}
+            >
+              Go to Material Orders
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/production/operations')}
+          >
+            <div className="flex items-center gap-3">
+              <ClockCircleOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Operations</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Track individual operations during production</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/production/operations');
+              }}
+            >
+              Go to Operations
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -198,7 +314,7 @@ export default function ProductionOrdersTutorial() {
                   <br />
                   <Text strong>Shift ID (Optional):</Text> Enter shift identifier (e.g., SHIFT-A, SHIFT-B)
                   <br />
-                  <Text strong>Operator Name (Optional):</Text> Enter the operator&apos;s name who will handle production
+                  <Text strong>Operator Name (Optional):</Text> Enter the operator's name who will handle production
                 </div>
               ),
             },
@@ -526,7 +642,7 @@ export default function ProductionOrdersTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After creating a Production Order, here&apos;s what typically happens:
+          After creating a Production Order, here's what typically happens:
         </Paragraph>
         <Timeline
           items={[

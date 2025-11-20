@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps } from 'antd';
+import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps, Button } from 'antd';
 import { 
   CheckCircleOutlined, InfoCircleOutlined, 
   WarningOutlined, LinkOutlined, 
@@ -9,10 +9,13 @@ import {
   LoginOutlined, SafetyOutlined, ApiOutlined,
   EditOutlined, DeleteOutlined, EyeOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function TenantManagementTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -26,50 +29,133 @@ export default function TenantManagementTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-red-500" />
-          Your ERP Journey: Where Tenant Management Fits
-        </Title>
+      {/* Tenant Management: Super Admin Module - PROMINENT */}
+      <Card className="border-2 border-red-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-red-500" />
+            Tenant Management: Super Admin Only
+          </Title>
+          <Tag color="red" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Tenant Management.
+          Tenant Management is a <strong>Super Admin module</strong> - it manages multi-tenancy in the ERP system. 
+          Only Super Admins can access this page. Use this to create tenants, configure database connections, 
+          initialize schemas, and manage tenant isolation. Each tenant operates independently with their own database.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'System Setup',
-                description: 'ERP system is configured and initialized',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Tenant Management',
-                description: 'Tenants are created, database connections are configured, and schemas are initialized',
-                icon: <DatabaseOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'Database Setup',
-                description: 'Tenant databases are created and configured with all necessary tables',
-                icon: <ApiOutlined />,
-              },
-              {
-              title: 'User Management',
-                description: 'Users are created for each tenant',
-                icon: <TeamOutlined />,
-              },
-              {
-                title: 'Tenant Operations',
-                description: 'Each tenant operates independently with their own data and users',
-                icon: <LoginOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-red-50 to-orange-50 rounded-lg border-2 border-red-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-red-400">
+              <DatabaseOutlined className="text-5xl text-red-600 mb-2" />
+              <div className="text-xl font-bold text-red-600">Tenant Management</div>
+              <div className="text-sm text-gray-600 mt-2">Super Admin Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-red-300 bg-red-50"
+            >
+              <DatabaseOutlined className="text-2xl text-red-600 mb-2" />
+              <Text strong className="text-xs block">Tenant Management</Text>
+              <Text type="secondary" className="text-xs">Create and manage tenants</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300"
+              onClick={() => router.push('/user-management')}
+            >
+              <TeamOutlined className="text-2xl text-blue-500 mb-2" />
+              <Text strong className="text-xs block">User Management</Text>
+              <Text type="secondary" className="text-xs">Create users for tenants</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+              onClick={() => router.push('/dashboard')}
+            >
+              <LoginOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">Tenant Operations</Text>
+              <Text type="secondary" className="text-xs">Each tenant operates independently</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Super Admin Module - Super Admin Access Only"
+          description="Tenant Management is accessible only to Super Admins. Use this to create tenants, configure MySQL database connections, initialize schemas, and manage tenant isolation. Each tenant has its own database and operates completely independently. This is critical for multi-tenant architecture."
+          type="error"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Managing Tenants?
+        </Title>
+        <Paragraph>
+          After creating tenants, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/user-management')}
+          >
+            <div className="flex items-center gap-3">
+              <TeamOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">User Management</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Create users for the new tenant</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/user-management');
+              }}
+            >
+              Go to User Management
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/dashboard')}
+          >
+            <div className="flex items-center gap-3">
+              <LoginOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Dashboard</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Switch to tenant context and view operations</Text>
+              </div>
+            </div>
+            <Button 
+              type="default" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/dashboard');
+              }}
+            >
+              Go to Dashboard
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -232,7 +318,7 @@ export default function TenantManagementTutorial() {
           items={[
             {
               title: 'Click "Add Tenant"',
-              description: 'Click the blue "Add Tenant" button in the top-right corner of the page.',
+              description: `Click the blue "Add Tenant" button in the top-right corner of the page.`,
             },
             {
               title: 'Enter Basic Information',
@@ -281,7 +367,7 @@ export default function TenantManagementTutorial() {
             },
             {
               title: 'Test Database Connection',
-              description: 'Click "Test Connection" button to verify database credentials. Wait for success message (✅ Connected) before proceeding.',
+              description: `Click "Test Connection" button to verify database credentials. Wait for success message (✅ Connected) before proceeding.`,
             },
             {
               title: 'Create Database Schema',
@@ -297,7 +383,7 @@ export default function TenantManagementTutorial() {
             },
             {
               title: 'Create Tenant',
-              description: 'Click "Create Tenant" to save the tenant. The tenant will be created in the SAAS database and can start using the system.',
+              description: `Click "Create Tenant" to save the tenant. The tenant will be created in the SAAS database and can start using the system.`,
             },
           ]}
         />
@@ -371,11 +457,11 @@ export default function TenantManagementTutorial() {
             },
             {
               title: 'Click Actions Menu',
-              description: 'Click the three-dot menu (⋯) button in the Actions column for the tenant you want to edit.',
+              description: `Click the three-dot menu (⋯) button in the Actions column for the tenant you want to edit.`,
             },
             {
               title: 'Select "Edit Tenant"',
-              description: 'Click "Edit Tenant" from the dropdown menu. The edit modal will open with the tenant&apos;s current information.',
+              description: `Click "Edit Tenant" from the dropdown menu. The edit modal will open with the tenant's current information.`,
             },
             {
               title: 'Update Information',
@@ -404,7 +490,7 @@ export default function TenantManagementTutorial() {
             },
             {
               title: 'Save Changes',
-              description: 'Click "Update Tenant" to save the changes. The tenant information will be updated in the system.',
+              description: `Click "Update Tenant" to save the changes. The tenant information will be updated in the system.`,
             },
           ]}
         />
@@ -439,7 +525,7 @@ export default function TenantManagementTutorial() {
             },
             {
               title: 'Select "View Details"',
-              description: 'Click "View Details" from the dropdown menu. A modal will open showing all tenant information.',
+              description: `Click "View Details" from the dropdown menu. A modal will open showing all tenant information.`,
             },
             {
               title: 'Review Information',
@@ -463,7 +549,7 @@ export default function TenantManagementTutorial() {
             },
             {
               title: 'Edit or Close',
-              description: 'Click "Edit Tenant" to modify the tenant, or click "Close" to return to the table.',
+              description: `Click "Edit Tenant" to modify the tenant, or click "Close" to return to the table.`,
             },
           ]}
         />
@@ -498,7 +584,7 @@ export default function TenantManagementTutorial() {
             },
             {
               title: 'Select "Manage Users"',
-              description: 'Click "Manage Users" from the dropdown menu. You will be redirected to the User Management page filtered for that tenant.',
+              description: `Click "Manage Users" from the dropdown menu. You will be redirected to the User Management page filtered for that tenant.`,
             },
             {
               title: 'Manage Users',
@@ -532,8 +618,8 @@ export default function TenantManagementTutorial() {
             },
             {
               method: 'From Actions Menu',
-              description: 'Click Actions menu (⋯) for an existing tenant and select "Test DB Connection". The system will test the connection using stored credentials.',
-              usage: 'Use this to verify that an existing tenant&apos;s database connection is still working.',
+              description: `Click Actions menu (⋯) for an existing tenant and select "Test DB Connection". The system will test the connection using stored credentials.`,
+              usage: 'Use this to verify that an existing tenant\'s database connection is still working.',
             },
           ]}
           renderItem={(item) => (
@@ -741,7 +827,7 @@ export default function TenantManagementTutorial() {
                 <div>
                   <Text strong>2. Test Connection</Text>
                   <br />
-                  <Text type="secondary">Click &quot;Test Connection&quot; to verify credentials. Must show ✅ Connected before proceeding.</Text>
+                  <Text type="secondary">Click "Test Connection" to verify credentials. Must show ✅ Connected before proceeding.</Text>
                 </div>
               ),
             },
@@ -751,7 +837,7 @@ export default function TenantManagementTutorial() {
                 <div>
                   <Text strong>3. Create Database Schema</Text>
                   <br />
-                  <Text type="secondary">After successful connection test, click &quot;Create Database Schema&quot; to create all necessary tables. Wait for ✅ Schema Created message.</Text>
+                  <Text type="secondary">After successful connection test, click "Create Database Schema" to create all necessary tables. Wait for ✅ Schema Created message.</Text>
                 </div>
               ),
             },
@@ -761,7 +847,7 @@ export default function TenantManagementTutorial() {
                 <div>
                   <Text strong>4. Seed Initial Data (Optional)</Text>
                   <br />
-                  <Text type="secondary">After schema creation, click &quot;Seed Initial Data&quot; to populate with sample products and inventory. Wait for ✅ Data Seeded message.</Text>
+                  <Text type="secondary">After schema creation, click "Seed Initial Data" to populate with sample products and inventory. Wait for ✅ Data Seeded message.</Text>
                 </div>
               ),
             },
@@ -771,7 +857,7 @@ export default function TenantManagementTutorial() {
                 <div>
                   <Text strong>5. Set Status and Create Tenant</Text>
                   <br />
-                  <Text type="secondary">Set tenant status (Active/Inactive) and click &quot;Create Tenant&quot; to save. Tenant is now ready to use.</Text>
+                  <Text type="secondary">Set tenant status (Active/Inactive) and click "Create Tenant" to save. Tenant is now ready to use.</Text>
                 </div>
               ),
             },
@@ -808,7 +894,7 @@ export default function TenantManagementTutorial() {
             },
             {
               title: 'Select "Delete Tenant"',
-              description: 'Click "Delete Tenant" from the dropdown menu. A confirmation dialog will appear.',
+              description: `Click "Delete Tenant" from the dropdown menu. A confirmation dialog will appear.`,
             },
             {
               title: 'Confirm Deletion',
@@ -816,7 +902,7 @@ export default function TenantManagementTutorial() {
             },
             {
               title: 'Tenant Deleted',
-              description: 'The tenant record will be permanently deleted from the SAAS database. Note: The tenant&apos;s MySQL database is not deleted automatically.',
+              description: 'The tenant record will be permanently deleted from the SAAS database. Note: The tenant\'s MySQL database is not deleted automatically.',
             },
           ]}
         />
@@ -829,7 +915,7 @@ export default function TenantManagementTutorial() {
             <div>
               <Text>• Tenant deletion only removes the tenant record from the SAAS database</Text>
               <br />
-              <Text>• The tenant&apos;s MySQL database and data are NOT automatically deleted</Text>
+              <Text>• The tenant\'s MySQL database and data are NOT automatically deleted</Text>
               <br />
               <Text>• If you want to delete the database as well, you must do so manually</Text>
               <br />
@@ -848,7 +934,7 @@ export default function TenantManagementTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After creating a tenant, here&apos;s what typically happens:
+          After creating a tenant, here's what typically happens:
         </Paragraph>
         <Timeline
           items={[
@@ -878,7 +964,7 @@ export default function TenantManagementTutorial() {
                 <div>
                   <Text strong>User Creation</Text>
                   <br />
-                  <Text type="secondary">Create users for the tenant using &quot;Manage Users&quot; feature. Assign appropriate roles (Tenant Admin, Operator, Viewer).</Text>
+                  <Text type="secondary">Create users for the tenant using "Manage Users" feature. Assign appropriate roles (Tenant Admin, Operator, Viewer).</Text>
                 </div>
               ),
             },

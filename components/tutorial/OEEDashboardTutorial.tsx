@@ -1,17 +1,20 @@
 'use client';
 
-import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps } from 'antd';
+import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps, Button } from 'antd';
 import { 
   CheckCircleOutlined, InfoCircleOutlined, 
   WarningOutlined, LinkOutlined, 
   ArrowRightOutlined, FileTextOutlined, BookOutlined,
   ToolOutlined, LineChartOutlined, ClockCircleOutlined,
-  ThunderboltOutlined, SafetyOutlined, LoginOutlined
+  ThunderboltOutlined, SafetyOutlined, LoginOutlined, PlayCircleOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function OEEDashboardTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -25,56 +28,133 @@ export default function OEEDashboardTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-blue-500" />
-          Your ERP Journey: Where OEE Dashboard Fits
-        </Title>
+      {/* OEE Dashboard: Real-Time Monitoring - PROMINENT */}
+      <Card className="border-2 border-blue-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-blue-500" />
+            OEE Dashboard: Real-Time Equipment Monitoring
+          </Title>
+          <Tag color="blue" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of OEE Dashboard.
+          OEE Dashboard monitors <strong>Overall Equipment Effectiveness</strong> in real-time during production. 
+          It shows how efficiently your equipment is running by combining Availability, Performance, and Quality into one metric. 
+          Use this to identify bottlenecks and improve production efficiency.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Production Orders',
-                description: 'Create and execute production orders',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Production Execution',
-                description: 'Production runs with real-time data collection',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'OEE Dashboard',
-                description: 'Monitor Overall Equipment Effectiveness in real-time',
-                icon: <LineChartOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'Performance Analysis',
-                description: 'Analyze OEE trends and identify improvement opportunities',
-                icon: <CheckCircleOutlined />,
-              },
-              {
-                title: 'Process Optimization',
-                description: 'Take actions to improve availability, performance, and quality',
-                icon: <LinkOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-blue-50 to-cyan-50 rounded-lg border-2 border-blue-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-blue-400">
+              <LineChartOutlined className="text-5xl text-blue-600 mb-2" />
+              <div className="text-xl font-bold text-blue-600">OEE Dashboard</div>
+              <div className="text-sm text-gray-600 mt-2">Real-Time Monitoring Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300"
+              onClick={() => router.push('/production/orders')}
+            >
+              <ToolOutlined className="text-2xl text-blue-500 mb-2" />
+              <Text strong className="text-xs block">Production Orders</Text>
+              <Text type="secondary" className="text-xs">OEE calculated for each production order</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300 bg-blue-50"
+            >
+              <LineChartOutlined className="text-2xl text-blue-600 mb-2" />
+              <Text strong className="text-xs block">OEE Dashboard</Text>
+              <Text type="secondary" className="text-xs">Real-time equipment effectiveness monitoring</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+              onClick={() => router.push('/production/operations')}
+            >
+              <ClockCircleOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">Operations</Text>
+              <Text type="secondary" className="text-xs">Operations data feeds OEE calculations</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Real-Time Monitoring Module"
+          description="OEE Dashboard monitors production continuously. OEE = Availability × Performance × Quality. World Class OEE is ≥85%. Use this dashboard to identify bottlenecks, track efficiency trends, and improve equipment utilization."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Monitoring OEE?
+        </Title>
+        <Paragraph>
+          After reviewing OEE metrics, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/production/orders')}
+          >
+            <div className="flex items-center gap-3">
+              <ToolOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Production Orders</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Take action to improve production efficiency based on OEE insights</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/production/orders');
+              }}
+            >
+              Go to Production Orders
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/quality/inspection')}
+          >
+            <div className="flex items-center gap-3">
+              <CheckCircleOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Quality Inspection</Text>
+                <br />
+                <Text type="secondary" className="text-sm">If quality component is low, review quality inspection data</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/quality/inspection');
+              }}
+            >
+              Go to Quality Inspection
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -379,12 +459,12 @@ export default function OEEDashboardTutorial() {
           dataSource={[
             {
               filter: 'Shift Filter',
-              description: 'Filter OEE data by shift. Select &quot;All Shifts&quot; to view combined data, or select a specific shift to analyze shift-specific performance.',
+              description: 'Filter OEE data by shift. Select "All Shifts" to view combined data, or select a specific shift to analyze shift-specific performance.',
               usage: 'Use this to compare performance across different shifts and identify shift-specific issues.',
             },
             {
               filter: 'Production Line Filter',
-              description: 'Filter OEE data by production line. Select &quot;All Production Lines&quot; to view combined data, or select a specific line (Line 1, Line 2, Line 3).',
+              description: 'Filter OEE data by production line. Select "All Production Lines" to view combined data, or select a specific line (Line 1, Line 2, Line 3).',
               usage: 'Use this to compare performance across different production lines and identify line-specific bottlenecks.',
             },
           ]}
@@ -425,7 +505,7 @@ export default function OEEDashboardTutorial() {
             },
             {
               element: 'X-Axis (Date)',
-              description: 'Shows the date when OEE was calculated (formatted as &quot;MMM DD&quot;, e.g., Jan 15).',
+              description: 'Shows the date when OEE was calculated (formatted as "MMM DD", e.g., Jan 15).',
             },
             {
               element: 'Y-Axis (Percentage)',
@@ -561,7 +641,7 @@ export default function OEEDashboardTutorial() {
                   <br />
                   <Tag color="orange">Orange</Tag> Fair (60-69.99%)
                   <br />
-                  <Tag color="red">Red</Tag> Poor (&lt;60%)
+                  <Tag color="red">Red</Tag> Poor ({'<'}60%)
                 </div>
               ),
             },
@@ -784,7 +864,7 @@ export default function OEEDashboardTutorial() {
             },
             {
               issue: 'No shifts in filter dropdown',
-              solution: 'Ensure production orders have shift IDs assigned. Shifts are populated from OEE data. If no shift data exists, the filter will only show &quot;All Shifts&quot;.',
+              solution: 'Ensure production orders have shift IDs assigned. Shifts are populated from OEE data. If no shift data exists, the filter will only show "All Shifts".',
             },
             {
               issue: 'Charts not updating',

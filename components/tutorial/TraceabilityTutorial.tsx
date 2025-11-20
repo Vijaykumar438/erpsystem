@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps } from 'antd';
+import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps, Button } from 'antd';
 import { 
   CheckCircleOutlined, InfoCircleOutlined, 
   WarningOutlined, LinkOutlined, 
@@ -9,10 +9,13 @@ import {
   CarOutlined, LoginOutlined, ShoppingCartOutlined,
   ClockCircleOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function TraceabilityTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -26,58 +29,142 @@ export default function TraceabilityTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-green-500" />
-          Your ERP Journey: Where Traceability Fits
-        </Title>
+      {/* Traceability: Search & Track Module - PROMINENT */}
+      <Card className="border-2 border-green-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-green-500" />
+            Traceability: Track Any Item's Journey
+          </Title>
+          <Tag color="green" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Traceability.
+          Traceability is a <strong>search and tracking tool</strong> - enter any Bottle ID to see its complete journey from 
+          production to delivery. This helps with quality assurance, recalls, compliance, and customer service. 
+          Use it anytime you need to track a specific product.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Production Orders',
-                description: 'Create and execute production orders',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Item ID Generation',
-                description: 'Unique IDs are generated for each item during production',
-                icon: <CheckCircleOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Quality Inspection',
-                description: 'Items are inspected and quality status is recorded',
-                icon: <SafetyOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Shipping Schedule',
-                description: 'Items are scheduled for shipping with shipment details',
-                icon: <CarOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Traceability',
-                description: 'Track any item through its complete lifecycle using its unique ID',
-                icon: <SearchOutlined />,
-                status: 'process',
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg border-2 border-green-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-green-400">
+              <SearchOutlined className="text-5xl text-green-600 mb-2" />
+              <div className="text-xl font-bold text-green-600">Traceability</div>
+              <div className="text-sm text-gray-600 mt-2">Search & Track Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300"
+              onClick={() => router.push('/production/orders')}
+            >
+              <ToolOutlined className="text-2xl text-blue-500 mb-2" />
+              <Text strong className="text-xs block">Production</Text>
+              <Text type="secondary" className="text-xs">Bottle IDs generated</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+              onClick={() => router.push('/quality/inspection')}
+            >
+              <SafetyOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">Quality</Text>
+              <Text type="secondary" className="text-xs">Inspection status tracked</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-purple-300"
+              onClick={() => router.push('/orders/shipping')}
+            >
+              <CarOutlined className="text-2xl text-purple-500 mb-2" />
+              <Text strong className="text-xs block">Shipping</Text>
+              <Text type="secondary" className="text-xs">Shipping details tracked</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300 bg-green-50"
+            >
+              <SearchOutlined className="text-2xl text-green-600 mb-2" />
+              <Text strong className="text-xs block">Traceability</Text>
+              <Text type="secondary" className="text-xs">Search any Bottle ID</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Search & Track Module - Use Anytime"
+          description="Traceability is available throughout the product lifecycle. Enter a Bottle ID to see: production details, quality inspection status, shipping information, and current location. Use this for recalls, quality verification, compliance, or customer inquiries."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Using Traceability?
+        </Title>
+        <Paragraph>
+          After tracking an item, here are related pages you might need:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/quality/inspection')}
+          >
+            <div className="flex items-center gap-3">
+              <SafetyOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Quality Inspection</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Review quality inspection details for tracked items</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/quality/inspection');
+              }}
+            >
+              Go to Quality Inspection
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/orders/shipping')}
+          >
+            <div className="flex items-center gap-3">
+              <CarOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Shipping Schedule</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Check shipping details for tracked items</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/orders/shipping');
+              }}
+            >
+              Go to Shipping Schedule
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -487,7 +574,7 @@ export default function TraceabilityTutorial() {
             },
             {
               element: 'View Material Orders Button',
-              description: 'Click the &quot;View Material Orders&quot; button to navigate to the Material Orders page and see full details of all materials used.',
+              description: 'Click the "View Material Orders" button to navigate to the Material Orders page and see full details of all materials used.',
             },
           ]}
           renderItem={(item) => (
@@ -593,7 +680,7 @@ export default function TraceabilityTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After viewing traceability information, here&apos;s what you can do:
+          After viewing traceability information, here's what you can do:
         </Paragraph>
         <Timeline
           items={[
@@ -603,7 +690,7 @@ export default function TraceabilityTutorial() {
                 <div>
                   <Text strong>Analyze Information</Text>
                   <br />
-                  <Text type="secondary">Review production, quality, and shipping details to understand the item&apos;s complete history.</Text>
+                  <Text type="secondary">Review production, quality, and shipping details to understand the item's complete history.</Text>
                 </div>
               ),
             },

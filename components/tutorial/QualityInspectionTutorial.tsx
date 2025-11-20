@@ -6,12 +6,15 @@ import {
   WarningOutlined, LinkOutlined, 
   ArrowRightOutlined, FileTextOutlined, BookOutlined,
   ToolOutlined, ShoppingOutlined, UserOutlined,
-  LoginOutlined, ShoppingCartOutlined, CloseCircleOutlined
+  LoginOutlined, ShoppingCartOutlined, CloseCircleOutlined, CarOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function QualityInspectionTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -25,56 +28,174 @@ export default function QualityInspectionTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-red-500" />
-          Your ERP Journey: Where Quality Inspection Fits
-        </Title>
+      {/* Complete Manufacturing Workflow - PROMINENT */}
+      <Card className="border-2 border-red-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-red-500" />
+            Complete Manufacturing Workflow
+          </Title>
+          <Tag color="red" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Quality Inspection.
+          Quality Inspection happens <strong>after production</strong> and <strong>before shipping</strong>. 
+          This is where you ensure products meet quality standards before they go to customers. Only approved items can be shipped.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
+        <div className="my-6 p-8 bg-gradient-to-br from-red-50 to-rose-50 rounded-lg border-2 border-red-200">
           <Steps
             direction="vertical"
-            size="small"
+            size="default"
             items={[
               {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Production Orders',
-                description: 'Create and execute production orders',
-                icon: <ToolOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingCartOutlined className="text-lg" />
+                    <span>Customer Orders</span>
+                  </div>
+                ),
+                description: 'Orders come in from customers',
                 status: 'finish',
+                onClick: () => router.push('/orders/customer-orders'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Production Complete',
-                description: 'Production order status changes to Quality Check',
-                icon: <CheckCircleOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingOutlined className="text-lg" />
+                    <span>Sales Orders</span>
+                  </div>
+                ),
+                description: 'Convert to sales orders and approve',
                 status: 'finish',
+                onClick: () => router.push('/orders/sales-orders'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Quality Inspection',
-                description: 'Inspect produced items for quality and defects',
-                icon: <CheckCircleOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ToolOutlined className="text-lg" />
+                    <span>Production Orders</span>
+                  </div>
+                ),
+                description: 'Schedule and execute production',
+                status: 'finish',
+                onClick: () => router.push('/production/orders'),
+                style: { cursor: 'pointer' },
+              },
+              {
+                title: (
+                  <div className="flex items-center gap-2">
+                    <LinkOutlined className="text-lg" />
+                    <span>Material Orders</span>
+                  </div>
+                ),
+                description: 'Prepare materials for production',
+                status: 'finish',
+                onClick: () => router.push('/production/material-orders'),
+                style: { cursor: 'pointer' },
+              },
+              {
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CheckCircleOutlined className="text-2xl text-red-600" />
+                    <span className="text-lg font-bold text-red-600">Quality Inspection</span>
+                    <Tag color="red" className="ml-2">CURRENT STEP</Tag>
+                  </div>
+                ),
+                description: 'Inspect produced items for quality - Pass or fail items before shipping',
                 status: 'process',
+                icon: <CheckCircleOutlined className="text-red-600" />,
               },
               {
-                title: 'Approval for Shipping',
-                description: 'Approved items are ready for shipping',
-                icon: <ShoppingCartOutlined />,
-              },
-              {
-                title: 'Shipping Schedule',
-                description: 'Schedule and dispatch approved items',
-                icon: <LinkOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CarOutlined className="text-lg" />
+                    <span>Shipping Schedule</span>
+                  </div>
+                ),
+                description: 'Ship approved items to customers',
+                status: 'wait',
+                onClick: () => router.push('/orders/shipping'),
+                style: { cursor: 'pointer' },
               },
             ]}
           />
+        </div>
+
+        <Alert
+          message="Step 5 of 6: Quality Inspection"
+          description={`Quality Inspection ensures products meet standards before shipping. Inspect items, record defects, and approve or reject batches. Only approved items can proceed to shipping.`}
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          {`What's Next After Quality Inspection?`}
+        </Title>
+        <Paragraph>
+          After inspecting and approving items, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/orders/shipping')}
+          >
+            <div className="flex items-center gap-3">
+              <CarOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Shipping Schedule</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Ship approved items to customers</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/orders/shipping');
+              }}
+            >
+              Go to Shipping Schedule
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/quality/spc')}
+          >
+            <div className="flex items-center gap-3">
+              <CheckCircleOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">SPC Monitoring</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Monitor quality trends and statistical process control</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/quality/spc');
+              }}
+            >
+              Go to SPC Monitoring
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -161,7 +282,7 @@ export default function QualityInspectionTutorial() {
                   <Text>Choose a Production Order from the dropdown. Only orders in Quality Check, In Progress, or Completed status are shown.</Text>
                   <Alert
                     message="Auto-Fill Feature"
-                    description="When you select a Production Order, the Inspected Quantity is auto-filled with the Production Order&apos;s Produced Quantity."
+                    description={`When you select a Production Order, the Inspected Quantity is auto-filled with the Production Order's Produced Quantity.`}
                     type="info"
                     showIcon
                     className="mt-2"
@@ -240,7 +361,7 @@ export default function QualityInspectionTutorial() {
                   />
                   <Alert
                     message="Validation"
-                    description="Total defect breakdown must equal Failed Quantity. The system validates this before saving."
+                    description={`Total defect breakdown must equal Failed Quantity. The system validates this before saving.`}
                     type="warning"
                     showIcon
                     className="mt-2"
@@ -288,7 +409,7 @@ export default function QualityInspectionTutorial() {
               title: 'Save Inspection',
               description: (
                 <div className="space-y-2">
-                  <Text>Click &quot;Save Inspection&quot; to save. The system will:</Text>
+                  <Text>Click "Save Inspection" to save. The system will:</Text>
                   <List
                     size="small"
                     dataSource={[
@@ -320,7 +441,7 @@ export default function QualityInspectionTutorial() {
         
         <Alert
           message="Real-Time Calculations"
-          description="The system automatically calculates key metrics as you enter data."
+          description={`The system automatically calculates key metrics as you enter data.`}
           type="success"
           showIcon
           className="mb-4"
@@ -367,7 +488,7 @@ export default function QualityInspectionTutorial() {
         
         <Alert
           message="Quality Standards"
-          description="The system uses color-coded pass rates to indicate quality performance levels."
+          description={`The system uses color-coded pass rates to indicate quality performance levels.`}
           type="info"
           showIcon
           className="mb-4"
@@ -422,7 +543,7 @@ export default function QualityInspectionTutorial() {
 
         <Alert
           message="Low Pass Rate Warning"
-          description="If pass rate is below 85%, the system will show a confirmation dialog before saving. This helps prevent accidental submission of low-quality batches."
+          description={`If pass rate is below 85%, the system will show a confirmation dialog before saving. This helps prevent accidental submission of low-quality batches.`}
           type="warning"
           showIcon
         />
@@ -449,7 +570,7 @@ export default function QualityInspectionTutorial() {
                   <br />
                   <Tag color="green">Green</Tag> if ≥ 90%
                   <br />
-                  <Tag color="orange">Orange</Tag> if &lt; 90%
+                  <Tag color="orange">Orange</Tag> if {'<'} 90%
                 </div>
               ),
             },
@@ -607,7 +728,7 @@ export default function QualityInspectionTutorial() {
         
         <Alert
           message="Validation Rule"
-          description="The total defect breakdown must equal the Failed Quantity."
+          description={`The total defect breakdown must equal the Failed Quantity.`}
           type="warning"
           showIcon
           className="mb-4"
@@ -653,8 +774,8 @@ export default function QualityInspectionTutorial() {
         <Divider />
 
         <Alert
-          message="What Happens if Breakdown Doesn&apos;t Match?"
-          description="If the total defect breakdown doesn&apos;t equal Failed Quantity, the system will show an error and prevent saving until the numbers match."
+          message="What Happens if Breakdown Doesn't Match?"
+          description={`If the total defect breakdown doesn't equal Failed Quantity, the system will show an error and prevent saving until the numbers match.`}
           type="error"
           showIcon
         />
@@ -703,7 +824,7 @@ export default function QualityInspectionTutorial() {
                   <br />
                   <Tag color="orange">Orange</Tag> Warning (85-89.99%)
                   <br />
-                  <Tag color="red">Red</Tag> Critical (&lt;85%)
+                  <Tag color="red">Red</Tag> Critical ({'<'}85%)
                   <br />
                   <Text type="secondary">Sortable column.</Text>
                 </div>
@@ -778,7 +899,7 @@ export default function QualityInspectionTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After completing a Quality Inspection, here&apos;s what typically happens:
+          {`After completing a Quality Inspection, here's what typically happens:`}
         </Paragraph>
         <Timeline
           items={[

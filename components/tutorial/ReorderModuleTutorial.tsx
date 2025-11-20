@@ -6,12 +6,15 @@ import {
   WarningOutlined, LinkOutlined, 
   ArrowRightOutlined, FileTextOutlined, BookOutlined,
   ShoppingCartOutlined, DatabaseOutlined, UserOutlined,
-  LoginOutlined, AlertOutlined, PlayCircleOutlined
+  LoginOutlined, AlertOutlined, PlayCircleOutlined, InboxOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function ReorderModuleTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -25,56 +28,132 @@ export default function ReorderModuleTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-amber-500" />
-          Your ERP Journey: Where Reorder Module Fits
-        </Title>
+      {/* Reorder Module: Purchasing Support - PROMINENT */}
+      <Card className="border-2 border-amber-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-amber-500" />
+            Reorder Module: Purchasing Assistant
+          </Title>
+          <Tag color="orange" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of the Reorder Module.
+          Reorder Module is your <strong>purchasing assistant</strong> - it monitors inventory levels and alerts you when materials 
+          are running low. It automatically identifies materials below reorder level and suggests how much to order to prevent 
+          stockouts that would block production.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Inventory Management',
-                description: 'Add materials and set reorder levels',
-                icon: <DatabaseOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Production & Material Orders',
-                description: 'Materials are consumed during production',
-                icon: <ShoppingCartOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Reorder Module',
-                description: 'Monitor low stock and get reorder suggestions',
-                icon: <WarningOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'Purchase Orders',
-                description: 'Create purchase orders to replenish stock',
-                icon: <ShoppingCartOutlined />,
-              },
-              {
-                title: 'Stock Replenished',
-                description: 'Materials received and inventory updated',
-                icon: <CheckCircleOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-amber-50 to-yellow-50 rounded-lg border-2 border-amber-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-amber-400">
+              <WarningOutlined className="text-5xl text-amber-600 mb-2" />
+              <div className="text-xl font-bold text-amber-600">Reorder Module</div>
+              <div className="text-sm text-gray-600 mt-2">Purchasing Support Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-indigo-300"
+              onClick={() => router.push('/inventory/management')}
+            >
+              <DatabaseOutlined className="text-2xl text-indigo-500 mb-2" />
+              <Text strong className="text-xs block">Inventory Management</Text>
+              <Text type="secondary" className="text-xs">Monitors stock levels and triggers alerts</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-amber-300 bg-amber-50"
+            >
+              <WarningOutlined className="text-2xl text-amber-600 mb-2" />
+              <Text strong className="text-xs block">Reorder Module</Text>
+              <Text type="secondary" className="text-xs">Shows low stock items and suggests order quantities</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+            >
+              <CheckCircleOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">Purchase & Replenish</Text>
+              <Text type="secondary" className="text-xs">Order materials to prevent production shortages</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Purchasing Support Module"
+          description="Reorder Module monitors inventory continuously. When materials fall below reorder level, they appear here with suggested order quantities. Use this to proactively order materials before stockouts block production. Critical items (below 50% of reorder level) need immediate attention."
+          type="warning"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Using Reorder Module?
+        </Title>
+        <Paragraph>
+          After reviewing reorder suggestions, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/inventory/management')}
+          >
+            <div className="flex items-center gap-3">
+              <DatabaseOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Inventory Management</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Update inventory after receiving materials</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/inventory/management');
+              }}
+            >
+              Go to Inventory Management
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/dashboard')}
+          >
+            <div className="flex items-center gap-3">
+              <UserOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Dashboard</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Monitor overall system status and low stock alerts</Text>
+              </div>
+            </div>
+            <Button 
+              type="default" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/dashboard');
+              }}
+            >
+              Go to Dashboard
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -421,7 +500,7 @@ export default function ReorderModuleTutorial() {
               title: 'Create Purchase Orders',
               description: (
                 <div className="space-y-2">
-                  <Text>Click &quot;Create PO&quot; button for each item to:</Text>
+                  <Text>Click "Create PO" button for each item to:</Text>
                   <List
                     size="small"
                     dataSource={[

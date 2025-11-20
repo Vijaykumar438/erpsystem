@@ -9,10 +9,13 @@ import {
   LoginOutlined, ShoppingCartOutlined, AppstoreAddOutlined,
   DatabaseOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function ProductsBOMTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -26,55 +29,171 @@ export default function ProductsBOMTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-teal-500" />
-          Your ERP Journey: Where Products & BOM Fit
-        </Title>
+      {/* Products & BOM: Foundation Setup - PROMINENT */}
+      <Card className="border-2 border-teal-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-teal-500" />
+            Products & BOM: Foundation Setup
+          </Title>
+          <Tag color="cyan" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Products & BOM.
+          Products & BOM is your <strong>recipe book</strong> - it defines what you manufacture and what materials go into each product. 
+          This must be set up <strong>before</strong> you can create orders or start production. The BOM tells the system exactly 
+          what materials and quantities are needed to make each product.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
+        <div className="my-6 p-8 bg-gradient-to-br from-teal-50 to-cyan-50 rounded-lg border-2 border-teal-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-teal-400">
+              <AppstoreAddOutlined className="text-5xl text-teal-600 mb-2" />
+              <div className="text-xl font-bold text-teal-600">Products & BOM</div>
+              <div className="text-sm text-gray-600 mt-2">Foundation Setup</div>
+            </div>
+          </div>
+          
           <Steps
             direction="vertical"
-            size="small"
+            size="default"
             items={[
               {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Inventory Management',
-                description: 'Add raw materials and packaging items to inventory',
-                icon: <DatabaseOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <DatabaseOutlined className="text-lg" />
+                    <span>Inventory Management</span>
+                  </div>
+                ),
+                description: 'First: Add materials to inventory (raw materials, packaging)',
                 status: 'finish',
+                onClick: () => router.push('/inventory/management'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Products & BOM',
-                description: 'Create products and configure Bill of Materials using inventory items',
-                icon: <AppstoreAddOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <AppstoreAddOutlined className="text-2xl text-teal-600" />
+                    <span className="text-lg font-bold text-teal-600">Products & BOM</span>
+                    <Tag color="cyan" className="ml-2">CURRENT STEP</Tag>
+                  </div>
+                ),
+                description: 'Create products and configure recipes (BOM) using inventory materials',
                 status: 'process',
+                icon: <AppstoreAddOutlined className="text-teal-600" />,
               },
               {
-                title: 'Customer Orders',
-                description: 'Create orders for products',
-                icon: <ShoppingCartOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingCartOutlined className="text-lg" />
+                    <span>Customer Orders</span>
+                  </div>
+                ),
+                description: 'Create orders for your products',
+                status: 'wait',
+                onClick: () => router.push('/orders/customer-orders'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Production Orders',
-                description: 'Create production orders that use BOM to calculate material requirements',
-                icon: <ToolOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ToolOutlined className="text-lg" />
+                    <span>Production Orders</span>
+                  </div>
+                ),
+                description: 'System uses BOM to calculate material requirements automatically',
+                status: 'wait',
+                onClick: () => router.push('/production/orders'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Material Orders',
+                title: (
+                  <div className="flex items-center gap-2">
+                    <LinkOutlined className="text-lg" />
+                    <span>Material Orders</span>
+                  </div>
+                ),
                 description: 'Auto-generated from BOM based on production quantity',
-                icon: <LinkOutlined />,
+                status: 'wait',
+                onClick: () => router.push('/production/material-orders'),
+                style: { cursor: 'pointer' },
               },
             ]}
           />
+        </div>
+
+        <Alert
+          message="Foundation Setup - Required Before Production"
+          description="Products and BOM must be configured before you can create customer orders or start production. The BOM acts as a recipe - it tells the system exactly what materials and quantities are needed to make each product. When production orders are created, the system automatically calculates material requirements from the BOM."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Setting Up Products & BOM?
+        </Title>
+        <Paragraph>
+          After creating products and configuring BOMs, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/orders/customer-orders')}
+          >
+            <div className="flex items-center gap-3">
+              <ShoppingCartOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Customer Orders</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Create orders for your products</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/orders/customer-orders');
+              }}
+            >
+              Go to Customer Orders
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/inventory/management')}
+          >
+            <div className="flex items-center gap-3">
+              <DatabaseOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Inventory Management</Text>
+                <br />
+                <Text type="secondary" className="text-sm">If materials are missing, add them to inventory first</Text>
+              </div>
+            </div>
+            <Button 
+              type="default" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/inventory/management');
+              }}
+            >
+              Go to Inventory Management
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -210,7 +329,7 @@ export default function ProductsBOMTutorial() {
             },
             {
               title: 'Save Product',
-              description: 'Click "Add Product" to save. You can then configure BOM for this product.',
+              description: `Click "Add Product" to save. You can then configure BOM for this product.`,
             },
           ]}
         />
@@ -300,10 +419,10 @@ export default function ProductsBOMTutorial() {
               title: 'Set Active Status',
               description: (
                 <div className="space-y-2">
-                  <Text>Check &quot;Active&quot; to make this recipe active. Uncheck to deactivate.</Text>
+                  <Text>Check "Active" to make this recipe active. Uncheck to deactivate.</Text>
                   <Alert
                     message="Recipe Versioning"
-                    description="The system prevents overlapping active recipes. If dates overlap with an existing active recipe, you&apos;ll get a warning."
+                    description="The system prevents overlapping active recipes. If dates overlap with an existing active recipe, you'll get a warning."
                     type="info"
                     showIcon
                     className="mt-2"
@@ -366,7 +485,7 @@ export default function ProductsBOMTutorial() {
 
         <Alert
           message="Overlapping Recipe Prevention"
-          description="The system prevents creating overlapping active recipes. If you try to create a recipe with dates that overlap an existing active recipe, you&apos;ll receive a warning and the recipe won&apos;t be saved."
+          description="The system prevents creating overlapping active recipes. If you try to create a recipe with dates that overlap an existing active recipe, you'll receive a warning and the recipe won't be saved."
           type="warning"
           showIcon
         />
@@ -475,7 +594,7 @@ export default function ProductsBOMTutorial() {
                       },
                       {
                         field: 'Expiry Date',
-                        description: 'Date when this recipe expires. Leave blank for recipes that don&apos;t expire.',
+                        description: 'Date when this recipe expires. Leave blank for recipes that don\'t expire.',
                       },
                       {
                         field: 'Active',
@@ -662,7 +781,7 @@ export default function ProductsBOMTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After creating products and configuring BOM, here&apos;s what typically happens:
+          After creating products and configuring BOM, here's what typically happens:
         </Paragraph>
         <Timeline
           items={[

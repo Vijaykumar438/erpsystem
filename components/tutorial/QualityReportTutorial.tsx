@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps } from 'antd';
+import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps, Button } from 'antd';
 import { 
   CheckCircleOutlined, InfoCircleOutlined, 
   WarningOutlined, LinkOutlined, 
@@ -9,10 +9,13 @@ import {
   LoginOutlined, DownloadOutlined, LineChartOutlined,
   SafetyOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function QualityReportTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -26,62 +29,133 @@ export default function QualityReportTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-purple-500" />
-          Your ERP Journey: Where Quality Report Fits
-        </Title>
+      {/* Quality Report: Analytics & Reporting - PROMINENT */}
+      <Card className="border-2 border-purple-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-purple-500" />
+            Quality Report: Analytics & Insights
+          </Title>
+          <Tag color="purple" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Quality Report.
+          Quality Report is an <strong>analytics and reporting module</strong> - it analyzes quality inspection data to show 
+          pass rates, defect distributions, quality trends, and performance metrics. Use this to understand quality performance, 
+          identify issues, and track improvements over time.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Production Execution',
-                description: 'Products are manufactured and produced',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Quality Inspection',
-                description: 'Quality inspections are performed on products',
-                icon: <SafetyOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Data Collection',
-                description: 'Quality data is collected and stored',
-                icon: <CheckCircleOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Quality Report',
-                description: 'Analyze quality performance and generate reports',
-                icon: <BarChartOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'Quality Analysis',
-                description: 'Identify quality trends, defect patterns, and improvement opportunities',
-                icon: <LineChartOutlined />,
-              },
-              {
-                title: 'Continuous Improvement',
-                description: 'Take corrective actions to improve quality',
-                icon: <LinkOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-purple-50 to-pink-50 rounded-lg border-2 border-purple-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-purple-400">
+              <BarChartOutlined className="text-5xl text-purple-600 mb-2" />
+              <div className="text-xl font-bold text-purple-600">Quality Report</div>
+              <div className="text-sm text-gray-600 mt-2">Analytics & Reporting Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+              onClick={() => router.push('/quality/inspection')}
+            >
+              <SafetyOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">Quality Inspection</Text>
+              <Text type="secondary" className="text-xs">Report analyzes inspection data</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-purple-300 bg-purple-50"
+            >
+              <BarChartOutlined className="text-2xl text-purple-600 mb-2" />
+              <Text strong className="text-xs block">Quality Report</Text>
+              <Text type="secondary" className="text-xs">Analyze quality performance</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300"
+              onClick={() => router.push('/quality/spc')}
+            >
+              <LineChartOutlined className="text-2xl text-blue-500 mb-2" />
+              <Text strong className="text-xs block">SPC Monitoring</Text>
+              <Text type="secondary" className="text-xs">Process control affects quality</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Analytics & Reporting Module"
+          description={`Quality Report analyzes inspection data to show: pass rates, defect distributions by type, quality trends over time, and performance metrics. Use this to identify quality issues, track improvements, and make data-driven decisions for quality enhancement.`}
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          {`What's Next After Reviewing Quality Report?`}
+        </Title>
+        <Paragraph>
+          After analyzing quality performance, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/quality/inspection')}
+          >
+            <div className="flex items-center gap-3">
+              <SafetyOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Quality Inspection</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Take action to improve quality based on report insights</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/quality/inspection');
+              }}
+            >
+              Go to Quality Inspection
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/quality/spc')}
+          >
+            <div className="flex items-center gap-3">
+              <LineChartOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">SPC Monitoring</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Monitor process control to prevent quality issues</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/quality/spc');
+              }}
+            >
+              Go to SPC Monitoring
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -171,7 +245,7 @@ export default function QualityReportTutorial() {
                   <br />
                   <Tag color="green">Green</Tag> if ≥ 90% (Good quality performance)
                   <br />
-                  <Tag color="orange">Orange</Tag> if &lt; 90% (Needs improvement)
+                  <Tag color="orange">Orange</Tag> if {'<'} 90% (Needs improvement)
                 </div>
               ),
             },
@@ -335,7 +409,7 @@ export default function QualityReportTutorial() {
         
         <Alert
           message="Defect Categories"
-          description="Quality defects are categorized into different types to help identify root causes and prioritize improvements."
+          description={`Quality defects are categorized into different types to help identify root causes and prioritize improvements.`}
           type="info"
           showIcon
           className="mb-4"
@@ -395,7 +469,7 @@ export default function QualityReportTutorial() {
         
         <Alert
           message="Real-Time Calculations"
-          description="All metrics and charts are calculated dynamically from actual quality inspection data."
+          description={`All metrics and charts are calculated dynamically from actual quality inspection data.`}
           type="success"
           showIcon
           className="mb-4"
@@ -506,7 +580,7 @@ export default function QualityReportTutorial() {
         
         <Alert
           message="Key Insights"
-          description="Quality Report data provides valuable insights into quality performance and helps identify areas for improvement."
+          description={`Quality Report data provides valuable insights into quality performance and helps identify areas for improvement.`}
           type="info"
           showIcon
           className="mb-4"
@@ -573,7 +647,7 @@ export default function QualityReportTutorial() {
         
         <Alert
           message="Report Export"
-          description="Export functionality allows you to download quality reports for external use, documentation, or sharing with stakeholders."
+          description={`Export functionality allows you to download quality reports for external use, documentation, or sharing with stakeholders.`}
           type="info"
           showIcon
           className="mb-4"
@@ -587,7 +661,7 @@ export default function QualityReportTutorial() {
             },
             {
               step: 'Click Export PDF Button',
-              description: 'Click the blue &quot;Export PDF&quot; button in the top-right corner of the page.',
+              description: 'Click the blue "Export PDF" button in the top-right corner of the page.',
             },
             {
               step: 'Download Report',

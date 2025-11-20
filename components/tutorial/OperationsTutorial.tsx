@@ -6,12 +6,16 @@ import {
   WarningOutlined, LinkOutlined, 
   ArrowRightOutlined, FileTextOutlined, BookOutlined,
   ToolOutlined, ClockCircleOutlined, UserOutlined,
-  LoginOutlined, PlayCircleOutlined
+  LoginOutlined, PlayCircleOutlined, ShoppingCartOutlined, CarOutlined,
+  ShoppingOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function OperationsTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -25,56 +29,193 @@ export default function OperationsTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-orange-500" />
-          Your ERP Journey: Where Operations Fit
-        </Title>
+      {/* ERP User Journey Flowchart - PROMINENT */}
+      <Card className="border-2 border-orange-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-orange-500" />
+            Complete Manufacturing Workflow
+          </Title>
+          <Tag color="orange" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Operations.
+          Track your position in the complete manufacturing process. Operations happen during production to monitor detailed work at each station.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
+        <div className="my-6 p-8 bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg border-2 border-orange-200">
           <Steps
             direction="vertical"
-            size="small"
+            size="default"
             items={[
               {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Production Orders',
-                description: 'Create production orders for manufacturing',
-                icon: <ToolOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <LoginOutlined className="text-lg" />
+                    <span>Login</span>
+                  </div>
+                ),
+                description: 'Access the ERP system',
                 status: 'finish',
               },
               {
-                title: 'Material Orders',
-                description: 'Generate and issue materials for production',
-                icon: <LinkOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingCartOutlined className="text-lg" />
+                    <span>Customer Orders</span>
+                  </div>
+                ),
+                description: 'Orders come in from customers',
                 status: 'finish',
               },
               {
-                title: 'Operations',
-                description: 'Track individual operations within production runs',
-                icon: <ClockCircleOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingOutlined className="text-lg" />
+                    <span>Sales Orders</span>
+                  </div>
+                ),
+                description: 'Convert to sales orders',
+                status: 'finish',
+              },
+              {
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ToolOutlined className="text-lg" />
+                    <span>Production Orders</span>
+                  </div>
+                ),
+                description: 'Schedule production',
+                status: 'finish',
+              },
+              {
+                title: (
+                  <div className="flex items-center gap-2">
+                    <LinkOutlined className="text-lg" />
+                    <span>Material Orders</span>
+                  </div>
+                ),
+                description: 'Prepare materials',
+                status: 'finish',
+              },
+              {
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ClockCircleOutlined className="text-2xl text-orange-600" />
+                    <span className="text-lg font-bold text-orange-600">Operations</span>
+                    <Tag color="orange" className="ml-2">CURRENT STEP</Tag>
+                  </div>
+                ),
+                description: 'Track individual work operations at each station during production',
                 status: 'process',
+                icon: <ClockCircleOutlined className="text-orange-600" />,
               },
               {
-                title: 'Quality Inspection',
-                description: 'Inspect produced items for quality',
-                icon: <CheckCircleOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CheckCircleOutlined className="text-lg" />
+                    <span>Quality Inspection</span>
+                  </div>
+                ),
+                description: 'Inspect produced items',
+                status: 'wait',
               },
               {
-                title: 'OEE Dashboard',
-                description: 'Monitor Overall Equipment Effectiveness',
-                icon: <PlayCircleOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <PlayCircleOutlined className="text-lg" />
+                    <span>OEE Dashboard</span>
+                  </div>
+                ),
+                description: 'Monitor equipment effectiveness',
+                status: 'wait',
+              },
+              {
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CarOutlined className="text-lg" />
+                    <span>Shipping</span>
+                  </div>
+                ),
+                description: 'Dispatch to customers',
+                status: 'wait',
               },
             ]}
           />
+        </div>
+
+        <Alert
+          message="Current Position: Operations"
+          description="You are tracking individual operations during production. This provides detailed visibility into what happens at each work station."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Operations?
+        </Title>
+        <Paragraph>
+          After tracking operations, here are your next steps in the manufacturing process:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/quality/inspection')}
+          >
+            <div className="flex items-center gap-3">
+              <CheckCircleOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Quality Inspection</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Inspect produced items for quality</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/quality/inspection');
+              }}
+            >
+              Go to Quality Inspection
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/quality/oee')}
+          >
+            <div className="flex items-center gap-3">
+              <PlayCircleOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">OEE Dashboard</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Monitor equipment effectiveness using operations data</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/quality/oee');
+              }}
+            >
+              Go to OEE Dashboard
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -385,7 +526,7 @@ export default function OperationsTutorial() {
         <List
           dataSource={[
             {
-              scenario: 'Actual &lt; Planned',
+              scenario: 'Actual < Planned',
               meaning: 'Operation completed faster than expected. Good performance!',
               tag: <Tag color="green">UNDER</Tag>,
             },
@@ -395,7 +536,7 @@ export default function OperationsTutorial() {
               tag: <Tag color="blue">ON TARGET</Tag>,
             },
             {
-              scenario: 'Actual &gt; Planned',
+              scenario: 'Actual > Planned',
               meaning: 'Operation took longer than expected. Investigate bottlenecks or inefficiencies.',
               tag: <Tag color="red">OVER</Tag>,
             },
@@ -477,9 +618,9 @@ export default function OperationsTutorial() {
                 <div>
                   <Text>Measured cycle time in seconds. Shows comparison tag:</Text>
                   <br />
-                  <Tag color="green" className="mt-1">UNDER</Tag> if actual &lt; planned
+                  <Tag color="green" className="mt-1">UNDER</Tag> if actual {'<'} planned
                   <br />
-                  <Tag color="red" className="mt-1">OVER</Tag> if actual &gt; planned
+                  <Tag color="red" className="mt-1">OVER</Tag> if actual {'>'} planned
                 </div>
               ),
             },
@@ -541,7 +682,7 @@ export default function OperationsTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After creating and tracking Operations, here&apos;s what typically happens:
+          After creating and tracking Operations, here's what typically happens:
         </Paragraph>
         <Timeline
           items={[

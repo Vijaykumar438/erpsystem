@@ -1,18 +1,21 @@
 'use client';
 
-import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps } from 'antd';
+import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps, Button } from 'antd';
 import { 
   CheckCircleOutlined, InfoCircleOutlined, 
   WarningOutlined, LinkOutlined, 
   ArrowRightOutlined, FileTextOutlined, BookOutlined,
   ToolOutlined, BarChartOutlined, PieChartOutlined,
   LoginOutlined, ShoppingCartOutlined, ShoppingOutlined,
-  InboxOutlined, CarOutlined, SafetyOutlined
+  InboxOutlined, CarOutlined, SafetyOutlined, ApartmentOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function ProcessFlowVisualizerTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -26,57 +29,142 @@ export default function ProcessFlowVisualizerTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-cyan-500" />
-          Your ERP Journey: Where Process Flow Visualizer Fits
-        </Title>
+      {/* Process Flow Visualizer: Visualization Module - PROMINENT */}
+      <Card className="border-2 border-cyan-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-cyan-500" />
+            Process Flow Visualizer: Order-to-Cash Visualization
+          </Title>
+          <Tag color="cyan" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Process Flow Visualizer.
+          Process Flow Visualizer is a <strong>visualization and tracking module</strong> - it shows the complete order-to-cash 
+          process flow from customer order to delivery. Use this to visualize the entire process, track order progress, 
+          identify bottlenecks, and understand how orders move through the system.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Order Processing',
-                description: 'Customer orders, sales orders, production orders are created and processed',
-                icon: <ShoppingCartOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Production & Quality',
-                description: 'Materials are ordered, production occurs, quality inspections are performed',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Shipping',
-                description: 'Products are shipped to customers',
-                icon: <CarOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Process Flow Visualizer',
-                description: 'Visualize and track the entire order-to-cash process flow',
-                icon: <BarChartOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'Monitoring & Optimization',
-                description: 'Identify bottlenecks, delays, and optimize the process',
-                icon: <LinkOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-cyan-50 to-blue-50 rounded-lg border-2 border-cyan-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-cyan-400">
+              <ApartmentOutlined className="text-5xl text-cyan-600 mb-2" />
+              <div className="text-xl font-bold text-cyan-600">Process Flow Visualizer</div>
+              <div className="text-sm text-gray-600 mt-2">Visualization & Tracking Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300"
+              onClick={() => router.push('/orders/customer-orders')}
+            >
+              <ShoppingCartOutlined className="text-2xl text-blue-500 mb-2" />
+              <Text strong className="text-xs block">Customer Orders</Text>
+              <Text type="secondary" className="text-xs">Start of process flow</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+              onClick={() => router.push('/production/orders')}
+            >
+              <ToolOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">Production</Text>
+              <Text type="secondary" className="text-xs">Production in flow</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-purple-300"
+              onClick={() => router.push('/orders/shipping')}
+            >
+              <CarOutlined className="text-2xl text-purple-500 mb-2" />
+              <Text strong className="text-xs block">Shipping</Text>
+              <Text type="secondary" className="text-xs">End of process flow</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-cyan-300 bg-cyan-50"
+            >
+              <ApartmentOutlined className="text-2xl text-cyan-600 mb-2" />
+              <Text strong className="text-xs block">Process Flow</Text>
+              <Text type="secondary" className="text-xs">Visualize entire flow</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Visualization & Tracking Module"
+          description={`Process Flow Visualizer shows the complete order-to-cash journey: Customer Order → Sales Order → Production Order → Material Orders → Quality Inspection → Shipping. Use this to track order progress, identify where orders are stuck, and understand process bottlenecks.`}
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Viewing Process Flow?
+        </Title>
+        <Paragraph>
+          After visualizing the process flow, here are related pages:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/dashboard')}
+          >
+            <div className="flex items-center gap-3">
+              <BarChartOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Dashboard</Text>
+                <br />
+                <Text type="secondary" className="text-sm">View overall system status and order summary</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/dashboard');
+              }}
+            >
+              Go to Dashboard
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/orders/customer-orders')}
+          >
+            <div className="flex items-center gap-3">
+              <ShoppingCartOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Customer Orders</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Take action on orders based on flow insights</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/orders/customer-orders');
+              }}
+            >
+              Go to Customer Orders
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -150,7 +238,7 @@ export default function ProcessFlowVisualizerTutorial() {
         
         <Alert
           message="Order-to-Cash Flow"
-          description="The process flow shows the journey of an order from customer request to delivery, passing through multiple stages."
+          description={`The process flow shows the journey of an order from customer request to delivery, passing through multiple stages.`}
           type="info"
           showIcon
           className="mb-4"
@@ -241,7 +329,7 @@ export default function ProcessFlowVisualizerTutorial() {
                   <br />
                   <Tag color="green">Green</Tag> if 0 (No bottlenecks)
                   <br />
-                  <Tag color="red">Red</Tag> if &gt; 0 (Bottlenecks detected)
+                  <Tag color="red">Red</Tag> if {`>`} 0 (Bottlenecks detected)
                 </div>
               ),
             },
@@ -290,7 +378,7 @@ export default function ProcessFlowVisualizerTutorial() {
             },
             {
               title: 'Identify Active Stages',
-              description: 'Look for stages with high counts or the &quot;ACTIVE&quot; tag (on Production Orders) to identify where most activity is happening.',
+              description: 'Look for stages with high counts or the "ACTIVE" tag (on Production Orders) to identify where most activity is happening.',
             },
             {
               title: 'Click on a Stage',
@@ -321,7 +409,7 @@ export default function ProcessFlowVisualizerTutorial() {
         
         <Alert
           message="Flow Analysis"
-          description="The process flow provides insights into order processing and helps identify areas for improvement."
+          description={`The process flow provides insights into order processing and helps identify areas for improvement.`}
           type="info"
           showIcon
           className="mb-4"
@@ -349,7 +437,7 @@ export default function ProcessFlowVisualizerTutorial() {
             },
             {
               scenario: 'Bottlenecks Detected',
-              indicators: 'Bottlenecks statistic shows value &gt; 0',
+              indicators: 'Bottlenecks statistic shows value > 0',
               interpretation: 'Process bottlenecks have been detected, indicating stages where orders are accumulating or delayed.',
               action: 'Investigate bottleneck stages. Review why orders are stuck and take corrective actions.',
             },
@@ -388,7 +476,7 @@ export default function ProcessFlowVisualizerTutorial() {
         
         <Alert
           message="Detailed View"
-          description="Clicking on any stage opens a modal showing detailed information about items in that stage."
+          description={`Clicking on any stage opens a modal showing detailed information about items in that stage.`}
           type="info"
           showIcon
           className="mb-4"

@@ -11,6 +11,8 @@ import {
 import { useAuthStore } from '@/lib/store/authStore';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import SettingsTutorial from '@/components/tutorial/SettingsTutorial';
 
 export default function SettingsPage() {
   const [form] = Form.useForm();
@@ -18,6 +20,7 @@ export default function SettingsPage() {
   const [fetching, setFetching] = useState(true);
   const { session } = useAuthStore();
   const { tenantId, isLoading: tenantLoading } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
     if (!tenantLoading && tenantId) {
@@ -92,6 +95,10 @@ export default function SettingsPage() {
         <Spin size="large" />
       </div>
     );
+  }
+
+  if (isTutorialMode) {
+    return <SettingsTutorial />;
   }
 
   return (

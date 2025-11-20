@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps } from 'antd';
+import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps, Button } from 'antd';
 import { 
   CheckCircleOutlined, InfoCircleOutlined, 
   WarningOutlined, LinkOutlined, 
@@ -8,10 +8,13 @@ import {
   ToolOutlined, UploadOutlined, DownloadOutlined,
   LoginOutlined, SafetyOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function SOPLibraryTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -25,50 +28,142 @@ export default function SOPLibraryTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-indigo-500" />
-          Your ERP Journey: Where SOP Library Fits
-        </Title>
+      {/* SOP Library: Documentation Reference - PROMINENT */}
+      <Card className="border-2 border-indigo-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-indigo-500" />
+            SOP Library: Documentation Reference
+          </Title>
+          <Tag color="purple" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of SOP Library.
+          SOP Library is a <strong>documentation repository</strong> - a central place to store and access Standard Operating Procedures. 
+          Operators reference SOPs during production, maintenance, and quality checks to ensure consistent procedures. 
+          Upload, organize, and manage SOP documents here.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Production Operations',
-                description: 'Perform production operations and quality checks',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'SOP Library',
-                description: 'Access and manage Standard Operating Procedures',
-                icon: <FileTextOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'Compliance & Training',
-                description: 'Ensure procedures are followed and staff are trained',
-                icon: <SafetyOutlined />,
-              },
-              {
-                title: 'Continuous Improvement',
-                description: 'Update SOPs based on process improvements',
-                icon: <LinkOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-lg border-2 border-indigo-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-indigo-400">
+              <FileTextOutlined className="text-5xl text-indigo-600 mb-2" />
+              <div className="text-xl font-bold text-indigo-600">SOP Library</div>
+              <div className="text-sm text-gray-600 mt-2">Documentation Reference Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300"
+              onClick={() => router.push('/production/operations')}
+            >
+              <ToolOutlined className="text-2xl text-blue-500 mb-2" />
+              <Text strong className="text-xs block">Operations</Text>
+              <Text type="secondary" className="text-xs">Operators reference SOPs</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+              onClick={() => router.push('/quality/inspection')}
+            >
+              <SafetyOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">Quality</Text>
+              <Text type="secondary" className="text-xs">Quality SOPs guide inspections</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-orange-300"
+              onClick={() => router.push('/maintenance')}
+            >
+              <SafetyOutlined className="text-2xl text-orange-500 mb-2" />
+              <Text strong className="text-xs block">Maintenance</Text>
+              <Text type="secondary" className="text-xs">Maintenance SOPs guide work</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-indigo-300 bg-indigo-50"
+            >
+              <FileTextOutlined className="text-2xl text-indigo-600 mb-2" />
+              <Text strong className="text-xs block">SOP Library</Text>
+              <Text type="secondary" className="text-xs">Central documentation repository</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Documentation Reference Module - Use Anytime"
+          description="SOP Library is accessed throughout operations. Operators reference SOPs during production, quality checks, and maintenance. Upload SOPs by category (Station Operation, Product, General, Maintenance) and manage versions. SOPs ensure consistent procedures and compliance."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          {`What's Next After Managing SOPs?`}
+        </Title>
+        <Paragraph>
+          After uploading and organizing SOPs, here are related pages:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/production/operations')}
+          >
+            <div className="flex items-center gap-3">
+              <ToolOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Operations</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Operators reference SOPs during production</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/production/operations');
+              }}
+            >
+              Go to Operations
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/quality/inspection')}
+          >
+            <div className="flex items-center gap-3">
+              <SafetyOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Quality Inspection</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Quality SOPs guide inspection procedures</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/quality/inspection');
+              }}
+            >
+              Go to Quality Inspection
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -418,7 +513,7 @@ export default function SOPLibraryTutorial() {
             },
             {
               column: 'Linked Entity',
-              description: 'Entity linked to this SOP (station, product, equipment). Shows &quot;-&quot; if not linked.',
+              description: 'Entity linked to this SOP (station, product, equipment). Shows "-" if not linked.',
             },
             {
               column: 'Version',
@@ -526,7 +621,7 @@ export default function SOPLibraryTutorial() {
             },
             {
               practice: 'Updating SOPs',
-              description: 'When updating an SOP, upload a new version with an incremented version number. Archive the old version if it&apos;s no longer valid.',
+              description: `When updating an SOP, upload a new version with an incremented version number. Archive the old version if it's no longer valid.`,
             },
             {
               practice: 'Status Management',
@@ -600,7 +695,7 @@ export default function SOPLibraryTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After uploading an SOP, here&apos;s what typically happens:
+          {`After uploading an SOP, here's what typically happens:`}
         </Paragraph>
         <Timeline
           items={[
@@ -673,7 +768,7 @@ export default function SOPLibraryTutorial() {
             },
             {
               issue: 'Cannot find SOP in table',
-              solution: 'Use the category and status filters to narrow down the list. Check if the SOP status matches your filter. Ensure you&apos;re looking in the correct tenant.',
+              solution: `Use the category and status filters to narrow down the list. Check if the SOP status matches your filter. Ensure you're looking in the correct tenant.`,
             },
             {
               issue: 'Download button not working',

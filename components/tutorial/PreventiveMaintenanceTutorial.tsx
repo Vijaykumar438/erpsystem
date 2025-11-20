@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps } from 'antd';
+import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps, Button } from 'antd';
 import { 
   CheckCircleOutlined, InfoCircleOutlined, 
   WarningOutlined, LinkOutlined, 
@@ -8,10 +8,13 @@ import {
   ToolOutlined, LoginOutlined, ShoppingCartOutlined,
   ClockCircleOutlined, SafetyOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function PreventiveMaintenanceTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -25,50 +28,133 @@ export default function PreventiveMaintenanceTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-orange-500" />
-          Your ERP Journey: Where Preventive Maintenance Fits
-        </Title>
+      {/* Maintenance: Equipment Support Module - PROMINENT */}
+      <Card className="border-2 border-orange-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-orange-500" />
+            Preventive Maintenance: Equipment Support
+          </Title>
+          <Tag color="orange" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Preventive Maintenance.
+          Preventive Maintenance ensures your equipment stays in good condition. Schedule maintenance to <strong>prevent breakdowns</strong> 
+          that would disrupt production. When maintenance is active, production is blocked until it's complete. 
+          This directly affects OEE Availability.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Production Planning',
-                description: 'Plan production schedules and orders',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Preventive Maintenance',
-                description: 'Schedule and manage equipment maintenance',
-                icon: <SafetyOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'Maintenance Execution',
-                description: 'Perform maintenance and update status',
-                icon: <CheckCircleOutlined />,
-              },
-              {
-                title: 'Production Continuity',
-                description: 'Ensure equipment availability for production',
-                icon: <LinkOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg border-2 border-orange-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-orange-400">
+              <SafetyOutlined className="text-5xl text-orange-600 mb-2" />
+              <div className="text-xl font-bold text-orange-600">Preventive Maintenance</div>
+              <div className="text-sm text-gray-600 mt-2">Equipment Support Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300"
+              onClick={() => router.push('/production/orders')}
+            >
+              <ToolOutlined className="text-2xl text-blue-500 mb-2" />
+              <Text strong className="text-xs block">Production Orders</Text>
+              <Text type="secondary" className="text-xs">Maintenance blocks production</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-orange-300 bg-orange-50"
+            >
+              <SafetyOutlined className="text-2xl text-orange-600 mb-2" />
+              <Text strong className="text-xs block">Maintenance</Text>
+              <Text type="secondary" className="text-xs">Schedule and track equipment maintenance</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+              onClick={() => router.push('/quality/oee')}
+            >
+              <ClockCircleOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">OEE Dashboard</Text>
+              <Text type="secondary" className="text-xs">Maintenance affects Availability</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Equipment Support Module"
+          description="Schedule preventive maintenance to avoid equipment breakdowns. When maintenance is active, production is blocked. Maintenance affects OEE Availability - well-maintained equipment has higher availability. Plan maintenance around production schedules to minimize disruption."
+          type="warning"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Scheduling Maintenance?
+        </Title>
+        <Paragraph>
+          After scheduling maintenance, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/production/orders')}
+          >
+            <div className="flex items-center gap-3">
+              <ToolOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Production Orders</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Plan production around maintenance schedules</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/production/orders');
+              }}
+            >
+              Go to Production Orders
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/quality/oee')}
+          >
+            <div className="flex items-center gap-3">
+              <ClockCircleOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">OEE Dashboard</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Monitor how maintenance affects equipment availability</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/quality/oee');
+              }}
+            >
+              Go to OEE Dashboard
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -243,7 +329,7 @@ export default function PreventiveMaintenanceTutorial() {
           items={[
             {
               title: 'Click Schedule Maintenance',
-              description: 'Click the blue &quot;Schedule Maintenance&quot; button in the top-right corner of the page.',
+              description: `Click the blue "Schedule Maintenance" button in the top-right corner of the page.`,
             },
             {
               title: 'Enter Equipment Information',
@@ -326,7 +412,7 @@ export default function PreventiveMaintenanceTutorial() {
             },
             {
               title: 'Save Maintenance',
-              description: 'Click &quot;Save&quot; to schedule the maintenance. The system will create the maintenance record and display it in the table.',
+              description: 'Click "Save" to schedule the maintenance. The system will create the maintenance record and display it in the table.',
             },
           ]}
         />
@@ -548,7 +634,7 @@ export default function PreventiveMaintenanceTutorial() {
             },
             {
               column: 'Planned Start',
-              description: 'Originally planned start date and time. Shows &quot;-&quot; if not set.',
+              description: 'Originally planned start date and time. Shows "-" if not set.',
             },
             {
               column: 'Actual Start',
@@ -612,7 +698,7 @@ export default function PreventiveMaintenanceTutorial() {
             },
             {
               title: 'Select Edit Maintenance',
-              description: 'Click &quot;Edit Maintenance&quot; from the dropdown menu. Note: Edit is disabled for Completed maintenance.',
+              description: 'Click "Edit Maintenance" from the dropdown menu. Note: Edit is disabled for Completed maintenance.',
             },
             {
               title: 'Update Information',
@@ -622,8 +708,8 @@ export default function PreventiveMaintenanceTutorial() {
                   <List
                     size="small"
                     dataSource={[
-                      'Change status to &quot;In Progress&quot; when starting maintenance (auto-sets Actual Start Date)',
-                      'Change status to &quot;Completed&quot; when finishing (auto-sets Actual End Date)',
+                      'Change status to "In Progress" when starting maintenance (auto-sets Actual Start Date)',
+                      'Change status to "Completed" when finishing (auto-sets Actual End Date)',
                       'Update dates if actual timing differs from planned',
                       'Update technician assignment if changed',
                       'Add or modify description',
@@ -639,7 +725,7 @@ export default function PreventiveMaintenanceTutorial() {
             },
             {
               title: 'Save Changes',
-              description: 'Click &quot;Save&quot; to update the maintenance record. The table will refresh with updated information.',
+              description: 'Click "Save" to update the maintenance record. The table will refresh with updated information.',
             },
           ]}
         />
@@ -652,7 +738,7 @@ export default function PreventiveMaintenanceTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After scheduling or updating maintenance, here&apos;s what typically happens:
+          After scheduling or updating maintenance, here's what typically happens:
         </Paragraph>
         <Timeline
           items={[
@@ -672,7 +758,7 @@ export default function PreventiveMaintenanceTutorial() {
                 <div>
                   <Text strong>Maintenance Starts</Text>
                   <br />
-                  <Text type="secondary">When status changes to &quot;In Progress&quot;, Actual Start Date is auto-set, and production may be blocked. Alert banner appears if active.</Text>
+                  <Text type="secondary">When status changes to "In Progress", Actual Start Date is auto-set, and production may be blocked. Alert banner appears if active.</Text>
                 </div>
               ),
             },
@@ -682,7 +768,7 @@ export default function PreventiveMaintenanceTutorial() {
                 <div>
                   <Text strong>Maintenance Completes</Text>
                   <br />
-                  <Text type="secondary">When status changes to &quot;Completed&quot;, Actual End Date is auto-set, equipment becomes available, and alert banner disappears.</Text>
+                  <Text type="secondary">When status changes to "Completed", Actual End Date is auto-set, equipment becomes available, and alert banner disappears.</Text>
                 </div>
               ),
             },
@@ -715,7 +801,7 @@ export default function PreventiveMaintenanceTutorial() {
             },
             {
               issue: 'Cannot delete in-progress or completed maintenance',
-              solution: 'In Progress and Completed maintenance cannot be deleted to preserve maintenance history. Cancel scheduled maintenance if it won&apos;t be performed.',
+              solution: `In Progress and Completed maintenance cannot be deleted to preserve maintenance history. Cancel scheduled maintenance if it won't be performed.`,
             },
             {
               issue: 'End date not calculating',
@@ -723,11 +809,11 @@ export default function PreventiveMaintenanceTutorial() {
             },
             {
               issue: 'Actual dates not auto-setting',
-              solution: 'Actual Start Date auto-sets when status changes to &quot;In Progress&quot;. Actual End Date auto-sets when status changes to &quot;Completed&quot;. Ensure you change the status in the Edit form.',
+              solution: 'Actual Start Date auto-sets when status changes to "In Progress". Actual End Date auto-sets when status changes to "Completed". Ensure you change the status in the Edit form.',
             },
             {
               issue: 'Active maintenance alert not showing',
-              solution: 'The alert only appears when there is maintenance with status &quot;In Progress&quot;. Check that the maintenance status is correctly set to &quot;In Progress&quot;.',
+              solution: 'The alert only appears when there is maintenance with status "In Progress". Check that the maintenance status is correctly set to "In Progress".',
             },
           ]}
           renderItem={(item) => (

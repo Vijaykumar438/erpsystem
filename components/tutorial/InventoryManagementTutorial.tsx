@@ -6,12 +6,15 @@ import {
   WarningOutlined, LinkOutlined, 
   ArrowRightOutlined, FileTextOutlined, BookOutlined,
   ToolOutlined, ShoppingOutlined, UserOutlined,
-  LoginOutlined, ShoppingCartOutlined, DatabaseOutlined
+  LoginOutlined, ShoppingCartOutlined, DatabaseOutlined, InboxOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function InventoryManagementTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -25,54 +28,134 @@ export default function InventoryManagementTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-indigo-500" />
-          Your ERP Journey: Where Inventory Management Fits
-        </Title>
+      {/* Inventory Management: Foundation Module - PROMINENT */}
+      <Card className="border-2 border-indigo-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-indigo-500" />
+            Inventory Management: Foundation of Production
+          </Title>
+          <Tag color="indigo" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Inventory Management.
+          Inventory Management is the <strong>foundation</strong> of your manufacturing process. You need materials in inventory 
+          before you can produce anything. This module tracks all raw materials, packaging, and consumables, and automatically 
+          updates when materials are issued during production.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Inventory Management',
-                description: 'Add and manage raw materials and packaging items',
-                icon: <DatabaseOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'Products & BOM',
-                description: 'Configure products and Bill of Materials using inventory items',
-                icon: <FileTextOutlined />,
-              },
-              {
-                title: 'Production Orders',
-                description: 'Create production orders that consume inventory',
-                icon: <ToolOutlined />,
-              },
-              {
-                title: 'Material Orders',
-                description: 'Auto-generated based on BOM, checks inventory availability',
-                icon: <LinkOutlined />,
-              },
-              {
-                title: 'Quality & Shipping',
-                description: 'Complete production and ship finished goods',
-                icon: <CheckCircleOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-indigo-50 to-blue-50 rounded-lg border-2 border-indigo-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-indigo-400">
+              <DatabaseOutlined className="text-5xl text-indigo-600 mb-2" />
+              <div className="text-xl font-bold text-indigo-600">Inventory Management</div>
+              <div className="text-sm text-gray-600 mt-2">Foundation Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-indigo-300"
+              onClick={() => router.push('/inventory/products')}
+            >
+              <FileTextOutlined className="text-2xl text-indigo-500 mb-2" />
+              <Text strong className="text-xs block">Products & BOM</Text>
+              <Text type="secondary" className="text-xs">Uses materials to create recipes</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300"
+              onClick={() => router.push('/production/material-orders')}
+            >
+              <LinkOutlined className="text-2xl text-blue-500 mb-2" />
+              <Text strong className="text-xs block">Material Orders</Text>
+              <Text type="secondary" className="text-xs">Checks inventory availability</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+              onClick={() => router.push('/inventory/reorder')}
+            >
+              <InboxOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">Reorder Module</Text>
+              <Text type="secondary" className="text-xs">Suggests purchases from inventory</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Foundation Module"
+          description="Inventory Management supports the entire manufacturing process. Materials are automatically deducted when issued from Material Orders. Set up materials here first before creating products and starting production."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Setting Up Inventory?
+        </Title>
+        <Paragraph>
+          After adding materials to inventory, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/inventory/products')}
+          >
+            <div className="flex items-center gap-3">
+              <FileTextOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Products & BOM</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Create products and configure Bill of Materials using your inventory items</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/inventory/products');
+              }}
+            >
+              Go to Products & BOM
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/inventory/reorder')}
+          >
+            <div className="flex items-center gap-3">
+              <InboxOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Reorder Module</Text>
+                <br />
+                <Text type="secondary" className="text-sm">If materials are low, use Reorder Module to get purchase suggestions</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/inventory/reorder');
+              }}
+            >
+              Go to Reorder Module
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -617,7 +700,7 @@ export default function InventoryManagementTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After setting up inventory, here&apos;s what typically happens:
+          After setting up inventory, here's what typically happens:
         </Paragraph>
         <Timeline
           items={[

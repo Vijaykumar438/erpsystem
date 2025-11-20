@@ -6,12 +6,15 @@ import {
   WarningOutlined, LinkOutlined, 
   ArrowRightOutlined, FileTextOutlined, BookOutlined,
   ToolOutlined, ShoppingOutlined, UserOutlined,
-  LoginOutlined, ShoppingCartOutlined, ThunderboltOutlined
+  LoginOutlined, ShoppingCartOutlined, ThunderboltOutlined, CarOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function MaterialOrdersTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -25,62 +28,186 @@ export default function MaterialOrdersTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-purple-500" />
-          Your ERP Journey: Where Material Orders Fit
-        </Title>
+      {/* Complete Manufacturing Workflow - PROMINENT */}
+      <Card className="border-2 border-purple-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-purple-500" />
+            Complete Manufacturing Workflow
+          </Title>
+          <Tag color="purple" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Material Orders.
+          Material Orders are <strong>automatically generated</strong> when Production Orders are created. They calculate 
+          material requirements from the product's BOM (Bill of Materials) and check inventory availability.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
+        <div className="my-6 p-8 bg-gradient-to-br from-purple-50 to-pink-50 rounded-lg border-2 border-purple-200">
           <Steps
             direction="vertical"
-            size="small"
+            size="default"
             items={[
               {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Customer Orders',
-                description: 'Create customer orders with product requirements',
-                icon: <ShoppingCartOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingCartOutlined className="text-lg" />
+                    <span>Customer Orders</span>
+                  </div>
+                ),
+                description: 'Orders come in from customers',
                 status: 'finish',
+                onClick: () => router.push('/orders/customer-orders'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Sales Orders',
-                description: 'Convert customer orders to sales orders and approve',
-                icon: <ShoppingOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingOutlined className="text-lg" />
+                    <span>Sales Orders</span>
+                  </div>
+                ),
+                description: 'Convert to sales orders and approve',
                 status: 'finish',
+                onClick: () => router.push('/orders/sales-orders'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Production Orders',
-                description: 'Create production orders from approved sales orders',
-                icon: <ToolOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ToolOutlined className="text-lg" />
+                    <span>Production Orders</span>
+                  </div>
+                ),
+                description: 'Schedule production',
                 status: 'finish',
+                onClick: () => router.push('/production/orders'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Material Orders',
-                description: 'Auto-generated from BOM based on production orders',
-                icon: <ThunderboltOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ThunderboltOutlined className="text-2xl text-purple-600" />
+                    <span className="text-lg font-bold text-purple-600">Material Orders</span>
+                    <Tag color="purple" className="ml-2">CURRENT STEP</Tag>
+                  </div>
+                ),
+                description: 'Auto-generated from BOM - Check material availability and resolve shortages',
                 status: 'process',
+                icon: <ThunderboltOutlined className="text-purple-600" />,
               },
               {
-                title: 'Issue Materials',
-                description: 'Issue materials from inventory to production',
-                icon: <CheckCircleOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ToolOutlined className="text-lg" />
+                    <span>Operations</span>
+                  </div>
+                ),
+                description: 'Track individual operations during production',
+                status: 'wait',
+                onClick: () => router.push('/production/operations'),
+                style: { cursor: 'pointer' },
               },
               {
-                title: 'Production',
-                description: 'Start production with materials available',
-                icon: <ToolOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CheckCircleOutlined className="text-lg" />
+                    <span>Quality Inspection</span>
+                  </div>
+                ),
+                description: 'Inspect produced items',
+                status: 'wait',
+                onClick: () => router.push('/quality/inspection'),
+                style: { cursor: 'pointer' },
+              },
+              {
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CarOutlined className="text-lg" />
+                    <span>Shipping</span>
+                  </div>
+                ),
+                description: 'Dispatch to customers',
+                status: 'wait',
+                onClick: () => router.push('/orders/shipping'),
+                style: { cursor: 'pointer' },
               },
             ]}
           />
+        </div>
+
+        <Alert
+          message="Step 4 of 6: Material Orders"
+          description="Material Orders are automatically created when Production Orders are created. They calculate what materials you need based on the product's BOM. Check for shortages and resolve them before starting production!"
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Material Orders?
+        </Title>
+        <Paragraph>
+          After checking and resolving material shortages, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/production/operations')}
+          >
+            <div className="flex items-center gap-3">
+              <ToolOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Operations</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Start tracking individual operations during production</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/production/operations');
+              }}
+            >
+              Go to Operations
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/production/orders')}
+          >
+            <div className="flex items-center gap-3">
+              <ToolOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Production Orders</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Start production once materials are available</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/production/orders');
+              }}
+            >
+              Go to Production Orders
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -382,7 +509,7 @@ export default function MaterialOrdersTutorial() {
         </Title>
         
         <Paragraph>
-          When you&apos;re ready to provide materials to production, you can issue them:
+          When you're ready to provide materials to production, you can issue them:
         </Paragraph>
 
         <Steps
@@ -536,7 +663,7 @@ export default function MaterialOrdersTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After creating and issuing Material Orders, here&apos;s what typically happens:
+          After creating and issuing Material Orders, here's what typically happens:
         </Paragraph>
         <Timeline
           items={[

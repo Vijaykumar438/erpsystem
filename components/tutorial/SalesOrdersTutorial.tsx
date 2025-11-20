@@ -28,89 +28,105 @@ export default function SalesOrdersTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-blue-500" />
-          Your ERP Journey: Where Sales Orders Fit
-        </Title>
+      {/* Complete Manufacturing Workflow - PROMINENT */}
+      <Card className="border-2 border-blue-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-blue-500" />
+            Complete Manufacturing Workflow
+          </Title>
+          <Tag color="blue" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Sales Orders.
-          Click on any step to navigate to that module (if available).
+          Sales Orders convert approved Customer Orders into orders that trigger production. When you "release" a Sales Order, 
+          the system automatically creates a Production Order and Material Orders.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
+        <div className="my-6 p-8 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border-2 border-blue-200">
           <Steps
             direction="vertical"
-            size="small"
+            size="default"
             items={[
               {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <LoginOutlined className="text-lg" />
+                    <span>Login</span>
+                  </div>
+                ),
+                description: 'Access the ERP system',
                 status: 'finish',
-                onClick: () => router.push('/login'),
-                style: { cursor: 'pointer' },
               },
               {
-                title: 'Dashboard',
-                description: 'View overview of all operations',
-                icon: <UserOutlined />,
-                status: 'finish',
-                onClick: () => router.push('/dashboard'),
-                style: { cursor: 'pointer' },
-              },
-              {
-                title: 'Setup Products (Required First)',
-                description: 'Go to Inventory → Product Master / BOM → Add Product',
-                icon: <ShoppingCartOutlined />,
-                status: 'finish',
-                onClick: () => router.push('/inventory/products'),
-                style: { cursor: 'pointer' },
-              },
-              {
-                title: 'Create Customer Order',
-                description: 'Create a new customer order',
-                icon: <ShoppingCartOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingCartOutlined className="text-lg" />
+                    <span>Customer Orders</span>
+                  </div>
+                ),
+                description: 'Orders come in from customers',
                 status: 'finish',
                 onClick: () => router.push('/orders/customer-orders'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Create Sales Order (You are here)',
-                description: 'Convert approved customer order to sales order',
-                icon: <ShoppingOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingOutlined className="text-2xl text-blue-600" />
+                    <span className="text-lg font-bold text-blue-600">Sales Orders</span>
+                    <Tag color="blue" className="ml-2">CURRENT STEP</Tag>
+                  </div>
+                ),
+                description: 'Convert approved customer orders to sales orders. Release to trigger production!',
                 status: 'process',
-                style: { cursor: 'default', fontWeight: 'bold' },
+                icon: <ShoppingOutlined className="text-blue-600" />,
               },
               {
-                title: 'Release Sales Order',
-                description: 'Change status to "Released" - automatically creates Production Order',
-                icon: <ToolOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ToolOutlined className="text-lg" />
+                    <span>Production Orders</span>
+                  </div>
+                ),
+                description: 'Auto-created when Sales Order is released',
                 status: 'wait',
                 onClick: () => router.push('/production/orders'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Material Orders',
+                title: (
+                  <div className="flex items-center gap-2">
+                    <LinkOutlined className="text-lg" />
+                    <span>Material Orders</span>
+                  </div>
+                ),
                 description: 'Auto-generated material requirements',
-                icon: <ToolOutlined />,
                 status: 'wait',
                 onClick: () => router.push('/production/material-orders'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Quality Inspection',
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CheckCircleOutlined className="text-lg" />
+                    <span>Quality Inspection</span>
+                  </div>
+                ),
                 description: 'Inspect produced items',
-                icon: <CheckCircleOutlined />,
                 status: 'wait',
                 onClick: () => router.push('/quality/inspection'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Shipping',
-                description: 'Schedule and dispatch shipments',
-                icon: <CarOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CarOutlined className="text-lg" />
+                    <span>Shipping</span>
+                  </div>
+                ),
+                description: 'Dispatch to customers',
                 status: 'wait',
                 onClick: () => router.push('/orders/shipping'),
                 style: { cursor: 'pointer' },
@@ -120,12 +136,77 @@ export default function SalesOrdersTutorial() {
         </div>
 
         <Alert
-          message="Current Step: Create Sales Order"
-          description="You are currently learning about Sales Orders. This is step 5 in the complete ERP workflow."
+          message="Step 2 of 6: Sales Orders"
+          description="Sales Orders bridge customer orders and production. When you release a Sales Order, production automatically begins - the system creates Production Orders and Material Orders for you!"
           type="info"
           showIcon
           className="mt-4"
         />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          {`What's Next After Sales Orders?`}
+        </Title>
+        <Paragraph>
+          After creating and releasing a Sales Order, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/production/orders')}
+          >
+            <div className="flex items-center gap-3">
+              <ToolOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Production Orders</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Auto-created when you release Sales Order</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/production/orders');
+              }}
+            >
+              Go to Production Orders
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/production/material-orders')}
+          >
+            <div className="flex items-center gap-3">
+              <LinkOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Material Orders</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Auto-generated when Sales Order is released</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/production/material-orders');
+              }}
+            >
+              Go to Material Orders
+            </Button>
+          </Card>
+        </div>
       </Card>
 
       {/* Pre-requisites */}
@@ -183,7 +264,7 @@ export default function SalesOrdersTutorial() {
         </Paragraph>
         <Alert
           message="Key Purpose"
-          description="Sales Orders serve as the bridge between customer orders and production. When a sales order status changes to &quot;Released&quot;, it automatically creates a Production Order and associated Material Orders based on the product&apos;s Bill of Materials (BOM)."
+          description={`Sales Orders serve as the bridge between customer orders and production. When a sales order status changes to "Released", it automatically creates a Production Order and associated Material Orders based on the product's Bill of Materials (BOM).`}
           type="info"
           showIcon
           className="mt-4"
@@ -264,7 +345,7 @@ export default function SalesOrdersTutorial() {
           Create/Edit Sales Order Form - Field Details
         </Title>
         <Paragraph>
-          When you click &quot;New Sales Order&quot; or edit an existing order, a form appears. Here&apos;s what each field does:
+          When you click "New Sales Order" or edit an existing order, a form appears. Here's what each field does:
         </Paragraph>
 
         <Divider orientation="left">Required Fields</Divider>
@@ -446,7 +527,7 @@ export default function SalesOrdersTutorial() {
                 <div>
                   <Text strong>Released (Critical Step)</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    <strong>When you change status to &quot;Released&quot;:</strong>
+                    <strong>When you change status to "Released":</strong>
                     <ul className="list-disc ml-4 mt-1">
                       <li>Production Order is automatically created</li>
                       <li>Material Orders are auto-generated based on BOM</li>
@@ -497,10 +578,10 @@ export default function SalesOrdersTutorial() {
           message="Important: Status Change to Released"
           description={
             <div>
-              <p><strong>When you change a sales order status to &quot;Released&quot;:</strong></p>
+              <p><strong>When you change a sales order status to "Released":</strong></p>
               <ul className="list-disc ml-4 mt-2">
                 <li>A Production Order is automatically created with the same product and quantity</li>
-                <li>Material Orders are auto-generated for all materials in the product&apos;s BOM</li>
+                <li>Material Orders are auto-generated for all materials in the product's BOM</li>
                 <li>Material shortages are automatically detected and flagged</li>
                 <li>You can view the created Production Order in the Production Orders page</li>
               </ul>
@@ -553,7 +634,7 @@ export default function SalesOrdersTutorial() {
                 <div>
                   <Text strong>{`Release Order (Status: "Released")`}</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    When you change status to &quot;Released&quot;, the system automatically:
+                    When you change status to "Released", the system automatically:
                     <ul className="list-disc ml-4 mt-1">
                       <li>Creates a Production Order</li>
                       <li>Generates Material Orders based on BOM</li>
@@ -569,7 +650,7 @@ export default function SalesOrdersTutorial() {
                 <div>
                   <Text strong>Production Starts</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    Production team starts manufacturing. Sales Order status changes to &quot;In Production&quot;.
+                    Production team starts manufacturing. Sales Order status changes to "In Production".
                   </div>
                 </div>
               ),
@@ -607,7 +688,7 @@ export default function SalesOrdersTutorial() {
           Sales Orders Table - Columns Explained
         </Title>
         <Paragraph>
-          Each column in the Sales Orders table displays specific information. Here&apos;s what each column means:
+          Each column in the Sales Orders table displays specific information. Here's what each column means:
         </Paragraph>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
@@ -656,11 +737,11 @@ export default function SalesOrdersTutorial() {
             },
             {
               column: 'Approved By',
-              description: 'Email of user who released the order. Shows &quot;-&quot; if not yet released.',
+              description: 'Email of user who released the order. Shows "-" if not yet released.',
             },
             {
               column: 'Approval Date',
-              description: 'Date and time when order was released. Shows &quot;-&quot; if not yet released.',
+              description: 'Date and time when order was released. Shows "-" if not yet released.',
               format: 'MMM DD, YYYY HH:mm',
             },
             {
@@ -939,7 +1020,7 @@ export default function SalesOrdersTutorial() {
           <Card title="Next Steps">
             <List>
               <List.Item>1. Create Sales Order</List.Item>
-              <List.Item>2. Change Status to &quot;Approved&quot;</List.Item>
+              <List.Item>2. Change Status to "Approved"</List.Item>
               <List.Item>3. Release Order (creates Production Order)</List.Item>
               <List.Item>4. Monitor Production</List.Item>
             </List>

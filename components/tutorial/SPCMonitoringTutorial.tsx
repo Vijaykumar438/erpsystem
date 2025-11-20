@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps } from 'antd';
+import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps, Button } from 'antd';
 import { 
   CheckCircleOutlined, InfoCircleOutlined, 
   WarningOutlined, LinkOutlined, 
@@ -8,10 +8,13 @@ import {
   ToolOutlined, LineChartOutlined, CloseCircleOutlined,
   LoginOutlined, ShoppingCartOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function SPCMonitoringTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -25,56 +28,132 @@ export default function SPCMonitoringTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-purple-500" />
-          Your ERP Journey: Where SPC Monitoring Fits
-        </Title>
+      {/* SPC Monitoring: Real-Time Quality Monitoring - PROMINENT */}
+      <Card className="border-2 border-purple-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-purple-500" />
+            SPC Monitoring: Real-Time Quality Control
+          </Title>
+          <Tag color="purple" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of SPC Monitoring.
+          SPC Monitoring uses <strong>Statistical Process Control</strong> to monitor quality measurements in real-time during production. 
+          Control charts show if your process is stable and within control limits, helping you detect problems before they become defects.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Production Orders',
-                description: 'Create and execute production orders',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Production Execution',
-                description: 'Production runs and measurements are taken',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'SPC Monitoring',
-                description: 'Monitor process parameters using control charts',
-                icon: <LineChartOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'Quality Analysis',
-                description: 'Analyze trends and identify process issues',
-                icon: <CheckCircleOutlined />,
-              },
-              {
-                title: 'Process Improvement',
-                description: 'Take corrective actions based on SPC data',
-                icon: <LinkOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-purple-50 to-indigo-50 rounded-lg border-2 border-purple-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-purple-400">
+              <LineChartOutlined className="text-5xl text-purple-600 mb-2" />
+              <div className="text-xl font-bold text-purple-600">SPC Monitoring</div>
+              <div className="text-sm text-gray-600 mt-2">Real-Time Quality Monitoring</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300"
+              onClick={() => router.push('/production/orders')}
+            >
+              <ToolOutlined className="text-2xl text-blue-500 mb-2" />
+              <Text strong className="text-xs block">Production Orders</Text>
+              <Text type="secondary" className="text-xs">SPC data collected during production</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-purple-300 bg-purple-50"
+            >
+              <LineChartOutlined className="text-2xl text-purple-600 mb-2" />
+              <Text strong className="text-xs block">SPC Monitoring</Text>
+              <Text type="secondary" className="text-xs">Control charts show process stability</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+              onClick={() => router.push('/quality/inspection')}
+            >
+              <CheckCircleOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">Quality Inspection</Text>
+              <Text type="secondary" className="text-xs">SPC helps predict quality issues</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Real-Time Quality Monitoring"
+          description="SPC Monitoring shows control charts with Upper Control Limit (UCL), Lower Control Limit (LCL), and Target. Measurements within limits are 'In Control' (green), outside limits are 'Out of Control' (red). Use this to detect process drift and take corrective action before defects occur."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After SPC Monitoring?
+        </Title>
+        <Paragraph>
+          After reviewing SPC control charts, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/quality/inspection')}
+          >
+            <div className="flex items-center gap-3">
+              <CheckCircleOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Quality Inspection</Text>
+                <br />
+                <Text type="secondary" className="text-sm">If SPC shows issues, review quality inspection data</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/quality/inspection');
+              }}
+            >
+              Go to Quality Inspection
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/production/orders')}
+          >
+            <div className="flex items-center gap-3">
+              <ToolOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Production Orders</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Take corrective action if process is out of control</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/production/orders');
+              }}
+            >
+              Go to Production Orders
+            </Button>
+          </Card>
         </div>
       </Card>
 

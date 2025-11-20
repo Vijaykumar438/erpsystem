@@ -7,6 +7,8 @@ import dayjs from 'dayjs';
 import { AuditLog } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
+import { useTutorialStore } from '@/lib/store/tutorialStore';
+import AuditLogTutorial from '@/components/tutorial/AuditLogTutorial';
 
 const { RangePicker } = DatePicker;
 
@@ -14,6 +16,7 @@ export default function AuditLogPage() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
+  const { isTutorialMode } = useTutorialStore();
 
   useEffect(() => {
     if (!tenantLoading && tenantId) {
@@ -118,6 +121,10 @@ export default function AuditLogPage() {
       key: 'ipAddress',
     },
   ];
+
+  if (isTutorialMode) {
+    return <AuditLogTutorial />;
+  }
 
   return (
     <div>

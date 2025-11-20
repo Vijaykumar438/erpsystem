@@ -1,18 +1,21 @@
 'use client';
 
-import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps } from 'antd';
+import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps, Button } from 'antd';
 import { 
   CheckCircleOutlined, InfoCircleOutlined, 
   WarningOutlined, LinkOutlined, 
   ArrowRightOutlined, FileTextOutlined, BookOutlined,
   ToolOutlined, BarChartOutlined, PieChartOutlined,
   LoginOutlined, DownloadOutlined, LineChartOutlined,
-  ThunderboltOutlined, ClockCircleOutlined, SafetyOutlined
+  ThunderboltOutlined, ClockCircleOutlined, SafetyOutlined, PlayCircleOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function OEEReportTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -26,62 +29,133 @@ export default function OEEReportTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-violet-500" />
-          Your ERP Journey: Where OEE Report Fits
-        </Title>
+      {/* OEE Report: Analytics & Reporting - PROMINENT */}
+      <Card className="border-2 border-violet-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-violet-500" />
+            OEE Report: Analytics & Insights
+          </Title>
+          <Tag color="purple" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of OEE Report.
+          OEE Report is an <strong>analytics and reporting module</strong> - it analyzes OEE data to show average OEE, 
+          component breakdowns (Availability, Performance, Quality), trends over time, and downtime analysis. 
+          Use this to understand equipment effectiveness, identify bottlenecks, and track efficiency improvements.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Production Execution',
-                description: 'Production orders are executed and operations are performed',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'OEE Calculation',
-                description: 'OEE metrics are calculated from production and quality data',
-                icon: <ThunderboltOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Data Collection',
-                description: 'OEE data is collected and stored',
-                icon: <CheckCircleOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'OEE Report',
-                description: 'Analyze OEE performance and generate reports',
-                icon: <BarChartOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'Performance Analysis',
-                description: 'Identify OEE trends, component issues, and improvement opportunities',
-                icon: <LineChartOutlined />,
-              },
-              {
-                title: 'Continuous Improvement',
-                description: 'Take actions to improve OEE performance',
-                icon: <LinkOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-violet-50 to-indigo-50 rounded-lg border-2 border-violet-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-violet-400">
+              <BarChartOutlined className="text-5xl text-violet-600 mb-2" />
+              <div className="text-xl font-bold text-violet-600">OEE Report</div>
+              <div className="text-sm text-gray-600 mt-2">Analytics & Reporting Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300"
+              onClick={() => router.push('/quality/oee')}
+            >
+              <PlayCircleOutlined className="text-2xl text-blue-500 mb-2" />
+              <Text strong className="text-xs block">OEE Dashboard</Text>
+              <Text type="secondary" className="text-xs">Report analyzes OEE dashboard data</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-violet-300 bg-violet-50"
+            >
+              <BarChartOutlined className="text-2xl text-violet-600 mb-2" />
+              <Text strong className="text-xs block">OEE Report</Text>
+              <Text type="secondary" className="text-xs">Analyze OEE performance</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+              onClick={() => router.push('/production/orders')}
+            >
+              <ToolOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">Production Orders</Text>
+              <Text type="secondary" className="text-xs">Take action to improve OEE</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Analytics & Reporting Module"
+          description="OEE Report analyzes OEE data to show: average OEE, component breakdowns (Availability, Performance, Quality), OEE trends over time, downtime analysis, and performance metrics. Use this to identify which component needs improvement and track efficiency gains over time."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Reviewing OEE Report?
+        </Title>
+        <Paragraph>
+          After analyzing OEE performance, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/quality/oee')}
+          >
+            <div className="flex items-center gap-3">
+              <PlayCircleOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">OEE Dashboard</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Monitor real-time OEE and take action to improve</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/quality/oee');
+              }}
+            >
+              Go to OEE Dashboard
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/production/orders')}
+          >
+            <div className="flex items-center gap-3">
+              <ToolOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Production Orders</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Improve production processes based on OEE insights</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/production/orders');
+              }}
+            >
+              Go to Production Orders
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -223,7 +297,7 @@ export default function OEEReportTutorial() {
                   <br />
                   <Tag color="green">Green</Tag> if ≥ 85% (World-class performance)
                   <br />
-                  <Tag color="orange">Orange</Tag> if &lt; 85% (Needs improvement)
+                  <Tag color="orange">Orange</Tag> if {'<'} 85% (Needs improvement)
                 </div>
               ),
             },
@@ -626,7 +700,7 @@ export default function OEEReportTutorial() {
             },
             {
               step: 'Click Export PDF Button',
-              description: 'Click the blue &quot;Export PDF&quot; button in the top-right corner of the page.',
+              description: 'Click the blue "Export PDF" button in the top-right corner of the page.',
             },
             {
               step: 'Download Report',

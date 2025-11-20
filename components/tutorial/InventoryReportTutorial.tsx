@@ -1,18 +1,21 @@
 'use client';
 
-import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps } from 'antd';
+import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps, Button } from 'antd';
 import { 
   CheckCircleOutlined, InfoCircleOutlined, 
   WarningOutlined, LinkOutlined, 
   ArrowRightOutlined, FileTextOutlined, BookOutlined,
   ToolOutlined, BarChartOutlined, PieChartOutlined,
   LoginOutlined, DownloadOutlined, InboxOutlined,
-  AlertOutlined
+  AlertOutlined, DatabaseOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function InventoryReportTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -26,62 +29,133 @@ export default function InventoryReportTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-green-500" />
-          Your ERP Journey: Where Inventory Report Fits
-        </Title>
+      {/* Inventory Report: Analytics & Reporting - PROMINENT */}
+      <Card className="border-2 border-green-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-green-500" />
+            Inventory Report: Analytics & Insights
+          </Title>
+          <Tag color="green" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Inventory Report.
+          Inventory Report is an <strong>analytics and reporting module</strong> - it analyzes inventory data to show 
+          total inventory value, stock levels by category, low stock alerts, and inventory trends. Use this to understand 
+          inventory status, identify materials needing attention, and plan inventory management.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Inventory Management',
-                description: 'Manage inventory items, stock levels, and materials',
-                icon: <InboxOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Material Orders',
-                description: 'Issue materials for production',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Data Collection',
-                description: 'Inventory data is collected and stored',
-                icon: <CheckCircleOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'Inventory Report',
-                description: 'Analyze inventory performance and generate reports',
-                icon: <BarChartOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'Inventory Analysis',
-                description: 'Identify stock levels, low stock items, and inventory value',
-                icon: <PieChartOutlined />,
-              },
-              {
-                title: 'Reorder Planning',
-                description: 'Plan material reorders based on inventory status',
-                icon: <LinkOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg border-2 border-green-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-green-400">
+              <BarChartOutlined className="text-5xl text-green-600 mb-2" />
+              <div className="text-xl font-bold text-green-600">Inventory Report</div>
+              <div className="text-sm text-gray-600 mt-2">Analytics & Reporting Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-indigo-300"
+              onClick={() => router.push('/inventory/management')}
+            >
+              <DatabaseOutlined className="text-2xl text-indigo-500 mb-2" />
+              <Text strong className="text-xs block">Inventory Management</Text>
+              <Text type="secondary" className="text-xs">Report analyzes inventory data</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300 bg-green-50"
+            >
+              <BarChartOutlined className="text-2xl text-green-600 mb-2" />
+              <Text strong className="text-xs block">Inventory Report</Text>
+              <Text type="secondary" className="text-xs">Analyze inventory status</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-orange-300"
+              onClick={() => router.push('/inventory/reorder')}
+            >
+              <InboxOutlined className="text-2xl text-orange-500 mb-2" />
+              <Text strong className="text-xs block">Reorder Module</Text>
+              <Text type="secondary" className="text-xs">Low stock items need reordering</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Analytics & Reporting Module"
+          description="Inventory Report analyzes inventory data to show: total inventory value, stock levels by category, low stock and critical items, and inventory distribution. Use this to understand inventory status, identify materials needing immediate attention, and plan inventory management strategies."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          What's Next After Reviewing Inventory Report?
+        </Title>
+        <Paragraph>
+          After analyzing inventory status, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/inventory/reorder')}
+          >
+            <div className="flex items-center gap-3">
+              <InboxOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Reorder Module</Text>
+                <br />
+                <Text type="secondary" className="text-sm">If materials are low, use Reorder Module to get purchase suggestions</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/inventory/reorder');
+              }}
+            >
+              Go to Reorder Module
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/inventory/management')}
+          >
+            <div className="flex items-center gap-3">
+              <DatabaseOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Inventory Management</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Update inventory after receiving materials</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/inventory/management');
+              }}
+            >
+              Go to Inventory Management
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -575,7 +649,7 @@ export default function InventoryReportTutorial() {
           dataSource={[
             {
               step: 'Click Export Excel Button',
-              description: 'Click the blue &quot;Export Excel&quot; button in the top-right corner of the page.',
+              description: 'Click the blue "Export Excel" button in the top-right corner of the page.',
             },
             {
               step: 'Download Report',

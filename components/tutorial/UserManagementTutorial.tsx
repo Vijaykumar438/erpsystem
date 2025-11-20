@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps } from 'antd';
+import { Card, Typography, Divider, Tag, Alert, Space, List, Timeline, Steps, Button } from 'antd';
 import { 
   CheckCircleOutlined, InfoCircleOutlined, 
   WarningOutlined, LinkOutlined, 
@@ -9,10 +9,13 @@ import {
   LoginOutlined, SafetyOutlined, TeamOutlined,
   EditOutlined, DeleteOutlined
 } from '@ant-design/icons';
+import { useRouter } from 'next/navigation';
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function UserManagementTutorial() {
+  const router = useRouter();
+  
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
@@ -26,50 +29,133 @@ export default function UserManagementTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-blue-500" />
-          Your ERP Journey: Where User Management Fits
-        </Title>
+      {/* User Management: Admin Module - PROMINENT */}
+      <Card className="border-2 border-blue-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-blue-500" />
+            User Management: System Administration
+          </Title>
+          <Tag color="blue" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of User Management.
+          User Management is an <strong>admin module</strong> - it manages users, roles, and permissions in the ERP system. 
+          Only admins can access this page. Use this to create users, assign roles (Admin, Manager, Operator), set permissions, 
+          and manage user access to system features.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
-          <Steps
-            direction="vertical"
-            size="small"
-            items={[
-              {
-                title: 'System Setup',
-                description: 'ERP system is configured and initialized',
-                icon: <ToolOutlined />,
-                status: 'finish',
-              },
-              {
-                title: 'User Management',
-                description: 'Users are created, roles are assigned, and permissions are configured',
-                icon: <UserOutlined />,
-                status: 'process',
-              },
-              {
-                title: 'User Login',
-                description: 'Users log in with their credentials',
-                icon: <LoginOutlined />,
-              },
-              {
-                title: 'Access Control',
-                description: 'Users access features based on their roles and permissions',
-                icon: <SafetyOutlined />,
-              },
-              {
-                title: 'Operations',
-                description: 'Users perform their assigned tasks in the ERP system',
-                icon: <TeamOutlined />,
-              },
-            ]}
-          />
+        <div className="my-6 p-8 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border-2 border-blue-200">
+          <div className="text-center mb-6">
+            <div className="inline-block p-6 bg-white rounded-lg shadow-md border-2 border-blue-400">
+              <UserOutlined className="text-5xl text-blue-600 mb-2" />
+              <div className="text-xl font-bold text-blue-600">User Management</div>
+              <div className="text-sm text-gray-600 mt-2">Admin Module</div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300 bg-blue-50"
+            >
+              <UserOutlined className="text-2xl text-blue-600 mb-2" />
+              <Text strong className="text-xs block">User Management</Text>
+              <Text type="secondary" className="text-xs">Create and manage users</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-green-300"
+              onClick={() => router.push('/settings')}
+            >
+              <SafetyOutlined className="text-2xl text-green-500 mb-2" />
+              <Text strong className="text-xs block">Settings</Text>
+              <Text type="secondary" className="text-xs">Configure system settings</Text>
+            </Card>
+            <Card 
+              size="small" 
+              className="text-center hover:shadow-md transition-all cursor-pointer border-purple-300"
+              onClick={() => router.push('/audit-log')}
+            >
+              <LockOutlined className="text-2xl text-purple-500 mb-2" />
+              <Text strong className="text-xs block">Audit Log</Text>
+              <Text type="secondary" className="text-xs">Track user activities</Text>
+            </Card>
+          </div>
+        </div>
+
+        <Alert
+          message="Admin Module - Admin Access Only"
+          description="User Management is accessible only to admins. Use this to create users, assign roles (Admin, Manager, Operator), set permissions, and manage user access. Each role has different permissions - admins have full access, managers have operational access, and operators have limited access."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          {`What's Next After Managing Users?`}
+        </Title>
+        <Paragraph>
+          After managing users, here are related admin pages:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/settings')}
+          >
+            <div className="flex items-center gap-3">
+              <SafetyOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Settings</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Configure system settings and preferences</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/settings');
+              }}
+            >
+              Go to Settings
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/audit-log')}
+          >
+            <div className="flex items-center gap-3">
+              <LockOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Audit Log</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Review user activities and system changes</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/audit-log');
+              }}
+            >
+              Go to Audit Log
+            </Button>
+          </Card>
         </div>
       </Card>
 
@@ -249,7 +335,7 @@ export default function UserManagementTutorial() {
           items={[
             {
               title: 'Click "Add User"',
-              description: 'Click the blue "Add User" button in the top-right corner of the page.',
+              description: `Click the blue "Add User" button in the top-right corner of the page.`,
             },
             {
               title: 'Enter User Information',
@@ -259,9 +345,9 @@ export default function UserManagementTutorial() {
                   <List
                     size="small"
                     dataSource={[
-                      'Full Name: Enter the user&apos;s full name (3-100 characters)',
+                      'Full Name: Enter the user\'s full name (3-100 characters)',
                       'Email Address: Enter a valid email address (must be unique)',
-                      'Role: Select the user&apos;s role (Tenant Admin, Operator, or Viewer)',
+                      'Role: Select the user\'s role (Tenant Admin, Operator, or Viewer)',
                     ]}
                     renderItem={(item) => (
                       <List.Item>
@@ -298,7 +384,7 @@ export default function UserManagementTutorial() {
             },
             {
               title: 'Save User',
-              description: 'Click "Add User" to create the user account. The user will be added to the system and can log in (if status is Active).',
+              description: `Click "Add User" to create the user account. The user will be added to the system and can log in (if status is Active).`,
             },
           ]}
         />
@@ -321,11 +407,11 @@ export default function UserManagementTutorial() {
             },
             {
               title: 'Click Actions Menu',
-              description: 'Click the three-dot menu (⋯) button in the Actions column for the user you want to edit.',
+              description: `Click the three-dot menu (⋯) button in the Actions column for the user you want to edit.`,
             },
             {
               title: 'Select "Edit User"',
-              description: 'Click "Edit User" from the dropdown menu. The edit modal will open with the user&apos;s current information.',
+              description: `Click "Edit User" from the dropdown menu. The edit modal will open with the user's current information.`,
             },
             {
               title: 'Update Information',
@@ -352,7 +438,7 @@ export default function UserManagementTutorial() {
             },
             {
               title: 'Save Changes',
-              description: 'Click "Update User" to save the changes. The user information will be updated in the system.',
+              description: `Click "Update User" to save the changes. The user information will be updated in the system.`,
             },
           ]}
         />
@@ -383,11 +469,11 @@ export default function UserManagementTutorial() {
             },
             {
               title: 'Click Actions Menu',
-              description: 'Click the three-dot menu (⋯) button in the Actions column.',
+              description: `Click the three-dot menu (⋯) button in the Actions column.`,
             },
             {
               title: 'Select "Reset Password"',
-              description: 'Click "Reset Password" from the dropdown menu. The reset password modal will open.',
+              description: `Click "Reset Password" from the dropdown menu. The reset password modal will open.`,
             },
             {
               title: 'Enter New Password',
@@ -411,7 +497,7 @@ export default function UserManagementTutorial() {
             },
             {
               title: 'Reset Password',
-              description: 'Click "Reset Password" to update the user&apos;s password. The user can now log in with the new password.',
+              description: `Click "Reset Password" to update the user's password. The user can now log in with the new password.`,
             },
           ]}
         />
@@ -482,11 +568,11 @@ export default function UserManagementTutorial() {
             },
             {
               title: 'Click Actions Menu',
-              description: 'Click the three-dot menu (⋯) button in the Actions column.',
+              description: `Click the three-dot menu (⋯) button in the Actions column.`,
             },
             {
               title: 'Select "Delete User"',
-              description: 'Click "Delete User" from the dropdown menu. Note: This option is disabled for Super Admins and your own account.',
+              description: `Click "Delete User" from the dropdown menu. Note: This option is disabled for Super Admins and your own account.`,
             },
             {
               title: 'Confirm Deletion',
@@ -582,11 +668,11 @@ export default function UserManagementTutorial() {
           dataSource={[
             {
               field: 'Full Name',
-              description: 'User&apos;s full name. Must be 3-100 characters long. Required for all users.',
+              description: 'User\'s full name. Must be 3-100 characters long. Required for all users.',
             },
             {
               field: 'Email Address',
-              description: 'User&apos;s email address. Must be a valid email format and unique in the system. Used for login. Cannot be changed after creation.',
+              description: 'User\'s email address. Must be a valid email format and unique in the system. Used for login. Cannot be changed after creation.',
             },
             {
               field: 'Role',
@@ -678,7 +764,7 @@ export default function UserManagementTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After managing users, here&apos;s what typically happens:
+          {`After managing users, here's what typically happens:`}
         </Paragraph>
         <Timeline
           items={[

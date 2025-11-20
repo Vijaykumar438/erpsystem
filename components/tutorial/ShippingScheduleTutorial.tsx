@@ -28,96 +28,175 @@ export default function ShippingScheduleTutorial() {
         </div>
       </Card>
 
-      {/* ERP User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <ArrowRightOutlined className="mr-2 text-blue-500" />
-          Your ERP Journey: Where Shipping Schedule Fits
-        </Title>
+      {/* Complete Manufacturing Workflow - PROMINENT */}
+      <Card className="border-2 border-blue-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <ArrowRightOutlined className="mr-2 text-blue-500" />
+            Complete Manufacturing Workflow
+          </Title>
+          <Tag color="blue" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE - FINAL STEP</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart illustrates the typical user journey through the ERP system, highlighting the role of Shipping Schedule.
-          Click on any step to navigate to that module (if available).
+          Shipping Schedule is the <strong>final step</strong> in your manufacturing process - delivering finished products to customers. 
+          This is where you schedule shipments, assign vehicles and drivers, and track delivery for complete order fulfillment.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
+        <div className="my-6 p-8 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border-2 border-blue-200">
           <Steps
             direction="vertical"
-            size="small"
+            size="default"
             items={[
               {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
-                status: 'finish',
-                onClick: () => router.push('/login'),
-                style: { cursor: 'pointer' },
-              },
-              {
-                title: 'Dashboard',
-                description: 'View overview of all operations',
-                icon: <UserOutlined />,
-                status: 'finish',
-                onClick: () => router.push('/dashboard'),
-                style: { cursor: 'pointer' },
-              },
-              {
-                title: 'Setup Products (Required First)',
-                description: 'Go to Inventory → Product Master / BOM → Add Product',
-                icon: <ShoppingCartOutlined />,
-                status: 'finish',
-                onClick: () => router.push('/inventory/products'),
-                style: { cursor: 'pointer' },
-              },
-              {
-                title: 'Create Customer Order',
-                description: 'Create a new customer order',
-                icon: <ShoppingCartOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingCartOutlined className="text-lg" />
+                    <span>Customer Orders</span>
+                  </div>
+                ),
+                description: 'Orders come in from customers',
                 status: 'finish',
                 onClick: () => router.push('/orders/customer-orders'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Create Sales Order',
-                description: 'Convert approved customer order to sales order',
-                icon: <ShoppingOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingOutlined className="text-lg" />
+                    <span>Sales Orders</span>
+                  </div>
+                ),
+                description: 'Convert to sales orders and approve',
                 status: 'finish',
                 onClick: () => router.push('/orders/sales-orders'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Production Order',
-                description: 'Auto-created when sales order is released',
-                icon: <ToolOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ToolOutlined className="text-lg" />
+                    <span>Production Orders</span>
+                  </div>
+                ),
+                description: 'Schedule and execute production',
                 status: 'finish',
                 onClick: () => router.push('/production/orders'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Quality Inspection',
-                description: 'Inspect produced items',
-                icon: <CheckCircleOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <LinkOutlined className="text-lg" />
+                    <span>Material Orders</span>
+                  </div>
+                ),
+                description: 'Prepare materials for production',
+                status: 'finish',
+                onClick: () => router.push('/production/material-orders'),
+                style: { cursor: 'pointer' },
+              },
+              {
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CheckCircleOutlined className="text-lg" />
+                    <span>Quality Inspection</span>
+                  </div>
+                ),
+                description: 'Inspect produced items for quality',
                 status: 'finish',
                 onClick: () => router.push('/quality/inspection'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Shipping Schedule (You are here)',
-                description: 'Schedule and dispatch shipments to customers',
-                icon: <CarOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CarOutlined className="text-2xl text-blue-600" />
+                    <span className="text-lg font-bold text-blue-600">Shipping Schedule</span>
+                    <Tag color="blue" className="ml-2">FINAL STEP</Tag>
+                  </div>
+                ),
+                description: 'Schedule shipments, assign vehicles/drivers, track delivery to customers',
                 status: 'process',
-                style: { cursor: 'default', fontWeight: 'bold' },
+                icon: <CarOutlined className="text-blue-600" />,
               },
             ]}
           />
         </div>
 
         <Alert
-          message="Current Step: Shipping Schedule"
-          description="You are currently learning about Shipping Schedule. This is the final step in the order fulfillment workflow."
-          type="info"
+          message="Step 6 of 6: Shipping Schedule - Order Complete!"
+          description={`This is the final step in your manufacturing journey. Once items are shipped and delivered, the order is complete. You can track shipments, assign vehicles and drivers, and record which specific bottles/items were shipped for full traceability.`}
+          type="success"
           showIcon
           className="mt-4"
         />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <CheckCircleOutlined className="mr-2 text-green-600" />
+          What Happens After Shipping?
+        </Title>
+        <Paragraph>
+          {`After shipping items to customers, here's what you can do:`}
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/traceability')}
+          >
+            <div className="flex items-center gap-3">
+              <LinkOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Traceability</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Track shipped bottles/items if needed for recalls or inquiries</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/traceability');
+              }}
+            >
+              Go to Traceability
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/dashboard')}
+          >
+            <div className="flex items-center gap-3">
+              <UserOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Dashboard</Text>
+                <br />
+                <Text type="secondary" className="text-sm">View overall system status and start new orders</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/dashboard');
+              }}
+            >
+              Go to Dashboard
+            </Button>
+          </Card>
+        </div>
       </Card>
 
       {/* Pre-requisites */}
@@ -182,7 +261,7 @@ export default function ShippingScheduleTutorial() {
         </Paragraph>
         <Alert
           message="Key Purpose"
-          description="Shipping Schedule ensures proper coordination of logistics, tracks bottle-level traceability (if enabled), and provides visibility into delivery status. It automatically updates timestamps when shipments are dispatched or delivered."
+          description={`Shipping Schedule ensures proper coordination of logistics, tracks bottle-level traceability (if enabled), and provides visibility into delivery status. It automatically updates timestamps when shipments are dispatched or delivered.`}
           type="info"
           showIcon
           className="mt-4"
@@ -268,7 +347,7 @@ export default function ShippingScheduleTutorial() {
           Create/Edit Shipping Schedule Form - Field Details
         </Title>
         <Paragraph>
-          When you click &quot;Create Shipping Schedule&quot; or edit an existing shipment, a form appears. Here&apos;s what each field does:
+          When you click "Create Shipping Schedule" or edit an existing shipment, a form appears. Here's what each field does:
         </Paragraph>
 
         <Divider orientation="left">Required Fields</Divider>
@@ -450,7 +529,7 @@ export default function ShippingScheduleTutorial() {
                 <div>
                   <Text strong>In Transit (Critical Step)</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    <strong>When status changes to &quot;In Transit&quot;:</strong>
+                    <strong>When status changes to "In Transit":</strong>
                     <ul className="list-disc ml-4 mt-1">
                       <li>Dispatched At timestamp is automatically set</li>
                       <li>Shipment is on the way to customer</li>
@@ -466,7 +545,7 @@ export default function ShippingScheduleTutorial() {
                 <div>
                   <Text strong>Delivered</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    <strong>When status changes to &quot;Delivered&quot;:</strong>
+                    <strong>When status changes to "Delivered":</strong>
                     <ul className="list-disc ml-4 mt-1">
                       <li>Delivered At timestamp is automatically set</li>
                       <li>Shipment has reached the customer</li>
@@ -494,12 +573,12 @@ export default function ShippingScheduleTutorial() {
           message="Important: Auto-Timestamp Updates"
           description={
             <div>
-              <p><strong>When you change status to &quot;In Transit&quot;:</strong></p>
+              <p><strong>When you change status to "In Transit":</strong></p>
               <ul className="list-disc ml-4 mt-2">
                 <li>Dispatched At timestamp is automatically set to current date/time</li>
-                <li>This happens automatically - you don&apos;t need to set it manually</li>
+                <li>{`This happens automatically - you don't need to set it manually`}</li>
               </ul>
-              <p className="mt-2"><strong>When you change status to &quot;Delivered&quot;:</strong></p>
+              <p className="mt-2"><strong>When you change status to "Delivered":</strong></p>
               <ul className="list-disc ml-4 mt-2">
                 <li>Delivered At timestamp is automatically set to current date/time</li>
                 <li>This also happens automatically</li>
@@ -529,7 +608,7 @@ export default function ShippingScheduleTutorial() {
               <Text strong className="text-blue-600">Save Button</Text>
             </div>
             <Paragraph className="!mb-2 text-sm">
-              Creates the shipping schedule with status &quot;Planned&quot;. You can dispatch it later by editing and changing status to &quot;In Transit&quot;.
+              Creates the shipping schedule with status "Planned". You can dispatch it later by editing and changing status to "In Transit".
             </Paragraph>
             <Text type="secondary" className="text-xs">
               <strong>Use when:</strong> You want to schedule a future dispatch
@@ -542,7 +621,7 @@ export default function ShippingScheduleTutorial() {
               <Text strong className="text-blue-600">Dispatch Now Button</Text>
             </div>
             <Paragraph className="!mb-2 text-sm">
-              Creates the shipping schedule with status &quot;In Transit&quot; and automatically sets the Dispatched At timestamp to current date/time.
+              Creates the shipping schedule with status "In Transit" and automatically sets the Dispatched At timestamp to current date/time.
             </Paragraph>
             <Text type="secondary" className="text-xs">
               <strong>Use when:</strong> You want to dispatch immediately
@@ -552,7 +631,7 @@ export default function ShippingScheduleTutorial() {
 
         <Alert
           message="Quick Dispatch from Actions Menu"
-          description="For shipments with status &quot;Planned&quot;, you can also use the &quot;Dispatch Now&quot; option in the Actions dropdown (three dots) to quickly change status to In Transit without opening the edit form."
+          description={`For shipments with status "Planned", you can also use the "Dispatch Now" option in the Actions dropdown (three dots) to quickly change status to In Transit without opening the edit form.`}
           type="info"
           showIcon
           className="mt-4"
@@ -599,7 +678,7 @@ export default function ShippingScheduleTutorial() {
                 <div>
                   <Text strong>Shipment Dispatched</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    When status changes to &quot;In Transit&quot;, Dispatched At timestamp is automatically set. Shipment is on the way.
+                    When status changes to "In Transit", Dispatched At timestamp is automatically set. Shipment is on the way.
                   </div>
                 </div>
               ),
@@ -610,7 +689,7 @@ export default function ShippingScheduleTutorial() {
                 <div>
                   <Text strong>Shipment Delivered</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    When status changes to &quot;Delivered&quot;, Delivered At timestamp is automatically set. Customer receives the shipment.
+                    When status changes to "Delivered", Delivered At timestamp is automatically set. Customer receives the shipment.
                   </div>
                 </div>
               ),
@@ -637,7 +716,7 @@ export default function ShippingScheduleTutorial() {
           Shipping Schedule Table - Columns Explained
         </Title>
         <Paragraph>
-          Each column in the Shipping Schedule table displays specific information. Here&apos;s what each column means:
+          Each column in the Shipping Schedule table displays specific information. Here's what each column means:
         </Paragraph>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
@@ -654,12 +733,12 @@ export default function ShippingScheduleTutorial() {
             },
             {
               column: 'Customer Order',
-              description: 'Customer Order ID (e.g., CO-001). Shows &quot;-&quot; if not linked.',
+              description: 'Customer Order ID (e.g., CO-001). Shows "-" if not linked.',
               source: 'Linked to customer_orders table',
             },
             {
               column: 'Product Code',
-              description: 'Product code being shipped. Shows &quot;-&quot; if not specified.',
+              description: 'Product code being shipped. Shows "-" if not specified.',
             },
             {
               column: 'Vehicle',
@@ -686,12 +765,12 @@ export default function ShippingScheduleTutorial() {
             },
             {
               column: 'Expected Delivery',
-              description: 'Expected delivery date and time. Shows &quot;-&quot; if not set.',
+              description: 'Expected delivery date and time. Shows "-" if not set.',
               format: 'MMM DD, YYYY HH:mm',
             },
             {
               column: 'Bottles Shipped',
-              description: 'Bottle IDs being shipped (for traceability). Shows first 2 IDs, then &quot;+X more&quot; if more exist.',
+              description: 'Bottle IDs being shipped (for traceability). Shows first 2 IDs, then "+X more" if more exist.',
               format: 'Comma-separated tags',
             },
             {
@@ -861,7 +940,7 @@ export default function ShippingScheduleTutorial() {
             <div>
               <Text strong>Display in Table:</Text>
               <Text className="text-sm block ml-4 mt-1">
-                The table shows first 2 bottle IDs as tags, then &quot;+X more&quot; if more bottle IDs exist.
+                The table shows first 2 bottle IDs as tags, then "+X more" if more bottle IDs exist.
               </Text>
             </div>
           </div>
@@ -869,7 +948,7 @@ export default function ShippingScheduleTutorial() {
 
         <Alert
           message="Why Use Bottle Traceability?"
-          description="Bottle traceability helps track individual bottles from production to delivery. This is useful for quality recalls, customer complaints, and compliance requirements."
+          description={`Bottle traceability helps track individual bottles from production to delivery. This is useful for quality recalls, customer complaints, and compliance requirements.`}
           type="info"
           showIcon
           className="mt-4"
@@ -921,7 +1000,7 @@ export default function ShippingScheduleTutorial() {
             {
               issue: 'Dispatch Date in Past',
               cause: 'You selected a past date/time for dispatch.',
-              solution: 'While you can set past dates, it&apos;s recommended to use current or future dates for accurate tracking.',
+              solution: `While you can set past dates, it's recommended to use current or future dates for accurate tracking.`,
             },
             {
               issue: 'Expected Delivery Before Dispatch',
@@ -936,12 +1015,12 @@ export default function ShippingScheduleTutorial() {
             {
               issue: 'Dispatched At Not Set Automatically',
               cause: 'Status change might not have triggered the auto-timestamp update.',
-              solution: 'Ensure you&apos;re changing status to "In Transit" through the edit form or "Dispatch Now" action. Refresh the page if needed.',
+              solution: `Ensure you're changing status to "In Transit" through the edit form or "Dispatch Now" action. Refresh the page if needed.`,
             },
             {
               issue: 'Delivered At Not Set Automatically',
               cause: 'Status change might not have triggered the auto-timestamp update.',
-              solution: 'Ensure you&apos;re changing status to "Delivered" through the edit form. Refresh the page if needed.',
+              solution: `Ensure you're changing status to "Delivered" through the edit form. Refresh the page if needed.`,
             },
           ]}
           renderItem={(item: any) => (

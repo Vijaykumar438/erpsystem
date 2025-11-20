@@ -28,88 +28,126 @@ export default function CustomerOrdersTutorial() {
         </div>
       </Card>
 
-      {/* Complete User Journey Flowchart */}
-      <Card>
-        <Title level={3}>
-          <InfoCircleOutlined className="mr-2 text-blue-500" />
-          Complete ERP User Journey
-        </Title>
+      {/* Complete User Journey Flowchart - PROMINENT */}
+      <Card className="border-2 border-blue-300 shadow-lg">
+        <div className="flex items-center justify-between mb-4">
+          <Title level={3} className="!mb-0">
+            <InfoCircleOutlined className="mr-2 text-blue-500" />
+            Complete Manufacturing Workflow
+          </Title>
+          <Tag color="blue" className="text-lg px-4 py-1">
+            <strong>YOU ARE HERE</strong>
+          </Tag>
+        </div>
         <Paragraph>
-          This flowchart shows the complete journey from login to order fulfillment. Click on any step to navigate to that page.
+          Customer Orders is the <strong>starting point</strong> of your manufacturing journey. Every order from customers begins here and flows through the entire system.
         </Paragraph>
 
-        <div className="my-6 p-6 bg-gray-50 rounded-lg">
+        <div className="my-6 p-8 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border-2 border-blue-200">
           <Steps
             direction="vertical"
-            size="small"
+            size="default"
             items={[
               {
-                title: 'Login',
-                description: 'Login to the ERP system',
-                icon: <LoginOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <LoginOutlined className="text-lg" />
+                    <span>Login</span>
+                  </div>
+                ),
+                description: 'Access the ERP system',
                 status: 'finish',
-                onClick: () => router.push('/login'),
-                style: { cursor: 'pointer' },
               },
               {
-                title: 'Dashboard',
-                description: 'View overview of all operations',
-                icon: <UserOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <UserOutlined className="text-lg" />
+                    <span>Dashboard</span>
+                  </div>
+                ),
+                description: 'View overview of operations',
                 status: 'finish',
-                onClick: () => router.push('/dashboard'),
-                style: { cursor: 'pointer' },
               },
               {
-                title: 'Setup Products (Required First)',
-                description: 'Go to Inventory → Product Master / BOM → Add Product → Enter Product Code, Name, Description, Price → Save',
-                icon: <ShoppingCartOutlined />,
-                status: 'process',
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingCartOutlined className="text-lg" />
+                    <span>Setup Products (Required First)</span>
+                  </div>
+                ),
+                description: 'Add products in Product Master / BOM before creating orders',
+                status: 'finish',
                 onClick: () => router.push('/inventory/products'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Create Customer Order (You are here)',
-                description: 'Create a new customer order',
-                icon: <ShoppingCartOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingCartOutlined className="text-2xl text-blue-600" />
+                    <span className="text-lg font-bold text-blue-600">Customer Orders</span>
+                    <Tag color="blue" className="ml-2">CURRENT STEP</Tag>
+                  </div>
+                ),
+                description: 'Record orders from customers - This is where all production begins!',
                 status: 'process',
-                style: { cursor: 'default', fontWeight: 'bold' },
+                icon: <ShoppingCartOutlined className="text-blue-600" />,
               },
               {
-                title: 'Sales Order',
-                description: 'Convert customer order to sales order',
-                icon: <ShoppingOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ShoppingOutlined className="text-lg" />
+                    <span>Sales Orders</span>
+                  </div>
+                ),
+                description: 'Convert approved customer orders to sales orders',
                 status: 'wait',
                 onClick: () => router.push('/orders/sales-orders'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Production Order',
-                description: 'Create production order from sales order',
-                icon: <ToolOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <ToolOutlined className="text-lg" />
+                    <span>Production Orders</span>
+                  </div>
+                ),
+                description: 'Schedule production based on sales orders',
                 status: 'wait',
                 onClick: () => router.push('/production/orders'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Material Orders',
+                title: (
+                  <div className="flex items-center gap-2">
+                    <LinkOutlined className="text-lg" />
+                    <span>Material Orders</span>
+                  </div>
+                ),
                 description: 'Auto-generated material requirements',
-                icon: <ToolOutlined />,
                 status: 'wait',
                 onClick: () => router.push('/production/material-orders'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Quality Inspection',
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CheckCircleOutlined className="text-lg" />
+                    <span>Quality Inspection</span>
+                  </div>
+                ),
                 description: 'Inspect produced items',
-                icon: <CheckCircleOutlined />,
                 status: 'wait',
                 onClick: () => router.push('/quality/inspection'),
                 style: { cursor: 'pointer' },
               },
               {
-                title: 'Shipping',
-                description: 'Schedule and dispatch shipments',
-                icon: <CarOutlined />,
+                title: (
+                  <div className="flex items-center gap-2">
+                    <CarOutlined className="text-lg" />
+                    <span>Shipping</span>
+                  </div>
+                ),
+                description: 'Dispatch to customers',
                 status: 'wait',
                 onClick: () => router.push('/orders/shipping'),
                 style: { cursor: 'pointer' },
@@ -119,12 +157,77 @@ export default function CustomerOrdersTutorial() {
         </div>
 
         <Alert
-          message="Current Step: Create Customer Order"
-          description="You are currently learning about Customer Orders. This is step 4 in the complete ERP workflow."
+          message="Step 1 of 6: Customer Orders"
+          description={`This is the beginning of your manufacturing journey. All production starts with a customer order. After creating and approving orders here, they flow to Sales Orders next.`}
           type="info"
           showIcon
           className="mt-4"
         />
+      </Card>
+
+      {/* Next Steps - VISUAL */}
+      <Card className="bg-green-50 border-green-300">
+        <Title level={3}>
+          <ArrowRightOutlined className="mr-2 text-green-600" />
+          {`What's Next After Customer Orders?`}
+        </Title>
+        <Paragraph>
+          After creating and approving customer orders, here are your next steps:
+        </Paragraph>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-green-300"
+            onClick={() => router.push('/orders/sales-orders')}
+          >
+            <div className="flex items-center gap-3">
+              <ShoppingOutlined className="text-3xl text-green-600" />
+              <div>
+                <Text strong className="text-lg">Sales Orders</Text>
+                <br />
+                <Text type="secondary" className="text-sm">Convert approved customer orders to sales orders</Text>
+              </div>
+            </div>
+            <Button 
+              type="primary" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/orders/sales-orders');
+              }}
+            >
+              Go to Sales Orders
+            </Button>
+          </Card>
+
+          <Card 
+            size="small" 
+            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
+            onClick={() => router.push('/inventory/products')}
+          >
+            <div className="flex items-center gap-3">
+              <ShoppingCartOutlined className="text-3xl text-blue-600" />
+              <div>
+                <Text strong className="text-lg">Product Master</Text>
+                <br />
+                <Text type="secondary" className="text-sm">If products are missing, add them here first</Text>
+              </div>
+            </div>
+            <Button 
+              type="default" 
+              icon={<ArrowRightOutlined />}
+              className="mt-3 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push('/inventory/products');
+              }}
+            >
+              Go to Product Master
+            </Button>
+          </Card>
+        </div>
       </Card>
 
       {/* Pre-requisites */}
@@ -196,7 +299,7 @@ export default function CustomerOrdersTutorial() {
         </Paragraph>
         <Alert
           message="Key Purpose"
-          description="Customer Orders capture: customer name, product ordered, quantity, pricing, delivery location, and delivery date. Once approved, these orders flow to Sales Orders and then to Production."
+          description={`Customer Orders capture: customer name, product ordered, quantity, pricing, delivery location, and delivery date. Once approved, these orders flow to Sales Orders and then to Production.`}
           type="info"
           showIcon
           className="mt-4"
@@ -401,7 +504,7 @@ export default function CustomerOrdersTutorial() {
             {
               field: 'Product',
               description: 'Which product the customer is ordering',
-              tip: 'Select from dropdown. If empty, go to Inventory → Product Master / BOM to add products first.',
+              tip: `Select from dropdown. If empty, go to Inventory → Product Master / BOM to add products first.`,
               link: '/inventory/products',
             },
             {
