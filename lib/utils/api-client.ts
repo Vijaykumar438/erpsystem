@@ -69,9 +69,15 @@ function getToken(): string | null {
 export async function authenticatedFetch(url: string, options: RequestInit = {}) {
   const token = getToken();
   
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
+  // Check if body is FormData - if so, don't set Content-Type (browser will set it with boundary)
+  const isFormData = options.body instanceof FormData;
+  
+  const headers: Record<string, string> = {};
+  
+  // Only set Content-Type for non-FormData requests
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
 
   // Add JWT token if available
   if (token) {
@@ -84,9 +90,18 @@ export async function authenticatedFetch(url: string, options: RequestInit = {})
   if (options.headers) {
     const providedHeaders = options.headers as Record<string, string>;
     Object.keys(providedHeaders).forEach(key => {
-      if (key.toLowerCase() !== 'authorization' || !token) {
-        headers[key] = providedHeaders[key];
+      const lowerKey = key.toLowerCase();
+      // Don't override Authorization if we have a token
+      if (lowerKey === 'authorization' && token) {
+        // Skip - we already set it
+        return;
       }
+      // Don't set Content-Type for FormData
+      if (lowerKey === 'content-type' && isFormData) {
+        // Skip - browser will set it
+        return;
+      }
+      headers[key] = providedHeaders[key];
     });
   }
 

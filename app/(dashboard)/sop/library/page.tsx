@@ -14,7 +14,7 @@ import {
 import dayjs from 'dayjs';
 import { SOP } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
-import { api } from '@/lib/utils/api-client';
+import { api, authenticatedFetch } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import SOPLibraryTutorial from '@/components/tutorial/SOPLibraryTutorial';
 
@@ -46,11 +46,24 @@ export default function SOPLibraryPage() {
       const response = await api.get(`/api/sop?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        setSops(data.data || []);
+        const sops = data.data || [];
+        // Validate that all SOPs have sopId
+        const validSops = sops.filter((sop: SOP) => {
+          if (!sop.sopId) {
+            console.warn('SOP missing sopId:', sop);
+            return false;
+          }
+          return true;
+        });
+        setSops(validSops);
+        if (validSops.length !== sops.length) {
+          console.warn(`Filtered out ${sops.length - validSops.length} SOPs with missing IDs`);
+        }
       } else {
         message.error(data.message || 'Failed to load SOPs');
       }
     } catch (error) {
+      console.error('Fetch SOPs error:', error);
       message.error('Failed to load SOPs');
     } finally {
       setLoading(false);
@@ -75,18 +88,55 @@ export default function SOPLibraryPage() {
       return;
     }
 
+    const file = fileList[0].originFileObj || fileList[0];
+    if (!file) {
+      message.warning('Please select a file to upload');
+      return;
+    }
+
+    // Validate file type on frontend
+    const fileName = file.name.toLowerCase();
+    const isPdf = fileName.endsWith('.pdf');
+    const isDocx = fileName.endsWith('.docx');
+    
+    if (!isPdf && !isDocx) {
+      message.error('Only PDF and DOCX files are allowed');
+      return;
+    }
+
+    // Validate file size (10MB)
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    if (file.size > maxSize) {
+      message.error('File size exceeds 10MB limit');
+      return;
+    }
+
     setLoading(true);
     try {
-      const sopData = {
-        ...values,
-        tenantId,
-        fileName: fileList[0].name,
-        filePath: `/sop-files/${fileList[0].name}`,
-        fileSize: fileList[0].size,
-        uploadedBy: session?.user?.email,
-      };
+      // Create FormData
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('tenantId', tenantId);
+      formData.append('sopCode', values.sopCode);
+      formData.append('title', values.title);
+      formData.append('category', values.category);
+      if (values.linkedEntity) {
+        formData.append('linkedEntity', values.linkedEntity);
+      }
+      formData.append('version', values.version || '1.0');
+      if (values.description) {
+        formData.append('description', values.description);
+      }
+      formData.append('status', values.status || 'active');
+      if (session?.user?.email) {
+        formData.append('uploadedBy', session.user.email);
+      }
 
-      const response = await api.post('/api/sop', sopData);
+      // Use authenticatedFetch for FormData - it will handle auth headers correctly
+      const response = await authenticatedFetch('/api/sop', {
+        method: 'POST',
+        body: formData,
+      });
 
       const data = await response.json();
       if (data.success) {
@@ -276,6 +326,57 @@ export default function SOPLibraryPage() {
     }
   };
 
+  const handleView = async (sop: SOP) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+    // For viewing, fetch with auth and create blob URL
+    const url = `/api/sop/${sop.sopId}?tenantId=${tenantId}`;
+    try {
+      const response = await authenticatedFetch(url);
+      if (!response.ok) {
+        throw new Error('Failed to load file');
+      }
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank');
+      // Clean up after a delay
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+    } catch (error) {
+      console.error('View error:', error);
+      message.error('Failed to view file');
+    }
+  };
+
+  const handleDownload = async (sop: SOP) => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+    // Download file with authentication
+    const url = `/api/sop/${sop.sopId}?tenantId=${tenantId}`;
+    try {
+      const response = await authenticatedFetch(url);
+      if (!response.ok) {
+        throw new Error('Failed to download file');
+      }
+      const blob = await response.blob();
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = downloadUrl;
+      a.download = sop.fileName || `sop-${sop.sopCode}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(downloadUrl);
+      document.body.removeChild(a);
+      message.success('File downloaded successfully');
+    } catch (error) {
+      console.error('Download error:', error);
+      message.error('Failed to download file');
+    }
+  };
+
   const handleDelete = (sop: SOP) => {
     Modal.confirm({
       title: 'Delete SOP',
@@ -288,6 +389,12 @@ export default function SOPLibraryPage() {
             message.error('Please select a tenant');
             return;
           }
+          
+          if (!sop.sopId) {
+            message.error('SOP ID is missing. Cannot delete.');
+            return;
+          }
+          
           const response = await api.delete(`/api/sop/${sop.sopId}?tenantId=${tenantId}`);
           const data = await response.json();
           if (data.success) {
@@ -297,6 +404,7 @@ export default function SOPLibraryPage() {
             message.error(data.message || 'Failed to delete SOP');
           }
         } catch (error) {
+          console.error('Delete error:', error);
           message.error('Failed to delete SOP');
         }
       },
@@ -361,10 +469,20 @@ export default function SOPLibraryPage() {
       width: 150,
       render: (_, record) => (
         <div className="flex gap-2">
-          <Button size="small" icon={<FileTextOutlined />} title="View">
+          <Button 
+            size="small" 
+            icon={<FileTextOutlined />} 
+            title="View"
+            onClick={() => handleView(record)}
+          >
             View
           </Button>
-          <Button size="small" icon={<DownloadOutlined />} title="Download">
+          <Button 
+            size="small" 
+            icon={<DownloadOutlined />} 
+            title="Download"
+            onClick={() => handleDownload(record)}
+          >
             Download
           </Button>
           <Button
@@ -472,15 +590,33 @@ export default function SOPLibraryPage() {
             <Upload
               fileList={fileList}
               beforeUpload={(file) => {
+                // Validate file type
+                const fileName = file.name.toLowerCase();
+                const isPdf = fileName.endsWith('.pdf');
+                const isDocx = fileName.endsWith('.docx');
+                
+                if (!isPdf && !isDocx) {
+                  message.error('Only PDF and DOCX files are allowed');
+                  return false;
+                }
+                
+                // Validate file size (10MB)
+                const maxSize = 10 * 1024 * 1024;
+                if (file.size > maxSize) {
+                  message.error('File size exceeds 10MB limit');
+                  return false;
+                }
+                
                 setFileList([file]);
                 return false; // Prevent auto upload
               }}
               onRemove={() => setFileList([])}
               maxCount={1}
+              accept=".pdf,.docx"
             >
               <Button icon={<UploadOutlined />}>Choose File or Drag & Drop</Button>
             </Upload>
-            <p className="text-xs text-gray-500 mt-2">Supported: PDF, DOCX, PPT (Max 10MB)</p>
+            <p className="text-xs text-gray-500 mt-2">Supported: PDF, DOCX only (Max 10MB)</p>
           </Form.Item>
 
           <Form.Item name="description" label="Description">
