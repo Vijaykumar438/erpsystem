@@ -1,7 +1,15 @@
 import fs from 'fs/promises';
 import path from 'path';
+import os from 'os';
 
-const UPLOADS_DIR = path.join(process.cwd(), 'uploads', 'sop-files');
+// Use /tmp on Vercel (serverless functions have read-only filesystem except /tmp)
+// NOTE: /tmp is ephemeral - files are cleared between function invocations
+// For production, use cloud storage (Vercel Blob, AWS S3, Cloudinary, etc.)
+const isVercel = process.env.VERCEL === '1' || process.env.VERCEL_ENV;
+const UPLOADS_DIR = isVercel 
+  ? path.join('/tmp', 'uploads', 'sop-files')
+  : path.join(process.cwd(), 'uploads', 'sop-files');
+
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
 
 // Allowed MIME types
@@ -19,9 +27,13 @@ const ALLOWED_EXTENSIONS = ['.pdf', '.docx'];
 export async function ensureUploadsDir(): Promise<void> {
   try {
     await fs.mkdir(UPLOADS_DIR, { recursive: true });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error creating uploads directory:', error);
-    throw new Error('Failed to create uploads directory');
+    // Provide more helpful error message
+    if (error.code === 'EACCES' || error.code === 'EROFS') {
+      throw new Error('File system is read-only. This may be a serverless environment limitation.');
+    }
+    throw new Error(`Failed to create uploads directory: ${error.message}`);
   }
 }
 
