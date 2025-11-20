@@ -1,5 +1,42 @@
 'use client';
 
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Result, Button } from 'antd';
+import { HomeOutlined } from '@ant-design/icons';
+
+export default function SettingsPage() {
+  const router = useRouter();
+
+  useEffect(() => {
+    // Redirect to dashboard after a brief moment
+    const timer = setTimeout(() => {
+      router.replace('/dashboard');
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [router]);
+
+  return (
+    <div className="flex items-center justify-center min-h-[60vh]">
+      <Result
+        status="404"
+        title="404"
+        subTitle="Settings page is not available. Redirecting to dashboard..."
+        extra={
+          <Button type="primary" icon={<HomeOutlined />} onClick={() => router.push('/dashboard')}>
+            Go to Dashboard
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
+// Original settings page code - commented out for future use
+/*
+'use client';
+
 import { useState, useEffect } from 'react';
 import { Card, Form, Input, Select, Button, Switch, Divider, message, Spin } from 'antd';
 import {
@@ -207,3 +244,4 @@ export default function SettingsPage() {
     </div>
   );
 }
+*/
