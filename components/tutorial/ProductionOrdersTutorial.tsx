@@ -7,7 +7,8 @@ import {
   ArrowRightOutlined, FileTextOutlined, BookOutlined,
   ToolOutlined, ShoppingOutlined, UserOutlined,
   LoginOutlined, ShoppingCartOutlined, PlayCircleOutlined,
-  ClockCircleOutlined, CarOutlined
+  ClockCircleOutlined, CarOutlined, PauseCircleOutlined,
+  CheckOutlined, CloseCircleOutlined
 } from '@ant-design/icons';
 import { useRouter } from 'next/navigation';
 
@@ -452,7 +453,7 @@ export default function ProductionOrdersTutorial() {
               children: (
                 <div>
                   <Tag color="warning">QUALITY CHECK</Tag>
-                  <Text className="ml-2">Production completed, awaiting quality inspection.</Text>
+                  <Text className="ml-2">Production completed, awaiting quality inspection. Use "Complete Production" to review quality inspection summary and mark as completed.</Text>
                 </div>
               ),
             },
@@ -605,30 +606,53 @@ export default function ProductionOrdersTutorial() {
         <List
           dataSource={[
             {
-              action: 'View',
-              description: 'View production order details (read-only).',
+              action: 'View Details',
+              description: 'View production order details (read-only). Available for all statuses.',
+              icon: <InfoCircleOutlined className="text-blue-500" />,
             },
             {
-              action: 'Edit',
-              description: 'Edit production order details. Only available for Draft, Scheduled, or Quality Check status.',
+              action: 'Edit Order',
+              description: 'Edit production order details. Only available for Draft, Scheduled, In Progress, or Quality Check status.',
+              icon: <FileTextOutlined className="text-blue-500" />,
             },
             {
               action: 'Start Production',
               description: 'Change status from Scheduled to In Progress. Only available for Scheduled orders. Checks material availability first.',
+              icon: <PlayCircleOutlined className="text-green-500" />,
             },
             {
               action: 'Pause Production',
               description: 'Change status from In Progress back to Scheduled. Only available for In Progress orders.',
+              icon: <PauseCircleOutlined className="text-orange-500" />,
             },
             {
-              action: 'Delete',
+              action: 'Move to Quality Check',
+              description: 'Move production from In Progress to Quality Check status. Use when production is finished and ready for quality inspection.',
+              icon: <CheckOutlined className="text-blue-500" />,
+            },
+            {
+              action: 'Complete Production',
+              description: 'Mark production as completed. Only available for Quality Check status. Shows quality inspection summary with pass/fail rates, disposition, and defect breakdown before completion.',
+              icon: <CheckCircleOutlined className="text-green-500" />,
+            },
+            {
+              action: 'Cancel Order',
+              description: 'Cancel the production order. Available for Draft, Scheduled, or In Progress status. Cannot be undone.',
+              icon: <CloseCircleOutlined className="text-red-500" />,
+            },
+            {
+              action: 'Delete Order',
               description: 'Delete production order. Only available for Draft or Scheduled status (not in progress or completed).',
+              icon: <WarningOutlined className="text-red-500" />,
             },
           ]}
           renderItem={(item) => (
             <List.Item>
-              <div>
-                <Text strong className="text-green-600">{item.action}:</Text> {item.description}
+              <div className="flex items-start gap-3">
+                {item.icon}
+                <div>
+                  <Text strong className="text-green-600">{item.action}:</Text> {item.description}
+                </div>
               </div>
             </List.Item>
           )}
@@ -690,9 +714,19 @@ export default function ProductionOrdersTutorial() {
               color: 'orange',
               children: (
                 <div>
+                  <Text strong>Move to Quality Check</Text>
+                  <br />
+                  <Text type="secondary">Use "Move to Quality Check" action when production is finished. Status changes to QUALITY CHECK.</Text>
+                </div>
+              ),
+            },
+            {
+              color: 'orange',
+              children: (
+                <div>
                   <Text strong>Quality Inspection</Text>
                   <br />
-                  <Text type="secondary">Move to QUALITY CHECK status and perform quality inspections.</Text>
+                  <Text type="secondary">Perform quality inspections on produced items.</Text>
                 </div>
               ),
             },
@@ -702,7 +736,7 @@ export default function ProductionOrdersTutorial() {
                 <div>
                   <Text strong>Complete Production</Text>
                   <br />
-                  <Text type="secondary">Mark as COMPLETED. Items are ready for shipping.</Text>
+                  <Text type="secondary">Use "Complete Production" action after quality passes. Review quality inspection summary (pass rates, disposition, defects) before confirming. Status changes to COMPLETED. Items are ready for shipping.</Text>
                 </div>
               ),
             },
@@ -726,6 +760,22 @@ export default function ProductionOrdersTutorial() {
             {
               issue: 'Cannot start production (status change blocked)',
               solution: 'Check Material Orders for shortages. Production is blocked if raw materials are insufficient. Issue materials or create purchase orders first.',
+            },
+            {
+              issue: 'How to move production to quality check?',
+              solution: 'When production is finished (status: In Progress), use the "Move to Quality Check" action from the three dots menu. This changes status to Quality Check.',
+            },
+            {
+              issue: 'How to complete production?',
+              solution: 'After quality inspection passes (status: Quality Check), use the "Complete Production" action from the three dots menu. A modal will show quality inspection summary with pass/fail rates, disposition, and defect breakdown. Review the data and confirm to change status to Completed.',
+            },
+            {
+              issue: 'What if no quality inspections exist?',
+              solution: 'The completion modal will show a warning if no inspections are found. You can still complete production, but it\'s recommended to create quality inspections first from the Quality → Quality Inspection page for proper traceability.',
+            },
+            {
+              issue: 'How to cancel a production order?',
+              solution: 'Use the "Cancel Order" action from the three dots menu. Available for Draft, Scheduled, or In Progress orders. Cannot cancel Completed or Quality Check orders.',
             },
             {
               issue: 'Material Orders not generated',

@@ -87,6 +87,9 @@ A table showing all your production orders with these columns:
 - Edit Order - Make changes
 - Start Production - Begin production (if status is Scheduled)
 - Pause Production - Pause production (if status is In Progress)
+- Move to Quality Check - Move production to quality inspection (if status is In Progress)
+- Complete Production - Mark production as complete (if status is Quality Check). Shows quality inspection summary with pass/fail rates, disposition, and defects before completion.
+- Cancel Order - Cancel the production order (if status is Draft, Scheduled, or In Progress)
 - Delete Order - Remove order (if allowed)
 
 ---
@@ -222,24 +225,31 @@ A table showing all your production orders with these columns:
 **Draft** (gray):
 - Order just created
 - Can edit or delete
+- **Can cancel order** using "Cancel Order" action
 - Not yet scheduled
 
 **Scheduled** (blue):
 - Order is scheduled for production
 - Can edit or delete
 - **Can start production** using "Start Production" action
+- **Can cancel order** using "Cancel Order" action
 - **Material shortage check happens** when you try to start
 
 **In Progress** (blue, processing):
 - Production is running right now
 - Can edit production metrics (quantities, times)
 - **Can pause production** using "Pause Production" action
+- **Can move to quality check** using "Move to Quality Check" action (when production is finished)
+- **Can cancel order** using "Cancel Order" action
 - Cannot delete
 - Monitor progress in real-time
 
 **Quality Check** (orange):
 - Production finished, under quality inspection
 - Can edit fields
+- **Can complete production** using "Complete Production" action (after quality passes)
+  - Action shows quality inspection summary with pass/fail rates, disposition, and defects
+  - Review inspection data before confirming completion
 - Cannot delete
 - Waiting for quality approval
 
@@ -335,7 +345,136 @@ A table showing all your production orders with these columns:
 
 ---
 
-## 7. How to Pause Production
+## 7. How to Move Production to Quality Check
+
+### When to Move to Quality Check
+
+**When Production is Finished**:
+- All items have been produced
+- Production run is complete
+- Ready for quality inspection
+- Status is currently "In Progress"
+
+### How to Move to Quality Check
+
+**Step 1: Find the Production Order**
+- Look in table for order with status "In Progress"
+- Ensure production is actually finished
+
+**Step 2: Move to Quality Check**
+- Click three dots (⋯) → "Move to Quality Check"
+- Confirm the action
+- Status changes to "Quality Check"
+- Success message appears
+
+**Step 3: Quality Inspection**
+- Production order is now in quality check status
+- Go to Quality Inspection page to perform inspections
+- After quality passes, use "Complete Production" action
+
+---
+
+## 8. How to Complete Production
+
+### When to Complete Production
+
+**After Quality Inspection Passes**:
+- Quality inspection is complete
+- All items passed quality checks
+- Status is currently "Quality Check"
+- Ready to mark as completed
+
+### How to Complete Production
+
+**Step 1: Find the Production Order**
+- Look in table for order with status "Quality Check"
+- Ensure quality inspection has passed
+
+**Step 2: Complete Production**
+- Click three dots (⋯) → "Complete Production"
+- **Quality Inspection Summary Modal Opens**:
+  - Shows production order details
+  - Displays quality inspection results (if available)
+  - Shows pass/fail rates, disposition, and defect breakdown
+  - Warns if no inspections found
+
+**Step 3: Review Quality Inspection Summary**
+
+**If Inspections Exist**:
+- **Latest Inspection**: Shows most recent inspection results
+  - Inspected Quantity, Passed, Failed, Pass Rate
+  - Disposition (Accept, Conditional Accept, or Reject)
+  - Inspector name and inspection date
+  - Approved for Shipping status
+  - Defect breakdown (Visual, Dimension, Weight, Cap, Label, Other)
+  - Remarks (if any)
+- **Multiple Inspections**: Shows count if more than one inspection exists
+- **Warnings**: 
+  - Red alert if disposition is "Reject"
+  - Yellow alert if not approved for shipping
+
+**If No Inspections Found**:
+- Warning message appears
+- Recommends creating inspections first
+- Allows completion but with caution notice
+- Links to Quality Inspection page
+
+**Step 4: Confirm Completion**
+- Review all inspection data
+- Click "Complete Production" button
+- Status changes to "Completed"
+- Success message appears
+
+**Step 5: Production Complete**
+- Order is now marked as completed
+- Cannot be edited or deleted
+- Ready for shipping
+
+### Why Quality Inspection Summary Matters
+
+**Visibility**: You can see inspection results before completing production
+
+**Data-Driven Decisions**: Make informed decisions based on actual quality data
+
+**Traceability**: Complete audit trail of quality checks before completion
+
+**Risk Management**: Warnings highlight potential issues (rejections, not approved)
+
+**Compliance**: Ensures quality standards are met before marking as complete
+
+---
+
+## 9. How to Cancel a Production Order
+
+### When to Cancel
+
+**Reasons to Cancel**:
+- Order is no longer needed
+- Customer cancelled the order
+- Production cannot proceed
+- Status is Draft, Scheduled, or In Progress
+
+### How to Cancel
+
+**Step 1: Find the Production Order**
+- Look in table for order with status "Draft", "Scheduled", or "In Progress"
+
+**Step 2: Cancel Order**
+- Click three dots (⋯) → "Cancel Order"
+- Confirm the cancellation
+- Status changes to "Cancelled"
+- Success message appears
+
+**Step 3: Order Cancelled**
+- Order is now cancelled
+- Cannot be restarted or edited
+- Process is stopped
+
+**Note**: You cannot cancel orders that are already "Completed" or "Quality Check" status. For Quality Check orders, complete them instead.
+
+---
+
+## 10. How to Pause Production
 
 ### When to Pause
 
@@ -364,7 +503,7 @@ A table showing all your production orders with these columns:
 
 ---
 
-## 8. Understanding Progress Tracking
+## 11. Understanding Progress Tracking
 
 ### Progress Bar
 
@@ -407,7 +546,7 @@ A table showing all your production orders with these columns:
 
 ---
 
-## 9. How to Edit a Production Order
+## 12. How to Edit a Production Order
 
 ### When You Can Edit
 
@@ -463,7 +602,7 @@ A table showing all your production orders with these columns:
 
 ---
 
-## 10. How to View Order Details
+## 13. How to View Order Details
 
 **Step 1: Find the Order**
 - Look in table
@@ -486,7 +625,7 @@ A table showing all your production orders with these columns:
 
 ---
 
-## 11. Understanding TACT Time vs Actual Cycle Time
+## 14. Understanding TACT Time vs Actual Cycle Time
 
 ### TACT Time
 
@@ -534,7 +673,7 @@ A table showing all your production orders with these columns:
 
 ---
 
-## 12. Common Situations and What to Do
+## 15. Common Situations and What to Do
 
 ### Situation 1: Cannot Start Production - Material Shortages
 
@@ -626,7 +765,7 @@ A table showing all your production orders with these columns:
 
 ---
 
-## 13. What Happens After Creating a Production Order
+## 16. What Happens After Creating a Production Order
 
 ### Immediate Results
 
@@ -663,14 +802,31 @@ A table showing all your production orders with these columns:
 - Update Produced Quantity as items are made
 - Track Good Count and Reject Count
 
-**Step 5: Complete Production**
-- When finished, update quantities
-- Change status to "Quality Check"
-- Then to "Completed" after quality approval
+**Step 5: Move to Quality Check**
+- When production is finished, click "Move to Quality Check" action
+- Status changes to "Quality Check"
+- Production is ready for quality inspection
+
+**Step 6: Perform Quality Inspection**
+- Go to **Quality → Quality Inspection** page
+- Create new inspection for this production order
+- Record inspection results, defects, and disposition
+- Mark as approved for shipping if quality passes
+
+**Step 7: Complete Production**
+- Return to Production Orders page
+- Click "Complete Production" action
+- **Review Quality Inspection Summary**:
+  - See inspection results, pass rates, and defects
+  - Check disposition and approval status
+  - Review any warnings
+- Confirm completion
+- Status changes to "Completed"
+- Production is complete and ready for shipping
 
 ---
 
-## 14. Best Practices
+## 17. Best Practices
 
 ### When Creating Production Orders
 
@@ -736,9 +892,24 @@ A table showing all your production orders with these columns:
 - Large gap indicates quality issues
 - Investigate if gap is large
 
+### When Completing Production
+
+**Always Review Quality Inspection Summary**:
+- Check pass/fail rates before completing
+- Review disposition (Accept, Conditional Accept, or Reject)
+- Verify defect breakdown matches expectations
+- Check if approved for shipping
+- Address any warnings (rejections, not approved) before completing
+
+**Create Inspections First**:
+- Perform quality inspections before completing production
+- Ensures proper traceability and compliance
+- Provides complete audit trail
+- Helps make informed decisions
+
 ---
 
-## 15. Troubleshooting
+## 18. Troubleshooting
 
 ### Problem: Cannot Start Production - Material Shortages
 
@@ -774,11 +945,11 @@ A table showing all your production orders with these columns:
 
 ---
 
-## 16. Quick Reference
+## 19. Quick Reference
 
 **Status Flow**:
 Draft → Scheduled → In Progress → Quality Check → Completed
-(Can be Cancelled before In Progress)
+(Can be Cancelled at Draft, Scheduled, or In Progress)
 
 **Critical Action**: "Start Production" triggers:
 - ✅ Material shortage check
@@ -790,6 +961,9 @@ Draft → Scheduled → In Progress → Quality Check → Completed
 - ✅ Edit Draft, Scheduled, In Progress, Quality Check orders
 - ✅ Start production (if Scheduled and materials available)
 - ✅ Pause production (if In Progress)
+- ✅ Move to Quality Check (if In Progress)
+- ✅ Complete Production (if Quality Check) - Shows quality inspection summary before completion
+- ✅ Cancel Order (if Draft, Scheduled, or In Progress)
 - ✅ Delete Draft, Scheduled orders
 - ❌ Cannot edit Completed, Cancelled orders
 - ❌ Cannot delete In Progress, Completed orders

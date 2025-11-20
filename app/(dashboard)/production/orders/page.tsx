@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, Progress, notification, Spin } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, Progress, notification, Spin, Alert } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -12,9 +12,12 @@ import {
   DeleteOutlined,
   PlayCircleOutlined,
   PauseCircleOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  CheckOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { ProductionOrder, Product, SalesOrder } from '@/lib/types';
+import { ProductionOrder, Product, SalesOrder, Quality } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
@@ -33,6 +36,10 @@ export default function ProductionOrdersPage() {
   const [viewDetailsModalOpen, setViewDetailsModalOpen] = useState(false);
   const [viewingOrder, setViewingOrder] = useState<ProductionOrder | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [completeModalOpen, setCompleteModalOpen] = useState(false);
+  const [completingOrder, setCompletingOrder] = useState<ProductionOrder | null>(null);
+  const [qualityInspections, setQualityInspections] = useState<Quality[]>([]);
+  const [loadingInspections, setLoadingInspections] = useState(false);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
@@ -262,6 +269,73 @@ export default function ProductionOrdersPage() {
     }
   };
 
+  const fetchQualityInspections = async (productionOrderId: string) => {
+    if (!tenantId) return;
+    setLoadingInspections(true);
+    try {
+      const response = await api.get(`/api/quality/inspections?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        // Filter inspections for this production order
+        const filtered = (data.data || []).filter((qi: Quality) => 
+          qi.productionOrderId === productionOrderId
+        );
+        // Sort by inspection date (most recent first)
+        filtered.sort((a: Quality, b: Quality) => 
+          new Date(b.inspectionDate).getTime() - new Date(a.inspectionDate).getTime()
+        );
+        setQualityInspections(filtered);
+      }
+    } catch (error) {
+      console.error('Failed to fetch quality inspections:', error);
+      setQualityInspections([]);
+    } finally {
+      setLoadingInspections(false);
+    }
+  };
+
+  const handleCompleteProduction = async () => {
+    if (!tenantId || !completingOrder) {
+      message.error('Please select a tenant');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await api.put(`/api/production/orders/${completingOrder.productionOrderId}?tenantId=${tenantId}`, { 
+        status: 'completed',
+        tenantId,
+      });
+      const data = await response.json();
+      if (data.success) {
+        message.success('Production completed successfully');
+        setCompleteModalOpen(false);
+        setCompletingOrder(null);
+        setQualityInspections([]);
+        fetchOrders();
+      } else {
+        message.error(data.message || 'Failed to complete production');
+      }
+    } catch (error) {
+      message.error('Failed to complete production');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getDispositionColor = (disposition: string) => {
+    switch (disposition?.toLowerCase()) {
+      case 'accept':
+        return 'success';
+      case 'conditional_accept':
+        return 'warning';
+      case 'reject':
+        return 'error';
+      default:
+        return 'default';
+    }
+  };
+
   const getActionMenuItems = (order: ProductionOrder): MenuProps['items'] => {
     const items: MenuProps['items'] = [
       {
@@ -344,6 +418,93 @@ export default function ProductionOrdersPage() {
           } catch (error) {
             message.error('Failed to pause production');
           }
+        },
+      });
+      items.push({
+        key: 'move_to_quality',
+        icon: <CheckOutlined />,
+        label: 'Move to Quality Check',
+        onClick: async () => {
+          Modal.confirm({
+            title: 'Move to Quality Check',
+            content: `Are you sure production is complete and ready for quality inspection?`,
+            okText: 'Yes, Move to Quality',
+            onOk: async () => {
+              try {
+                if (!tenantId) {
+                  message.error('Please select a tenant');
+                  return;
+                }
+
+                const response = await api.put(`/api/production/orders/${order.productionOrderId}?tenantId=${tenantId}`, { 
+                  status: 'quality_check',
+                  tenantId,
+                });
+                const data = await response.json();
+                if (data.success) {
+                  message.success('Production moved to quality check');
+                  fetchOrders();
+                } else {
+                  message.error(data.message || 'Failed to move to quality check');
+                }
+              } catch (error) {
+                message.error('Failed to move to quality check');
+              }
+            },
+          });
+        },
+      });
+    }
+
+    if (order.status === 'quality_check') {
+      items.push({
+        key: 'complete',
+        icon: <CheckCircleOutlined />,
+        label: 'Complete Production',
+        onClick: async () => {
+          setCompletingOrder(order);
+          await fetchQualityInspections(order.productionOrderId);
+          setCompleteModalOpen(true);
+        },
+      });
+    }
+
+    // Add Cancel Order option for draft, scheduled, or in_progress orders
+    if (order.status === 'draft' || order.status === 'scheduled' || order.status === 'in_progress') {
+      items.push({
+        key: 'cancel',
+        icon: <CloseCircleOutlined />,
+        label: 'Cancel Order',
+        danger: true,
+        onClick: () => {
+          Modal.confirm({
+            title: 'Cancel Production Order',
+            content: `Are you sure you want to cancel production order ${order.productionOrderId}? This action cannot be undone.`,
+            okText: 'Yes, Cancel',
+            okType: 'danger',
+            onOk: async () => {
+              try {
+                if (!tenantId) {
+                  message.error('Please select a tenant');
+                  return;
+                }
+
+                const response = await api.put(`/api/production/orders/${order.productionOrderId}?tenantId=${tenantId}`, { 
+                  status: 'cancelled',
+                  tenantId,
+                });
+                const data = await response.json();
+                if (data.success) {
+                  message.success('Production order cancelled');
+                  fetchOrders();
+                } else {
+                  message.error(data.message || 'Failed to cancel production order');
+                }
+              } catch (error) {
+                message.error('Failed to cancel production order');
+              }
+            },
+          });
         },
       });
     }
@@ -878,6 +1039,258 @@ export default function ProductionOrdersPage() {
             </div>
           </div>
         ) : null}
+      </Modal>
+
+      {/* Complete Production Modal with Quality Inspection Summary */}
+      <Modal
+        title="Complete Production - Quality Inspection Summary"
+        open={completeModalOpen}
+        onCancel={() => {
+          setCompleteModalOpen(false);
+          setCompletingOrder(null);
+          setQualityInspections([]);
+        }}
+        footer={[
+          <Button key="cancel" onClick={() => {
+            setCompleteModalOpen(false);
+            setCompletingOrder(null);
+            setQualityInspections([]);
+          }}>
+            Cancel
+          </Button>,
+          <Button 
+            key="complete" 
+            type="primary" 
+            onClick={handleCompleteProduction}
+            loading={loading}
+            icon={<CheckCircleOutlined />}
+          >
+            Complete Production
+          </Button>,
+        ]}
+        width={900}
+      >
+        {loadingInspections ? (
+          <div className="text-center py-8">
+            <Spin size="large" tip="Loading quality inspection data..." />
+          </div>
+        ) : (
+          <div className="space-y-6 mt-4">
+            {completingOrder && (
+              <div className="mb-4">
+                <h3 className="text-lg font-semibold mb-2">Production Order</h3>
+                <div className="bg-gray-50 p-4 rounded">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm text-gray-500">Production Order ID</label>
+                      <p className="font-medium">{completingOrder.productionOrderId}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm text-gray-500">Product</label>
+                      <p className="font-medium">{completingOrder.productCode}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm text-gray-500">Produced Quantity</label>
+                      <p className="font-medium">{completingOrder.producedQty.toLocaleString()} units</p>
+                    </div>
+                    <div>
+                      <label className="text-sm text-gray-500">Good Count</label>
+                      <p className="font-medium">{completingOrder.goodCount.toLocaleString()} units</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {qualityInspections.length === 0 ? (
+              <div className="mb-4">
+                <Alert
+                  message="No Quality Inspections Found"
+                  description={
+                    <div>
+                      <p className="mb-2">
+                        No quality inspections have been recorded for this production order.
+                      </p>
+                      <p className="text-sm text-gray-600">
+                        It's recommended to perform quality inspections before completing production.
+                        You can create inspections from the <strong>Quality → Quality Inspection</strong> page.
+                      </p>
+                    </div>
+                  }
+                  type="warning"
+                  showIcon
+                  className="mb-4"
+                />
+                <Alert
+                  message="Proceed with Caution"
+                  description="You are completing production without quality inspection records. This may affect traceability and quality reporting."
+                  type="warning"
+                  showIcon
+                />
+              </div>
+            ) : (
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold">
+                    Quality Inspection Results
+                  </h3>
+                  <Tag color="blue">{qualityInspections.length} Inspection{qualityInspections.length > 1 ? 's' : ''} Found</Tag>
+                </div>
+
+                {/* Latest Inspection Summary */}
+                {qualityInspections[0] && (
+                  <div className="mb-6">
+                    <h4 className="font-semibold mb-3 text-blue-600">Latest Inspection</h4>
+                    <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+                        <div>
+                          <label className="text-xs text-gray-500">Inspected Qty</label>
+                          <p className="font-semibold text-lg">{qualityInspections[0].inspectedQty.toLocaleString()}</p>
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">Passed</label>
+                          <p className="font-semibold text-lg text-green-600">{qualityInspections[0].passed.toLocaleString()}</p>
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">Failed</label>
+                          <p className="font-semibold text-lg text-red-600">{qualityInspections[0].failed.toLocaleString()}</p>
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">Pass Rate</label>
+                          <p className="font-semibold text-lg">
+                            <Tag color={qualityInspections[0].passRate >= 95 ? 'success' : qualityInspections[0].passRate >= 80 ? 'warning' : 'error'}>
+                              {qualityInspections[0].passRate.toFixed(2)}%
+                            </Tag>
+                          </p>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                          <label className="text-xs text-gray-500">Disposition</label>
+                          <p>
+                            <Tag color={getDispositionColor(qualityInspections[0].disposition)}>
+                              {qualityInspections[0].disposition?.replace('_', ' ').toUpperCase() || 'N/A'}
+                            </Tag>
+                          </p>
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">Inspector</label>
+                          <p className="font-medium">{qualityInspections[0].inspector}</p>
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">Inspection Date</label>
+                          <p className="font-medium">{dayjs(qualityInspections[0].inspectionDate).format('MMM DD, YYYY HH:mm')}</p>
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">Approved for Shipping</label>
+                          <p>
+                            <Tag color={qualityInspections[0].approvedForShipping ? 'success' : 'default'}>
+                              {qualityInspections[0].approvedForShipping ? 'YES' : 'NO'}
+                            </Tag>
+                          </p>
+                        </div>
+                      </div>
+                      {qualityInspections[0].remarks && (
+                        <div className="mt-3 pt-3 border-t border-blue-200">
+                          <label className="text-xs text-gray-500">Remarks</label>
+                          <p className="text-sm">{qualityInspections[0].remarks}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Defect Breakdown */}
+                {qualityInspections[0] && (
+                  <div className="mb-6">
+                    <h4 className="font-semibold mb-3">Defect Breakdown</h4>
+                    <div className="bg-gray-50 p-4 rounded-lg">
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                        {qualityInspections[0].visualDefects > 0 && (
+                          <div>
+                            <label className="text-xs text-gray-500">Visual Defects</label>
+                            <p className="font-semibold text-red-600">{qualityInspections[0].visualDefects}</p>
+                          </div>
+                        )}
+                        {qualityInspections[0].dimensionIssues > 0 && (
+                          <div>
+                            <label className="text-xs text-gray-500">Dimension Issues</label>
+                            <p className="font-semibold text-red-600">{qualityInspections[0].dimensionIssues}</p>
+                          </div>
+                        )}
+                        {qualityInspections[0].weightDeviation > 0 && (
+                          <div>
+                            <label className="text-xs text-gray-500">Weight Deviation</label>
+                            <p className="font-semibold text-red-600">{qualityInspections[0].weightDeviation}</p>
+                          </div>
+                        )}
+                        {qualityInspections[0].capDefects > 0 && (
+                          <div>
+                            <label className="text-xs text-gray-500">Cap Defects</label>
+                            <p className="font-semibold text-red-600">{qualityInspections[0].capDefects}</p>
+                          </div>
+                        )}
+                        {qualityInspections[0].labelIssues > 0 && (
+                          <div>
+                            <label className="text-xs text-gray-500">Label Issues</label>
+                            <p className="font-semibold text-red-600">{qualityInspections[0].labelIssues}</p>
+                          </div>
+                        )}
+                        {qualityInspections[0].otherDefects > 0 && (
+                          <div>
+                            <label className="text-xs text-gray-500">Other Defects</label>
+                            <p className="font-semibold text-red-600">{qualityInspections[0].otherDefects}</p>
+                          </div>
+                        )}
+                      </div>
+                      {qualityInspections[0].visualDefects === 0 && 
+                       qualityInspections[0].dimensionIssues === 0 && 
+                       qualityInspections[0].weightDeviation === 0 && 
+                       qualityInspections[0].capDefects === 0 && 
+                       qualityInspections[0].labelIssues === 0 && 
+                       qualityInspections[0].otherDefects === 0 && (
+                        <p className="text-sm text-gray-500 mt-2">No defects recorded</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Multiple Inspections Warning */}
+                {qualityInspections.length > 1 && (
+                  <Alert
+                    message={`${qualityInspections.length} inspections found`}
+                    description={`Showing the most recent inspection. All ${qualityInspections.length} inspections are available in the Quality Inspection page.`}
+                    type="info"
+                    showIcon
+                    className="mb-4"
+                  />
+                )}
+
+                {/* Warning if disposition is reject */}
+                {qualityInspections[0]?.disposition?.toLowerCase() === 'reject' && (
+                  <Alert
+                    message="Rejection Detected"
+                    description="The latest inspection has a REJECT disposition. Please review before completing production."
+                    type="error"
+                    showIcon
+                    className="mb-4"
+                  />
+                )}
+
+                {/* Warning if not approved for shipping */}
+                {qualityInspections[0] && !qualityInspections[0].approvedForShipping && (
+                  <Alert
+                    message="Not Approved for Shipping"
+                    description="This inspection is not approved for shipping. Please review the inspection results."
+                    type="warning"
+                    showIcon
+                    className="mb-4"
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </Modal>
     </div>
   );
