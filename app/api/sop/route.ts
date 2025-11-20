@@ -165,9 +165,9 @@ export async function POST(request: NextRequest) {
     // Generate unique filename to avoid conflicts
     const uniqueFileName = generateUniqueFileName(file.name);
     
-    // Save file to disk
-    await saveFile(file, uniqueFileName);
-    savedFileName = uniqueFileName;
+    // Save file to storage (Vercel Blob or local filesystem)
+    const filePathOrUrl = await saveFile(file, uniqueFileName);
+    savedFileName = filePathOrUrl; // Store the path/URL for cleanup if needed
 
     // Extract form data
     const sopCode = formData.get('sopCode')?.toString() || null;
@@ -229,7 +229,7 @@ export async function POST(request: NextRequest) {
         linkedEntity,
         version,
         file.name, // Original filename
-        uniqueFileName, // Stored filename
+        filePathOrUrl, // Stored file path or blob URL
         file.size,
         description,
         status,

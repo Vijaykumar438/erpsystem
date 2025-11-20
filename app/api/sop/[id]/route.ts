@@ -57,9 +57,36 @@ export async function GET(
     }
 
     const sop = sops[0];
-    const storedFileName = extractFileNameFromPath(sop.file_path);
+    const filePathOrUrl = sop.file_path;
     
-    // Get file from disk
+    // If it's a blob URL, redirect to it or fetch it
+    if (filePathOrUrl.startsWith('http://') || filePathOrUrl.startsWith('https://')) {
+      // For blob storage, we can redirect to the URL or fetch and return
+      // Option 1: Redirect (simpler, but file opens in new tab)
+      // return NextResponse.redirect(filePathOrUrl);
+      
+      // Option 2: Fetch and return (allows inline viewing)
+      try {
+        const fileBuffer = await getFile(filePathOrUrl);
+        const fileName = sop.file_name || extractFileNameFromPath(filePathOrUrl);
+        const isPdf = fileName.toLowerCase().endsWith('.pdf');
+        const contentType = isPdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        
+        return new NextResponse(new Uint8Array(fileBuffer), {
+          headers: {
+            'Content-Type': contentType,
+            'Content-Disposition': `inline; filename="${fileName}"`,
+            'Content-Length': fileBuffer.length.toString(),
+          },
+        });
+      } catch (error) {
+        // If fetch fails, redirect to the URL
+        return NextResponse.redirect(filePathOrUrl);
+      }
+    }
+    
+    // Local file storage
+    const storedFileName = extractFileNameFromPath(filePathOrUrl);
     const fileBuffer = await getFile(storedFileName);
     
     // Determine content type based on file extension
@@ -68,7 +95,6 @@ export async function GET(
     const contentType = isPdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     
     // Return file with appropriate headers
-    // Convert Buffer to Uint8Array for NextResponse
     return new NextResponse(new Uint8Array(fileBuffer), {
       headers: {
         'Content-Type': contentType,
