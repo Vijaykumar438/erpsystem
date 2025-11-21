@@ -151,22 +151,8 @@ const CREATE_TABLE_STATEMENTS = {
       data_type VARCHAR(50)
     )
   `,
-  dashboard: `
-    CREATE TABLE IF NOT EXISTS dashboard (
-      dashboard_id VARCHAR(50) PRIMARY KEY,
-      user_id VARCHAR(50),
-      total_orders INT,
-      orders_in_progress INT,
-      orders_completed INT,
-      production_target INT,
-      production_actual INT,
-      rejection_rate DECIMAL(5,2),
-      inventory_alerts INT,
-      oee_live DECIMAL(5,2),
-      shift_status VARCHAR(50),
-      last_refresh DATETIME
-    )
-  `,
+  // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
+  // This ensures real-time accuracy and eliminates cache invalidation complexity
 };
 
 // Migrate tenant database - safely add missing columns and create missing tables

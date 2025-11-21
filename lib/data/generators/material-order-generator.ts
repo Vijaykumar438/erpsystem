@@ -54,7 +54,7 @@ export class MaterialOrderGenerator extends BaseGenerator {
 
           const materialOrderId = `MO-${po.production_order_id}-${bomItem.material_code}`;
           const quantityIssued = status === 'issued' ? quantityRequired : 0;
-          const issueDate = status === 'issued' ? this.randomDateInPast(2) : null;
+          const issueDate = status === 'issued' ? this.randomDateInPast() : null; // Uses this.months from constructor
           const issuedBy = status === 'issued' ? await this.getRandomUserEmail() : null;
 
           // Check if material order exists

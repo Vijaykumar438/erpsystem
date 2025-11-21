@@ -384,30 +384,116 @@ export default function CustomerOrdersPage() {
     }
   };
 
-  const getActionMenuItems = (order: CustomerOrder): MenuProps['items'] => [
-    {
-      key: 'view',
-      icon: <EyeOutlined />,
-      label: 'View Details',
-      onClick: () => handleViewDetails(order),
-    },
-    {
-      key: 'edit',
-      icon: <EditOutlined />,
-      label: 'Edit Order',
-      onClick: () => handleEdit(order),
-      disabled: order.status === 'completed' || order.status === 'cancelled',
-    },
-    { type: 'divider' },
-    {
-      key: 'delete',
-      icon: <DeleteOutlined />,
-      label: 'Delete Order',
-      danger: true,
-      onClick: () => handleDelete(order),
-      disabled: order.status === 'in_production' || order.status === 'completed',
-    },
-  ];
+  const handleStatusUpdate = async (order: CustomerOrder, newStatus: string) => {
+    if (!tenantId) return;
+    
+    // Prevent changing from completed status
+    if (order.status === 'completed') {
+      message.warning('Cannot change status of completed orders');
+      return;
+    }
+
+    // Show confirmation dialog
+    Modal.confirm({
+      title: 'Update Order Status',
+      content: `Are you sure you want to change the status from "${order.status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}" to "${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}"?`,
+      okText: 'Yes, Update',
+      okType: 'primary',
+      cancelText: 'Cancel',
+      onOk: async () => {
+        try {
+          setLoading(true);
+          const response = await api.put(`/api/orders/customer-orders/${order.customerOrderId}`, {
+            tenantId,
+            status: newStatus,
+          });
+          const data = await response.json();
+          
+          if (data.success) {
+            message.success(`Order status updated to ${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}`);
+            fetchOrders();
+          } else {
+            message.error(data.message || 'Failed to update status');
+          }
+        } catch (error) {
+          message.error('Failed to update order status');
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+  };
+
+  const getAvailableStatuses = (currentStatus: string): string[] => {
+    // Completed status cannot be changed
+    if (currentStatus === 'completed') {
+      return [];
+    }
+
+    // Define valid status transitions
+    const statusTransitions: Record<string, string[]> = {
+      draft: ['submitted', 'approved', 'in_production', 'cancelled'],
+      submitted: ['approved', 'in_production', 'cancelled'],
+      approved: ['in_production', 'cancelled'],
+      in_production: ['completed', 'cancelled'],
+      cancelled: [], // Cancelled orders cannot be changed
+    };
+
+    return statusTransitions[currentStatus] || [];
+  };
+
+  const getActionMenuItems = (order: CustomerOrder): MenuProps['items'] => {
+    const availableStatuses = getAvailableStatuses(order.status);
+    const statusMenuItems: MenuProps['items'] = availableStatuses.map((status) => ({
+      key: `status-${status}`,
+      label: status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+      onClick: () => handleStatusUpdate(order, status),
+    }));
+
+    const menuItems: MenuProps['items'] = [
+      {
+        key: 'view',
+        icon: <EyeOutlined />,
+        label: 'View Details',
+        onClick: () => handleViewDetails(order),
+      },
+      {
+        key: 'edit',
+        icon: <EditOutlined />,
+        label: 'Edit Order',
+        onClick: () => handleEdit(order),
+        disabled: order.status === 'completed' || order.status === 'cancelled',
+      },
+    ];
+
+    // Add status update submenu if there are available statuses
+    if (statusMenuItems.length > 0) {
+      menuItems.push(
+        {
+          type: 'divider',
+        },
+        {
+          key: 'status',
+          label: 'Update Status',
+          children: statusMenuItems,
+        }
+      );
+    }
+
+    menuItems.push(
+      { type: 'divider' },
+      {
+        key: 'delete',
+        icon: <DeleteOutlined />,
+        label: 'Delete Order',
+        danger: true,
+        onClick: () => handleDelete(order),
+        disabled: order.status === 'in_production' || order.status === 'completed',
+      }
+    );
+
+    return menuItems;
+  };
 
   const columns: ColumnsType<CustomerOrder> = [
     {

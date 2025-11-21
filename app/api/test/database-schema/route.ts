@@ -86,10 +86,8 @@ const REQUIRED_TABLES_SCHEMA = {
     'file_name', 'file_path', 'file_size', 'description', 'status',
     'uploaded_by', 'uploaded_at', 'last_updated'
   ],
-  users: [
-    'user_id', 'full_name', 'email', 'password', 'role', 'status',
-    'created_at', 'last_login'
-  ],
+  // Note: Users table removed from tenant database - all users are stored in SAAS database (PostgreSQL)
+  // Users are managed at SAAS level, not tenant level
   audit_log: [
     'audit_id', 'user_email', 'action', 'entity_type', 'entity_id',
     'old_value', 'new_value', 'ip_address', 'user_agent', 'timestamp'
@@ -106,11 +104,8 @@ const REQUIRED_TABLES_SCHEMA = {
     'tag_name', 'production_order_id', 'station_id', 'tag_value',
     'timestamp', 'data_type'
   ],
-  dashboard: [
-    'dashboard_id', 'user_id', 'total_orders', 'orders_in_progress',
-    'orders_completed', 'production_target', 'production_actual',
-    'rejection_rate', 'inventory_alerts', 'oee_live', 'shift_status', 'last_refresh'
-  ],
+  // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
+  // This ensures real-time accuracy and eliminates cache invalidation complexity
 };
 
 // Test database schema - verify all tables and columns exist

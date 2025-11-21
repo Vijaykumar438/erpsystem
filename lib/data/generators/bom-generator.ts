@@ -55,7 +55,7 @@ export class BOMGenerator extends BaseGenerator {
                 material.material_code,
                 quantityPerUnit,
                 true,
-                this.formatDate(this.randomDateInPast(6)),
+                this.formatDate(this.randomDateInPast()), // Uses this.months from constructor
                 await this.getRandomUserEmail(),
               ]
             );

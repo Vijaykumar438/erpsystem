@@ -1,0 +1,21 @@
+TABLE PURPOSES - QUICK REFERENCE:
+
+1. audit_log - Tracks all system actions and changes for audit trail
+2. bom - Bill of Materials: Recipe linking products to required materials
+3. bottle_traceability - Complete bottle lifecycle tracking (production → inspection → shipping)
+4. customer_orders - Customer order entry point (order-to-cash process)
+5. delivery_locations - Master data for delivery locations with usage tracking
+6. inventory - Raw materials/components stock levels and reorder management
+7. maintenance - Preventive, corrective, and breakdown maintenance scheduling
+8. material_orders - Material requirements for production orders (calculated from BOM)
+9. oee - Overall Equipment Effectiveness metrics calculation
+10. operations - Station-level production operations with timing and status
+11. production_orders - Central production order driving manufacturing execution
+12. products - Product master data (finished goods you manufacture/sell)
+13. quality_inspections - Quality inspection results with multiple test criteria
+14. sales_orders - Internal sales orders created from customer orders
+15. scada_data - Real-time SCADA data from production equipment
+16. shipping_schedules - Shipping schedule and dispatch information
+17. sop_library - Standard Operating Procedure documents with version control
+18. spc - Statistical Process Control monitoring for quality characteristics
+

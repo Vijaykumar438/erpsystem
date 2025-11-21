@@ -19,12 +19,12 @@ const REQUIRED_TABLES = [
   'bottle_traceability',
   'maintenance',
   'sop_library',
-  'users',
+  // 'users' - Removed: All users are stored in SAAS database (PostgreSQL), not tenant database
   'audit_log',
   'delivery_locations',
   'operations',
   'scada_data',
-  'dashboard',
+  // 'dashboard' - Removed: KPIs calculated on-the-fly, no caching table needed
 ];
 
 // Check tenant database status - lists all tables and identifies missing ones

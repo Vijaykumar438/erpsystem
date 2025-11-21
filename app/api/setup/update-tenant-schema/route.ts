@@ -1,0 +1,351 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getTenantDbConfig } from '@/lib/db/db';
+import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware';
+import { initTenantDatabase } from '@/lib/db/tenant-db';
+import { REQUIRED_TABLES_SCHEMA, COLUMN_TYPE_MAPPINGS } from '@/lib/utils/required-schema';
+import mysql from 'mysql2/promise';
+
+type OperationStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'skipped';
+
+interface Operation {
+  id: string;
+  type: 'create_table' | 'alter_table';
+  table: string;
+  column?: string;
+  sql: string;
+  status: OperationStatus;
+  error?: string;
+  retryCount?: number;
+}
+
+export async function POST(request: NextRequest) {
+  let connection;
+  try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const body = await request.json();
+    let config;
+
+    // Method 1: Use tenantId to get credentials from Neon DB
+    if (body.tenantId) {
+      if (!process.env.POSTGRES_URL) {
+        return NextResponse.json({
+          success: false,
+          message: 'Database not configured',
+        }, { status: 500 });
+      }
+
+      try {
+        config = await getTenantDbConfig(body.tenantId);
+      } catch (error: any) {
+        return NextResponse.json({
+          success: false,
+          message: `Failed to get tenant configuration: ${error.message}`,
+        }, { status: 404 });
+      }
+    }
+    // Method 2: Use credentials directly
+    else if (body.dbHost && body.dbName && body.dbUsername && body.dbPassword) {
+      config = {
+        dbHost: body.dbHost,
+        dbName: body.dbName,
+        dbUsername: body.dbUsername,
+        dbPassword: body.dbPassword,
+        dbPort: body.dbPort || 3306,
+      };
+    }
+    else {
+      return NextResponse.json({
+        success: false,
+        message: 'Either tenantId or database credentials (dbHost, dbName, dbUsername, dbPassword) are required',
+      }, { status: 400 });
+    }
+
+    // Connect to tenant database
+    connection = await mysql.createConnection({
+      host: config.dbHost,
+      port: config.dbPort || 3306,
+      user: config.dbUsername,
+      password: config.dbPassword,
+      database: config.dbName,
+      connectTimeout: 30000,
+    });
+
+    // Get existing tables
+    const [tables]: any = await connection.execute(
+      `SELECT TABLE_NAME FROM information_schema.TABLES 
+       WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
+      [config.dbName]
+    );
+
+    const existingTableNames = tables.map((t: any) => t.TABLE_NAME.toLowerCase());
+    const requiredTableNames = Object.keys(REQUIRED_TABLES_SCHEMA);
+
+    // If operations are provided in the request (for resume/retry), use those
+    // Otherwise, build the full list from current database state
+    let operationsToExecute: Operation[] = [];
+
+    if (body.operations && Array.isArray(body.operations) && body.operations.length > 0) {
+      // Resume/Retry mode - use provided operations
+      // Filter to only pending/failed operations and reset their status
+      operationsToExecute = body.operations
+        .filter((op: any) => op.status === 'failed' || op.status === 'pending')
+        .map((op: any) => ({
+          ...op,
+          status: 'pending' as OperationStatus,
+          error: undefined, // Clear previous errors
+        }));
+      
+      if (operationsToExecute.length === 0) {
+        return NextResponse.json({
+          success: true,
+          message: 'No pending or failed operations to execute',
+          operations: [],
+          progress: { total: 0, completed: 0, failed: 0, pending: 0, inProgress: 0, percentage: 100 },
+          canResume: false,
+        });
+      }
+    } else {
+      // Full execution mode - build operations from current state
+      
+      // Step 1: Create missing tables
+      const missingTables = requiredTableNames.filter(
+        t => !existingTableNames.includes(t.toLowerCase())
+      );
+
+      for (const tableName of missingTables) {
+        // Validate table name is in our whitelist
+        if (!REQUIRED_TABLES_SCHEMA[tableName]) {
+          console.warn(`Skipping invalid table name: ${tableName}`);
+          continue;
+        }
+        
+        operationsToExecute.push({
+          id: `create_${tableName}`,
+          type: 'create_table',
+          table: tableName,
+          sql: `CREATE TABLE \`${tableName}\``,
+          status: 'pending',
+        });
+      }
+
+      // Step 2: Add missing columns
+      const [allTables]: any = await connection.execute(
+        `SELECT TABLE_NAME FROM information_schema.TABLES 
+         WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
+        [config.dbName]
+      );
+      const allTableNames = allTables.map((t: any) => t.TABLE_NAME.toLowerCase());
+
+      for (const tableName of requiredTableNames) {
+        if (!allTableNames.includes(tableName.toLowerCase())) {
+          continue; // Will be created, skip column checks
+        }
+
+        const expectedColumns = REQUIRED_TABLES_SCHEMA[tableName];
+        const typeMap = COLUMN_TYPE_MAPPINGS[tableName] || {};
+
+        // Get current columns
+        const [columns]: any = await connection.execute(
+          `SELECT COLUMN_NAME FROM information_schema.COLUMNS 
+           WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
+           ORDER BY ORDINAL_POSITION`,
+          [config.dbName, tableName]
+        );
+
+        const existingColumnNames = columns.map((c: any) => c.COLUMN_NAME.toLowerCase());
+        const missingColumns = expectedColumns.filter(
+          col => !existingColumnNames.includes(col.toLowerCase())
+        );
+
+        for (const colName of missingColumns) {
+          const colType = typeMap[colName] || 'VARCHAR(255)';
+          
+          // Determine if nullable based on common patterns
+          const isNullable = !colName.includes('_id') && 
+                            colName !== 'status' && 
+                            !colName.includes('created_by') &&
+                            !colName.includes('quantity') &&
+                            !colName.includes('qty') &&
+                            colName !== 'product_code' &&
+                            colName !== 'material_code';
+          
+          const nullableClause = isNullable ? '' : ' NOT NULL';
+          let defaultClause = '';
+          
+          if (colName === 'created_at') {
+            defaultClause = ' DEFAULT CURRENT_TIMESTAMP';
+          } else if (colType.includes('BOOLEAN') && !isNullable) {
+            defaultClause = ' DEFAULT FALSE';
+          } else if (colType.includes('INT') && colName.includes('qty') && !isNullable) {
+            defaultClause = ' DEFAULT 0';
+          }
+
+          // Validate table and column names to prevent SQL injection
+          // Table and column names should only contain alphanumeric, underscore, and be from our whitelist
+          if (!REQUIRED_TABLES_SCHEMA[tableName] || !REQUIRED_TABLES_SCHEMA[tableName].includes(colName)) {
+            console.warn(`Skipping invalid table/column: ${tableName}.${colName}`);
+            continue;
+          }
+
+          // Use backticks for table/column names to handle special characters safely
+          const sql = `ALTER TABLE \`${tableName}\` ADD COLUMN \`${colName}\` ${colType}${nullableClause}${defaultClause}`;
+          
+          operationsToExecute.push({
+            id: `alter_${tableName}_${colName}`,
+            type: 'alter_table',
+            table: tableName,
+            column: colName,
+            sql,
+            status: 'pending',
+          });
+        }
+      }
+    }
+
+    // Validate we have operations to execute
+    if (operationsToExecute.length === 0) {
+      return NextResponse.json({
+        success: true,
+        tenantId: body.tenantId || 'manual',
+        database: config.dbName,
+        operations: [],
+        progress: { total: 0, completed: 0, failed: 0, pending: 0, inProgress: 0, percentage: 100 },
+        summary: { tablesCreated: 0, tablesAltered: 0, totalColumnsAdded: 0, errors: 0 },
+        canResume: false,
+        message: 'No operations to execute. Schema is already up to date.',
+      });
+    }
+
+    // Execute operations one by one
+    const executedOperations: Operation[] = [];
+    let tablesCreated: string[] = [];
+    const tablesToCreate = operationsToExecute
+      .filter(op => op.type === 'create_table' && op.status === 'pending')
+      .map(op => op.table);
+
+    // First, create all missing tables at once (initTenantDatabase handles this efficiently)
+    if (tablesToCreate.length > 0) {
+      try {
+        await initTenantDatabase(config);
+        
+        // Verify which tables were created
+        const [newTables]: any = await connection.execute(
+          `SELECT TABLE_NAME FROM information_schema.TABLES 
+           WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
+          [config.dbName]
+        );
+        const newTableNames = newTables.map((t: any) => t.TABLE_NAME.toLowerCase());
+        
+        for (const tableName of tablesToCreate) {
+          const operation = operationsToExecute.find(op => op.id === `create_${tableName}`);
+          if (operation) {
+            if (newTableNames.includes(tableName.toLowerCase())) {
+              operation.status = 'completed';
+              tablesCreated.push(tableName);
+            } else {
+              operation.status = 'failed';
+              operation.error = 'Table creation failed or table name mismatch';
+            }
+            executedOperations.push(operation);
+          }
+        }
+      } catch (error: any) {
+        // Mark all table creation operations as failed
+        for (const tableName of tablesToCreate) {
+          const operation = operationsToExecute.find(op => op.id === `create_${tableName}`);
+          if (operation) {
+            operation.status = 'failed';
+            operation.error = error.message || 'Failed to create table';
+            executedOperations.push(operation);
+          }
+        }
+      }
+    }
+
+    // Then execute ALTER TABLE operations one by one
+    const alterOperations = operationsToExecute.filter(
+      op => op.type === 'alter_table' && op.status === 'pending'
+    );
+
+    for (const operation of alterOperations) {
+      try {
+        operation.status = 'in_progress';
+        executedOperations.push({ ...operation });
+
+        // Execute the SQL statement
+        await connection.execute(operation.sql);
+        
+        // Update operation status
+        operation.status = 'completed';
+        const existingOp = executedOperations.find(op => op.id === operation.id);
+        if (existingOp) {
+          existingOp.status = 'completed';
+          existingOp.error = undefined; // Clear any previous errors
+        } else {
+          // If not found in executedOperations, add it
+          executedOperations.push({ ...operation, status: 'completed' });
+        }
+      } catch (error: any) {
+        operation.status = 'failed';
+        operation.error = error.message || 'Failed to add column';
+        operation.retryCount = (operation.retryCount || 0) + 1;
+        
+        const existingOp = executedOperations.find(op => op.id === operation.id);
+        if (existingOp) {
+          existingOp.status = 'failed';
+          existingOp.error = operation.error;
+          existingOp.retryCount = operation.retryCount;
+        } else {
+          // If not found in executedOperations, add it with failed status
+          executedOperations.push({ ...operation, status: 'failed' });
+        }
+      }
+    }
+
+    // Calculate summary
+    const completed = executedOperations.filter(op => op.status === 'completed').length;
+    const failed = executedOperations.filter(op => op.status === 'failed').length;
+    const pending = executedOperations.filter(op => op.status === 'pending').length;
+    const total = executedOperations.length;
+
+    const success = failed === 0 && pending === 0;
+
+    return NextResponse.json({
+      success,
+      tenantId: body.tenantId || 'manual',
+      database: config.dbName,
+      operations: executedOperations,
+      progress: {
+        total,
+        completed,
+        failed,
+        pending,
+        inProgress: executedOperations.filter(op => op.status === 'in_progress').length,
+        percentage: total > 0 ? Math.round((completed / total) * 100) : 100,
+      },
+      summary: {
+        tablesCreated: tablesCreated.length,
+        tablesAltered: executedOperations.filter(op => op.type === 'alter_table' && op.status === 'completed').length,
+        totalColumnsAdded: executedOperations.filter(op => op.type === 'alter_table' && op.status === 'completed').length,
+        errors: failed,
+      },
+      canResume: failed > 0 || pending > 0,
+      message: success
+        ? `Schema update completed successfully. ${completed} operation(s) completed.`
+        : `Schema update completed with ${failed} error(s). ${completed} operation(s) completed, ${pending} pending.`,
+    });
+  } catch (error: any) {
+    console.error('Schema update error:', error);
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Failed to update schema',
+      error: error.code,
+    }, { status: 500 });
+  } finally {
+    if (connection) await connection.end();
+  }
+}

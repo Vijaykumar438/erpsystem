@@ -109,31 +109,7 @@ The system uses a **multi-tenant architecture** with two separate databases:
 
 **Important:** Tenant database tables are isolated by separate database per tenant. They do NOT contain `tenant_id` columns. All tenant operational data is stored in tenant-specific MySQL databases.
 
----
-
-## Authentication & Multi-Tenancy
-
-### Table: `users` (Tenant Level)
-
-**Purpose:** Stores tenant-level user accounts (operators, viewers, tenant admins).
-
-**Primary Key:** `user_id` (VARCHAR(50))
-
-| Column Name | Data Type | Constraints | Default | Description |
-|------------|-----------|------------|---------|-------------|
-| user_id | VARCHAR(50) | PRIMARY KEY | - | Unique user identifier |
-| full_name | VARCHAR(100) | NOT NULL | - | User's full name |
-| email | VARCHAR(150) | NOT NULL, UNIQUE | - | User email address |
-| password | VARCHAR(255) | NOT NULL | - | Encrypted password |
-| role | VARCHAR(50) | NOT NULL | - | User role |
-| status | VARCHAR(20) | NOT NULL | 'active' | User status |
-| created_at | TIMESTAMP | NOT NULL | CURRENT_TIMESTAMP | Creation timestamp |
-| last_login | DATETIME | NULL | - | Last login timestamp |
-
-**Notes:**
-- This is a separate `users` table in the tenant database (different from SAAS `users` table)
-- No `tenant_id` column - isolation achieved by separate database
-- `last_login` uses DATETIME type (MySQL)
+**Note on Users:** All users (super_admin, tenant_admin, operators, viewers, quality inspectors) are stored in the SAAS-level `users` table in PostgreSQL. There is NO `users` table in tenant databases. User management is centralized at the SAAS level for better security and consistency.
 
 ---
 
@@ -690,29 +666,7 @@ The system uses a **multi-tenant architecture** with two separate databases:
 
 ---
 
-### Table: `dashboard`
-
-**Purpose:** KPI and dashboard configuration storage.
-
-**Primary Key:** `dashboard_id` (VARCHAR(50))
-
-| Column Name | Data Type | Constraints | Default | Description |
-|------------|-----------|------------|---------|-------------|
-| dashboard_id | VARCHAR(50) | PRIMARY KEY | - | Unique dashboard identifier |
-| user_id | VARCHAR(50) | NULL | - | Reference to user |
-| total_orders | INT | NULL | - | Total orders count |
-| orders_in_progress | INT | NULL | - | Orders in progress count |
-| orders_completed | INT | NULL | - | Orders completed count |
-| production_target | INT | NULL | - | Production target |
-| production_actual | INT | NULL | - | Production actual |
-| rejection_rate | DECIMAL(5,2) | NULL | - | Rejection rate percentage |
-| inventory_alerts | INT | NULL | - | Inventory alerts count |
-| oee_live | DECIMAL(5,2) | NULL | - | Live OEE percentage |
-| shift_status | VARCHAR(50) | NULL | - | Shift status |
-| last_refresh | DATETIME | NULL | - | Last refresh timestamp |
-
-**Notes:**
-- Stores aggregated KPI data for dashboard display
+**Note on Dashboard:** The `dashboard` table has been removed. KPIs are now calculated on-the-fly from source tables (customer_orders, production_orders, inventory, oee) to ensure real-time accuracy and eliminate cache invalidation complexity.
 - Can be user-specific or global
 
 ---

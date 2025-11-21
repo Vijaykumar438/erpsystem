@@ -19,8 +19,17 @@ export class OEEGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Generate 50-70 OEE records (one per production order, sometimes multiple)
-    const oeeCount = Math.min(this.randomInt(50, 70), productionOrders.length * 1.2);
+    // Scale count based on months: 6 months = 50-70, 12 months = 100-140, 18 months = 150-210
+    const baseMin = 50;
+    const baseMax = 70;
+    const multiplier = this.months / 6;
+    const oeeCount = Math.min(
+      this.randomInt(
+        Math.floor(baseMin * multiplier),
+        Math.floor(baseMax * multiplier)
+      ),
+      Math.floor(productionOrders.length * 1.2)
+    );
     const selectedOrders = this.shuffleArray([...productionOrders]).slice(0, Math.floor(oeeCount));
 
     const shifts = ['Shift A', 'Shift B', 'Day Shift', 'Night Shift'];
@@ -31,7 +40,7 @@ export class OEEGenerator extends BaseGenerator {
         const po = selectedOrders[i];
         const oeeId = `OEE-${this.tenantId}-${String(i + 1).padStart(3, '0')}`;
         
-        const calculationDate = this.randomDateInPast(3);
+        const calculationDate = this.randomDateInPast(); // Uses this.months from constructor
         const shiftId = this.randomElement(shifts);
         
         // Calculate OEE components

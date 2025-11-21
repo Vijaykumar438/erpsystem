@@ -1,14 +1,19 @@
 // User Generator
-// Generates tenant users (admin, operators, viewers)
+// Generates tenant users in SAAS database (admin, operators, viewers)
+// Note: Users are stored in SAAS database (PostgreSQL), not tenant database
 
-import mysql from 'mysql2/promise';
-import { BaseGenerator } from './base-generator';
+import { saasDb } from '@/lib/db/saas-db';
 
-export class UserGenerator extends BaseGenerator {
+export class UserGenerator {
+  private tenantId: string;
+
+  constructor(tenantId: string) {
+    this.tenantId = tenantId;
+  }
+
   async generate(): Promise<number> {
     const users = [
       {
-        userId: 'USR-001',
         fullName: 'Tenant Admin',
         email: `admin@tenant${this.tenantId}.com`,
         password: '$2b$10$dummyhash', // Dummy hash - should be properly hashed in production
@@ -16,7 +21,6 @@ export class UserGenerator extends BaseGenerator {
         status: 'active',
       },
       {
-        userId: 'USR-002',
         fullName: 'Production Operator 1',
         email: `operator1@tenant${this.tenantId}.com`,
         password: '$2b$10$dummyhash',
@@ -24,7 +28,6 @@ export class UserGenerator extends BaseGenerator {
         status: 'active',
       },
       {
-        userId: 'USR-003',
         fullName: 'Production Operator 2',
         email: `operator2@tenant${this.tenantId}.com`,
         password: '$2b$10$dummyhash',
@@ -32,7 +35,6 @@ export class UserGenerator extends BaseGenerator {
         status: 'active',
       },
       {
-        userId: 'USR-004',
         fullName: 'Quality Inspector',
         email: `quality@tenant${this.tenantId}.com`,
         password: '$2b$10$dummyhash',
@@ -40,7 +42,6 @@ export class UserGenerator extends BaseGenerator {
         status: 'active',
       },
       {
-        userId: 'USR-005',
         fullName: 'Viewer User',
         email: `viewer@tenant${this.tenantId}.com`,
         password: '$2b$10$dummyhash',
@@ -52,22 +53,23 @@ export class UserGenerator extends BaseGenerator {
     let count = 0;
     for (const user of users) {
       try {
-        // Check if user exists
-        const [existing]: any = await this.connection.execute(
-          'SELECT * FROM users WHERE user_id = ? OR email = ?',
-          [user.userId, user.email]
-        );
+        // Check if user exists in SAAS database
+        const existing = await saasDb.getUserByEmail(user.email);
 
-        if (existing.length === 0) {
-          await this.connection.execute(
-            `INSERT INTO users (user_id, full_name, email, password, role, status)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [user.userId, user.fullName, user.email, user.password, user.role, user.status]
-          );
+        if (!existing) {
+          // Create user in SAAS database (user_id auto-generated)
+          await saasDb.createUser({
+            tenantId: this.tenantId,
+            fullName: user.fullName,
+            email: user.email,
+            password: user.password,
+            role: user.role,
+            status: user.status,
+          });
           count++;
         }
       } catch (error: any) {
-        console.warn(`Could not create user ${user.userId}:`, error.message);
+        console.warn(`Could not create user ${user.email}:`, error.message);
       }
     }
 

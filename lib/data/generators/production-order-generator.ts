@@ -18,8 +18,17 @@ export class ProductionOrderGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Generate 45-65 production orders
-    const productionOrderCount = Math.min(this.randomInt(45, 65), salesOrders.length);
+    // Scale order count based on months: 6 months = 45-65, 12 months = 90-130, 18 months = 135-195
+    const baseMin = 45;
+    const baseMax = 65;
+    const multiplier = this.months / 6;
+    const productionOrderCount = Math.min(
+      this.randomInt(
+        Math.floor(baseMin * multiplier),
+        Math.floor(baseMax * multiplier)
+      ),
+      salesOrders.length
+    );
     const selectedSalesOrders = this.shuffleArray([...salesOrders]).slice(0, productionOrderCount);
 
     const statusDistribution = [
@@ -47,7 +56,7 @@ export class ProductionOrderGenerator extends BaseGenerator {
         
         // Calculate dates
         const dueDate = new Date(so.due_date);
-        const startDate = this.randomDateInPast(3);
+        const startDate = this.randomDateInPast(); // Uses this.months from constructor
         const endDate = new Date(startDate);
         endDate.setDate(endDate.getDate() + this.randomInt(1, 7));
 

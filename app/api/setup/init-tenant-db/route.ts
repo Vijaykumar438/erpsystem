@@ -81,12 +81,12 @@ export async function POST(request: NextRequest) {
       'bottle_traceability',
       'maintenance',
       'sop_library',
-      'users',
+      // Note: 'users' table removed - all users are stored in SAAS database (PostgreSQL)
       'audit_log',
       'delivery_locations',
       'operations',
       'scada_data',
-      'dashboard',
+      // 'dashboard' - Removed: KPIs calculated on-the-fly, no caching table needed
     ];
 
     const [tables]: any = await connection.execute(

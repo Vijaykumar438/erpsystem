@@ -16,7 +16,14 @@ export class SPCGenerator extends BaseGenerator {
     }
 
     // Generate 100-150 SPC records (multiple per production order)
-    const spcCount = this.randomInt(100, 150);
+    // Scale count based on months: 6 months = 100-150, 12 months = 200-300, 18 months = 300-450
+    const baseMin = 100;
+    const baseMax = 150;
+    const multiplier = this.months / 6;
+    const spcCount = this.randomInt(
+      Math.floor(baseMin * multiplier),
+      Math.floor(baseMax * multiplier)
+    );
     
     const parameters = [
       { id: 'WEIGHT', name: 'Bottle Weight', target: 500, ucl: 520, lcl: 480 },
@@ -47,7 +54,7 @@ export class SPCGenerator extends BaseGenerator {
         }
 
         const status = outOfControl ? 'out_of_control' : (Math.abs(recordedValue - param.target) > (param.ucl - param.lcl) * 0.3 ? 'warning' : 'ok');
-        const measuredAt = this.randomDateInPast(3);
+        const measuredAt = this.randomDateInPast(); // Uses this.months from constructor
         const measuredBy = await this.getRandomUserEmail();
 
         // Check if SPC record exists

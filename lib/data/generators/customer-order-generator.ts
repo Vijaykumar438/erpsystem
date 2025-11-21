@@ -1,5 +1,5 @@
 // Customer Order Generator
-// Generates customer orders over 6 months
+// Generates customer orders over specified months (6, 12, or 18)
 
 import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
@@ -41,8 +41,13 @@ export class CustomerOrderGenerator extends BaseGenerator {
       this.deliveryLocations.push(`${address}, ${city}, ${state} ${this.randomInt(100000, 999999)}`);
     }
 
-    // Generate 60-80 customer orders over 6 months
-    const orderCount = this.randomInt(60, 80);
+    // Scale order count based on months: 6 months = 60-80, 12 months = 120-160, 18 months = 180-240
+    const baseMin = 60;
+    const baseMax = 80;
+    const multiplier = this.months / 6;
+    const minCount = Math.max(1, Math.floor(baseMin * multiplier)); // Ensure at least 1
+    const maxCount = Math.max(minCount, Math.floor(baseMax * multiplier)); // Ensure max >= min
+    const orderCount = this.randomInt(minCount, maxCount);
     const statusDistribution = [
       { status: 'completed', weight: 60 },
       { status: 'submitted', weight: 25 },
@@ -53,7 +58,7 @@ export class CustomerOrderGenerator extends BaseGenerator {
     let count = 0;
     for (let i = 1; i <= orderCount; i++) {
       try {
-        const orderDate = this.randomDateInPast(6);
+        const orderDate = this.randomDateInPast(); // Uses this.months from constructor
         const deliveryDate = new Date(orderDate);
         deliveryDate.setDate(deliveryDate.getDate() + this.randomInt(7, 30));
 

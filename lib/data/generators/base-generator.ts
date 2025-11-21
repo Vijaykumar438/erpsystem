@@ -6,19 +6,28 @@ import mysql from 'mysql2/promise';
 export abstract class BaseGenerator {
   protected connection: mysql.Connection;
   protected tenantId: string;
+  protected months: number; // Data range in months (6, 12, or 18)
 
-  constructor(connection: mysql.Connection, tenantId: string) {
+  constructor(connection: mysql.Connection, tenantId: string, months: number = 6) {
     this.connection = connection;
     this.tenantId = tenantId;
+    this.months = months;
   }
 
   /**
    * Generate a random date within the last N months
+   * Uses the months parameter from constructor by default
    */
-  protected randomDateInPast(monthsAgo: number = 6): Date {
+  protected randomDateInPast(monthsAgo?: number): Date {
+    let monthsToUse = monthsAgo ?? this.months;
+    // Ensure monthsToUse is valid (positive number)
+    if (!monthsToUse || monthsToUse <= 0 || isNaN(monthsToUse)) {
+      console.warn(`Invalid months value: ${monthsToUse}, defaulting to 6`);
+      monthsToUse = 6;
+    }
     const now = new Date();
     const past = new Date();
-    past.setMonth(now.getMonth() - monthsAgo);
+    past.setMonth(now.getMonth() - monthsToUse);
     
     const randomTime = past.getTime() + Math.random() * (now.getTime() - past.getTime());
     return new Date(randomTime);
@@ -75,20 +84,23 @@ export abstract class BaseGenerator {
   }
 
   /**
-   * Get random user email from tenant users
+   * Get random user email from SAAS users (tenant-specific)
+   * Note: Users are stored in SAAS database, not tenant database
    */
   protected async getRandomUserEmail(): Promise<string> {
     try {
-      const [users]: any = await this.connection.execute(
-        'SELECT email FROM users WHERE status = "active" ORDER BY RAND() LIMIT 1'
-      );
-      if (users && users.length > 0) {
-        return users[0].email;
+      // Import here to avoid circular dependency
+      const { saasDb } = await import('@/lib/db/saas-db');
+      const users = await saasDb.getUsers(this.tenantId);
+      const activeUsers = users.filter((u: any) => u.status === 'active');
+      if (activeUsers.length > 0) {
+        const randomUser = activeUsers[Math.floor(Math.random() * activeUsers.length)];
+        return randomUser.email;
       }
     } catch (error) {
-      console.warn('Could not fetch random user, using default');
+      console.warn('Could not fetch random user from SAAS database, using default');
     }
-    return 'admin@tenant.com';
+    return `admin@tenant${this.tenantId}.com`;
   }
 
   /**

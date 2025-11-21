@@ -17,8 +17,17 @@ export class OperationsGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Generate 60-80 operation records
-    const operationCount = Math.min(this.randomInt(60, 80), productionOrders.length);
+    // Scale count based on months: 6 months = 60-80, 12 months = 120-160, 18 months = 180-240
+    const baseMin = 60;
+    const baseMax = 80;
+    const multiplier = this.months / 6;
+    const operationCount = Math.min(
+      this.randomInt(
+        Math.floor(baseMin * multiplier),
+        Math.floor(baseMax * multiplier)
+      ),
+      productionOrders.length
+    );
     const selectedOrders = this.shuffleArray([...productionOrders]).slice(0, operationCount);
 
     const stations = ['Station 1', 'Station 2', 'Station 3', 'Molding', 'Assembly', 'Packaging'];
@@ -33,7 +42,7 @@ export class OperationsGenerator extends BaseGenerator {
         
         const stationId = this.randomElement(stations);
         const operatorName = this.randomElement(operators);
-        const startTime = this.randomDateInPast(2);
+        const startTime = this.randomDateInPast(); // Uses this.months from constructor
         const endTime = new Date(startTime);
         endTime.setMinutes(endTime.getMinutes() + this.randomInt(30, 480));
         
