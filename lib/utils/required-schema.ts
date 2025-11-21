@@ -83,10 +83,8 @@ export const REQUIRED_TABLES_SCHEMA: Record<string, string[]> = {
     'file_name', 'file_path', 'file_size', 'description', 'status',
     'uploaded_by', 'uploaded_at', 'last_updated'
   ],
-  users: [
-    'user_id', 'full_name', 'email', 'password', 'role', 'status',
-    'created_at', 'last_login'
-  ],
+  // Note: Users table removed from tenant database - all users are stored in SAAS database (PostgreSQL)
+  // Users are managed at SAAS level, not tenant level
   audit_log: [
     'audit_id', 'user_email', 'action', 'entity_type', 'entity_id',
     'old_value', 'new_value', 'ip_address', 'user_agent', 'timestamp'
@@ -368,16 +366,8 @@ export const COLUMN_TYPE_MAPPINGS: Record<string, Record<string, string>> = {
     uploaded_at: 'TIMESTAMP',
     last_updated: 'TIMESTAMP',
   },
-  users: {
-    user_id: 'VARCHAR(50)',
-    full_name: 'VARCHAR(100)',
-    email: 'VARCHAR(150)',
-    password: 'VARCHAR(255)',
-    role: 'VARCHAR(50)',
-    status: 'VARCHAR(20)',
-    created_at: 'TIMESTAMP',
-    last_login: 'DATETIME',
-  },
+  // Note: Users table removed from tenant database - all users are stored in SAAS database (PostgreSQL)
+  // Users are managed at SAAS level, not tenant level
   audit_log: {
     audit_id: 'BIGINT',
     user_email: 'VARCHAR(150)',

@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
       'bottle_traceability',
       'maintenance',
       'sop_library',
-      'users',
+      // Note: 'users' table removed - all users are stored in SAAS database (PostgreSQL)
       'audit_log',
       'delivery_locations',
       'operations',

@@ -19,7 +19,7 @@ const REQUIRED_TABLES = [
   'bottle_traceability',
   'maintenance',
   'sop_library',
-  'users',
+  // 'users' - Removed: All users are stored in SAAS database (PostgreSQL), not tenant database
   'audit_log',
   'delivery_locations',
   'operations',

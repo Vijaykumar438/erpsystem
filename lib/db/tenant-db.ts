@@ -349,19 +349,8 @@ export async function initTenantDatabase(config: TenantConfig) {
       )
     `);
 
-    // Tenant-level Users (operators, viewers)
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS users (
-        user_id VARCHAR(50) PRIMARY KEY,
-        full_name VARCHAR(100) NOT NULL,
-        email VARCHAR(150) NOT NULL UNIQUE,
-        password VARCHAR(255) NOT NULL,
-        role VARCHAR(50) NOT NULL,
-        status VARCHAR(20) NOT NULL DEFAULT 'active',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        last_login DATETIME
-      )
-    `);
+    // Note: Users are stored in SAAS database (PostgreSQL), not in tenant database
+    // Tenant-level users table removed - all users (operators, viewers, admins) are managed in SAAS users table
 
     // Audit Log (tenant-specific)
     await db.execute(`
@@ -436,7 +425,7 @@ export async function initTenantDatabase(config: TenantConfig) {
       )
     `);
 
-    console.log('✅ Tenant database schema initialized - ALL 20 tables created');
+    console.log('✅ Tenant database schema initialized - ALL 19 tables created');
     return true;
   } catch (error) {
     console.error('Failed to initialize tenant database:', error);
