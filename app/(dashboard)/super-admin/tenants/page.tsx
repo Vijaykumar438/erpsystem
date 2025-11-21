@@ -14,6 +14,8 @@ import {
   TeamOutlined,
   ApiOutlined,
   DatabaseOutlined,
+  CheckCircleOutlined,
+  SafetyOutlined,
 } from '@ant-design/icons';
 import { Tenant } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
@@ -27,7 +29,6 @@ export default function TenantManagementPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
   const [testingConnection, setTestingConnection] = useState(false);
-  const [creatingSchema, setCreatingSchema] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'idle' | 'success' | 'failed'>('idle');
   const [schemaStatus, setSchemaStatus] = useState<'idle' | 'success' | 'failed'>('idle');
   const [seedingData, setSeedingData] = useState(false);
@@ -39,6 +40,12 @@ export default function TenantManagementPage() {
   const [populatingData, setPopulatingData] = useState(false);
   const [populateStatus, setPopulateStatus] = useState<'idle' | 'success' | 'failed'>('idle');
   const [populateResult, setPopulateResult] = useState<any>(null);
+  const [validatingSchema, setValidatingSchema] = useState(false);
+  const [schemaValidationModalOpen, setSchemaValidationModalOpen] = useState(false);
+  const [schemaValidationData, setSchemaValidationData] = useState<any>(null);
+  const [updatingSchema, setUpdatingSchema] = useState(false);
+  const [executionProgress, setExecutionProgress] = useState<any>(null);
+  const [progressPolling, setProgressPolling] = useState<NodeJS.Timeout | null>(null);
   const [form] = Form.useForm();
   const { session } = useAuthStore();
   const { isTutorialMode } = useTutorialStore();
@@ -50,6 +57,15 @@ export default function TenantManagementPage() {
     fetchTenants();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isTutorialMode]);
+
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (progressPolling) {
+        clearInterval(progressPolling);
+      }
+    };
+  }, [progressPolling]);
 
   const fetchTenants = async () => {
     setLoading(true);
@@ -192,7 +208,7 @@ export default function TenantManagementPage() {
     }
   };
 
-  const handleCreateSchema = async () => {
+  const handleValidateSchema = async () => {
     const values = form.getFieldsValue(['dbHost', 'dbName', 'dbUsername', 'dbPassword', 'dbPort']);
     
     if (connectionStatus !== 'success') {
@@ -200,8 +216,7 @@ export default function TenantManagementPage() {
       return;
     }
 
-    setCreatingSchema(true);
-    setSchemaStatus('idle');
+    setValidatingSchema(true);
 
     try {
       // If editing an existing tenant, use tenantId (preferred method)
@@ -216,102 +231,130 @@ export default function TenantManagementPage() {
             dbPort: values.dbPort || 3306,
           };
 
-      const response = await api.post('/api/setup/init-tenant-db', requestBody);
-
+      const response = await api.post('/api/setup/validate-tenant-schema', requestBody);
       const data = await response.json();
       
       if (data.success) {
-        setSchemaStatus('success');
-        message.success(`✅ Created ${data.tables?.length || 0} tables in database for ${editingTenant?.tenantName || 'tenant'}!`);
+        setSchemaValidationData(data);
+        setSchemaValidationModalOpen(true);
       } else {
-        setSchemaStatus('failed');
-        
-        // Check if we have detailed table information
-        if (data.missingTables && data.missingTables.length > 0) {
-          const createdCount = data.createdTables?.length || 0;
-          const missingCount = data.missingTables.length;
-          const totalRequired = data.requiredCount || (createdCount + missingCount);
-          
-          const createdList = data.createdTables && data.createdTables.length > 0 ? (
-            <div style={{ marginBottom: '12px' }}>
-              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '6px' }}>Created Tables ({createdCount}):</div>
-              <div style={{ fontSize: '12px', color: '#52c41a', maxHeight: '150px', overflowY: 'auto' }}>
-                {data.createdTables.map((table: string, index: number) => (
-                  <div key={index} style={{ padding: '2px 0' }}>✓ {table}</div>
-                ))}
-              </div>
-            </div>
-          ) : null;
-          
-          const missingList = (
-            <div>
-              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '6px' }}>Missing Tables ({missingCount}):</div>
-              <div style={{ fontSize: '12px', color: '#ff4d4f', maxHeight: '150px', overflowY: 'auto' }}>
-                {data.missingTables.map((table: string, index: number) => (
-                  <div key={index} style={{ padding: '2px 0' }}>✗ {table}</div>
-                ))}
-              </div>
-            </div>
-          );
-
-          notification.error({
-            message: 'Schema Creation Partially Failed',
-            description: (
-              <div>
-                <div style={{ marginBottom: '12px', color: '#262626' }}>
-                  {data.message || 'Some tables were not created successfully'}
-                </div>
-                <div style={{ marginBottom: '12px', fontSize: '12px', color: '#8c8c8c' }}>
-                  <strong>Progress:</strong> {createdCount} of {totalRequired} tables created
-                </div>
-                <div style={{ padding: '8px', backgroundColor: '#fff7e6', borderRadius: '4px', border: '1px solid #ffe58f' }}>
-                  {createdList}
-                  {missingList}
-                </div>
-                <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
-                  Please check database permissions and try again. Missing tables need to be created manually or the schema creation process needs to be retried.
-                </div>
-              </div>
-            ),
-            placement: 'topRight',
-            duration: 0, // Don't auto-close
-            style: {
-              width: 500,
-            },
-          });
-        } else {
-          // Generic error without table details
-          notification.error({
-            message: 'Schema Creation Failed',
-            description: (
-              <div>
-                <div style={{ marginBottom: '12px', color: '#262626' }}>
-                  {data.message || 'Failed to initialize tenant database'}
-                </div>
-                {data.error && (
-                  <div style={{ fontSize: '12px', color: '#8c8c8c', marginBottom: '12px' }}>
-                    <strong>Error Code:</strong> {data.error}
-                  </div>
-                )}
-                <div style={{ fontSize: '12px', color: '#8c8c8c' }}>
-                  Please check database connection and permissions, then try again.
-                </div>
-              </div>
-            ),
-            placement: 'topRight',
-            duration: 0, // Don't auto-close
-            style: {
-              width: 500,
-            },
-          });
-        }
+        message.error(data.message || 'Failed to validate schema');
       }
     } catch (error) {
-      setSchemaStatus('failed');
-      message.error('Failed to create schema');
+      message.error('Failed to validate schema');
     } finally {
-      setCreatingSchema(false);
+      setValidatingSchema(false);
     }
+  };
+
+  const handleApproveSchemaUpdate = async (resumeOperations?: any[]) => {
+    if (!schemaValidationData && !resumeOperations) {
+      message.warning('No schema validation data available');
+      return;
+    }
+
+    setUpdatingSchema(true);
+    setExecutionProgress(null);
+
+    try {
+      // Use operations from validation data if available and not resuming
+      const operationsToUse = resumeOperations || schemaValidationData?.operations || [];
+      
+      if (!resumeOperations && operationsToUse.length === 0) {
+        message.warning('No operations to execute. Schema is already up to date.');
+        setUpdatingSchema(false);
+        return;
+      }
+
+      const requestBody = editingTenant?.tenantId
+        ? { 
+            tenantId: editingTenant.tenantId,
+            ...(operationsToUse.length > 0 && { operations: operationsToUse })
+          }
+        : {
+            dbHost: form.getFieldValue('dbHost'),
+            dbName: form.getFieldValue('dbName'),
+            dbUsername: form.getFieldValue('dbUsername'),
+            dbPassword: form.getFieldValue('dbPassword'),
+            dbPort: form.getFieldValue('dbPort') || 3306,
+            ...(operationsToUse.length > 0 && { operations: operationsToUse })
+          };
+
+      const response = await api.post('/api/setup/update-tenant-schema', requestBody);
+      const data = await response.json();
+      
+      if (data.success) {
+        setExecutionProgress(data);
+        
+        if (data.progress.percentage === 100 && data.progress.failed === 0) {
+          // All operations completed successfully
+          setSchemaStatus('success');
+          setSchemaValidationModalOpen(false);
+          setSchemaValidationData(null);
+          setExecutionProgress(null);
+          message.success(data.message || 'Schema updated successfully!');
+        } else if (data.canResume) {
+          // Some operations failed or are pending - show progress
+          message.warning(`${data.progress.completed} completed, ${data.progress.failed} failed. You can retry failed operations.`);
+        }
+      } else {
+        message.error(data.message || 'Failed to update schema');
+      }
+    } catch (error) {
+      message.error('Failed to update schema');
+    } finally {
+      setUpdatingSchema(false);
+    }
+  };
+
+  const handleRetryFailed = () => {
+    if (!executionProgress) {
+      message.warning('No execution progress available');
+      return;
+    }
+    
+    const failedOperations = executionProgress.operations?.filter(
+      (op: any) => op.status === 'failed'
+    ) || [];
+    
+    if (failedOperations.length === 0) {
+      message.info('No failed operations to retry');
+      return;
+    }
+
+    // Reset failed operations to pending and retry
+    const operationsToRetry = failedOperations.map((op: any) => ({
+      ...op,
+      status: 'pending' as const,
+      error: undefined,
+    }));
+
+    handleApproveSchemaUpdate(operationsToRetry);
+  };
+
+  const handleResumeExecution = () => {
+    if (!executionProgress) {
+      message.warning('No execution progress available');
+      return;
+    }
+    
+    const pendingOperations = executionProgress.operations?.filter(
+      (op: any) => op.status === 'pending' || op.status === 'failed'
+    ) || [];
+    
+    if (pendingOperations.length === 0) {
+      message.info('No pending or failed operations to resume');
+      return;
+    }
+
+    // Reset status to pending for resume
+    const operationsToResume = pendingOperations.map((op: any) => ({
+      ...op,
+      status: 'pending' as const,
+      error: op.status === 'failed' ? undefined : op.error, // Clear error only for failed ops
+    }));
+
+    handleApproveSchemaUpdate(operationsToResume);
   };
 
   const handleSeedData = async () => {
@@ -813,7 +856,7 @@ export default function TenantManagementPage() {
                 icon={<ApiOutlined />}
                 onClick={handleTestConnection}
                 loading={testingConnection}
-                disabled={creatingSchema}
+                disabled={validatingSchema || updatingSchema}
                 className={
                   connectionStatus === 'success' 
                     ? 'border-green-500 text-green-600'
@@ -829,15 +872,16 @@ export default function TenantManagementPage() {
 
               <Button
                 type="primary"
-                icon={<ApiOutlined />}
-                onClick={handleCreateSchema}
-                loading={creatingSchema}
+                icon={<SafetyOutlined />}
+                onClick={handleValidateSchema}
+                loading={validatingSchema || updatingSchema}
                 disabled={connectionStatus !== 'success' || schemaStatus === 'success'}
                 className={schemaStatus === 'success' ? 'bg-green-500' : ''}
               >
-                {schemaStatus === 'success' ? '✅ Schema Created' :
-                 creatingSchema ? 'Creating Tables...' :
-                 'Create Database Schema'}
+                {schemaStatus === 'success' ? '✅ Schema Validated' :
+                 validatingSchema ? 'Validating Schema...' :
+                 updatingSchema ? 'Updating Schema...' :
+                 'Validate & Update Schema'}
               </Button>
 
               <Button
@@ -994,6 +1038,387 @@ export default function TenantManagementPage() {
                 </div>
               </div>
             </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Schema Validation & Approval Modal */}
+      <Modal
+        title={
+          <div className="flex items-center gap-2">
+            <SafetyOutlined className="text-blue-500" />
+            <span>Schema Validation & Approval</span>
+          </div>
+        }
+        open={schemaValidationModalOpen}
+        onCancel={() => {
+          setSchemaValidationModalOpen(false);
+          setSchemaValidationData(null);
+        }}
+        footer={null}
+        width={900}
+        style={{ top: 20 }}
+      >
+        {schemaValidationData && (
+          <div className="mt-4">
+            {/* Summary Section */}
+            <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-lg font-semibold text-gray-800">Validation Summary</h3>
+                <Tag color={schemaValidationData.summary.hasChanges ? 'orange' : 'green'} className="text-sm">
+                  {schemaValidationData.summary.hasChanges ? 'Changes Required' : 'Schema Up to Date'}
+                </Tag>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div>
+                  <div className="text-gray-600">Required Tables</div>
+                  <div className="text-lg font-semibold">{schemaValidationData.summary.totalRequiredTables}</div>
+                </div>
+                <div>
+                  <div className="text-gray-600">Existing Tables</div>
+                  <div className="text-lg font-semibold text-green-600">{schemaValidationData.summary.existingTables}</div>
+                </div>
+                <div>
+                  <div className="text-gray-600">Tables to Create</div>
+                  <div className="text-lg font-semibold text-orange-600">{schemaValidationData.summary.missingTables}</div>
+                </div>
+                <div>
+                  <div className="text-gray-600">Columns to Add</div>
+                  <div className="text-lg font-semibold text-orange-600">{schemaValidationData.summary.totalColumnsToAdd}</div>
+                </div>
+              </div>
+            </div>
+
+            {schemaValidationData.summary?.hasChanges ? (
+              <>
+                {/* Current Structure Section */}
+                <div className="mb-6">
+                  <h3 className="text-md font-semibold mb-3 text-gray-700">Current Database Structure</h3>
+                  <div className="border rounded-lg p-4 bg-gray-50 max-h-60 overflow-y-auto">
+                    {schemaValidationData.currentStructure && Object.keys(schemaValidationData.currentStructure).length > 0 ? (
+                      <div className="space-y-2">
+                        {Object.entries(schemaValidationData.currentStructure).map(([tableName, tableInfo]: [string, any]) => (
+                          <div key={tableName} className="pb-2 border-b last:border-b-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <CheckCircleOutlined className="text-green-500" />
+                              <span className="font-medium text-sm">{tableInfo.originalName || tableName}</span>
+                              <Tag>{tableInfo.columns?.length || 0} columns</Tag>
+                            </div>
+                            <div className="ml-6 text-xs text-gray-600">
+                              {tableInfo.columns?.slice(0, 5).map((col: any) => col.name).filter(Boolean).join(', ')}
+                              {tableInfo.columns?.length > 5 && '...'}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-gray-500 text-sm">No tables found in database</div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Expected Structure Section */}
+                <div className="mb-6">
+                  <h3 className="text-md font-semibold mb-3 text-gray-700">Expected Structure for ERP Application</h3>
+                  <div className="border rounded-lg p-4 bg-blue-50 max-h-60 overflow-y-auto">
+                    {schemaValidationData.expectedStructure ? (
+                      <div className="space-y-2">
+                        {Object.entries(schemaValidationData.expectedStructure).map(([tableName, tableInfo]: [string, any]) => {
+                          const exists = schemaValidationData.currentStructure?.[tableName.toLowerCase()]?.exists;
+                          return (
+                            <div key={tableName} className="pb-2 border-b last:border-b-0">
+                              <div className="flex items-center gap-2 mb-1">
+                                {exists ? (
+                                  <CheckCircleOutlined className="text-green-500" />
+                                ) : (
+                                  <span className="text-red-500">✗</span>
+                                )}
+                                <span className={`font-medium text-sm ${exists ? '' : 'text-red-600'}`}>{tableName}</span>
+                              <Tag color={exists ? 'green' : 'red'}>
+                                {Array.isArray(tableInfo.columns) ? tableInfo.columns.length : 0} columns
+                              </Tag>
+                              </div>
+                              <div className="ml-6 text-xs text-gray-600">
+                                {Array.isArray(tableInfo.columns) ? tableInfo.columns.slice(0, 5).join(', ') : ''}
+                                {Array.isArray(tableInfo.columns) && tableInfo.columns.length > 5 && '...'}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="text-gray-500 text-sm">Expected structure data not available</div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Changes to be Made Section */}
+                <div className="mb-6">
+                  <h3 className="text-md font-semibold mb-3 text-gray-700">Changes to be Made</h3>
+                  
+                  {/* Tables to Create */}
+                  {schemaValidationData.changes?.createTables && schemaValidationData.changes.createTables.length > 0 && (
+                    <div className="mb-4 border rounded-lg p-4 bg-orange-50">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-orange-600 font-semibold">CREATE TABLE ({schemaValidationData.changes.createTables.length})</span>
+                      </div>
+                      <div className="space-y-1">
+                        {schemaValidationData.changes.createTables.map((change: any, idx: number) => (
+                          <div key={idx} className="text-sm text-gray-700 pl-4">
+                            • <code className="bg-white px-2 py-1 rounded text-xs">{change.table}</code>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Columns to Add */}
+                  {schemaValidationData.changes?.alterTables && schemaValidationData.changes.alterTables.length > 0 && (
+                    <div className="mb-4 border rounded-lg p-4 bg-yellow-50">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-yellow-600 font-semibold">ALTER TABLE ({schemaValidationData.changes.alterTables.length} tables)</span>
+                      </div>
+                      <div className="space-y-3 max-h-48 overflow-y-auto">
+                        {schemaValidationData.changes.alterTables.map((alter: any, idx: number) => (
+                          <div key={idx} className="border-l-2 border-yellow-400 pl-3">
+                            <div className="font-medium text-sm mb-1">
+                              Table: <code className="bg-white px-1 rounded">{alter.table}</code>
+                            </div>
+                            <div className="text-xs text-gray-600 space-y-1">
+                              {alter.columns.map((col: any, colIdx: number) => (
+                                <div key={colIdx} className="pl-2">
+                                  • Add column: <code className="bg-white px-1 rounded">{col.column}</code>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Warning and Approval - Only show if not executing */}
+                {!executionProgress && (
+                  <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <div className="flex items-start gap-2 mb-2">
+                      <span className="text-yellow-600 text-lg">⚠️</span>
+                      <div>
+                        <div className="font-semibold text-yellow-800 mb-1">Important Notice</div>
+                        <div className="text-sm text-yellow-700">
+                          The following changes will be made to the database:
+                          <ul className="list-disc list-inside mt-2 space-y-1">
+                            <li>{schemaValidationData.summary?.missingTables || 0} new table(s) will be created</li>
+                            <li>{schemaValidationData.summary?.totalColumnsToAdd || 0} column(s) will be added to existing tables</li>
+                            <li>Existing data will be preserved</li>
+                            <li>This operation cannot be easily undone</li>
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Action Buttons */}
+                <div className="flex justify-end gap-3 pt-4 border-t">
+                  <Button
+                    onClick={() => {
+                      setSchemaValidationModalOpen(false);
+                      setSchemaValidationData(null);
+                      setExecutionProgress(null);
+                      if (progressPolling) {
+                        clearInterval(progressPolling);
+                        setProgressPolling(null);
+                      }
+                    }}
+                    disabled={updatingSchema}
+                  >
+                    {executionProgress ? 'Close' : 'Cancel'}
+                  </Button>
+                  {executionProgress && executionProgress.canResume ? (
+                    <>
+                      <Button
+                        onClick={handleRetryFailed}
+                        disabled={updatingSchema || executionProgress.progress.failed === 0}
+                      >
+                        Retry Failed ({executionProgress.progress.failed})
+                      </Button>
+                      <Button
+                        type="primary"
+                        onClick={handleResumeExecution}
+                        loading={updatingSchema}
+                        disabled={executionProgress.progress.pending === 0 && executionProgress.progress.failed === 0}
+                      >
+                        Resume Execution
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      type="primary"
+                      icon={<CheckCircleOutlined />}
+                      onClick={() => handleApproveSchemaUpdate()}
+                      loading={updatingSchema}
+                      className="bg-blue-600"
+                      disabled={executionProgress !== null}
+                    >
+                      {updatingSchema ? 'Executing...' : 'Approve & Execute Changes'}
+                    </Button>
+                  )}
+                </div>
+
+                {/* Execution Progress Section */}
+                {executionProgress && (
+                  <div className="mt-6 pt-4 border-t">
+                    <h3 className="text-md font-semibold mb-3 text-gray-700">Execution Progress</h3>
+                    
+                    {/* Progress Bar */}
+                    <div className="mb-4">
+                      <div className="flex justify-between items-center mb-2">
+                        <span className="text-sm font-medium">
+                          {executionProgress.progress.completed} of {executionProgress.progress.total} operations completed
+                        </span>
+                        <span className="text-sm text-gray-600">
+                          {executionProgress.progress.percentage}%
+                        </span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-2.5">
+                        <div
+                          className="bg-blue-600 h-2.5 rounded-full transition-all duration-300"
+                          style={{ width: `${executionProgress.progress.percentage}%` }}
+                        ></div>
+                      </div>
+                      <div className="flex gap-4 mt-2 text-xs text-gray-600">
+                        <span>✓ Completed: {executionProgress.progress.completed}</span>
+                        <span className="text-red-600">✗ Failed: {executionProgress.progress.failed}</span>
+                        <span className="text-yellow-600">⏳ Pending: {executionProgress.progress.pending}</span>
+                        {executionProgress.progress.inProgress > 0 && (
+                          <span className="text-blue-600">⟳ In Progress: {executionProgress.progress.inProgress}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Operations List */}
+                    <div className="border rounded-lg p-4 bg-gray-50 max-h-96 overflow-y-auto">
+                      <div className="space-y-2">
+                        {executionProgress.operations && Array.isArray(executionProgress.operations) && executionProgress.operations.length > 0 ? (
+                          executionProgress.operations.map((operation: any, idx: number) => {
+                          const getStatusIcon = () => {
+                            switch (operation.status) {
+                              case 'completed':
+                                return <CheckCircleOutlined className="text-green-500" />;
+                              case 'failed':
+                                return <span className="text-red-500">✗</span>;
+                              case 'in_progress':
+                                return <span className="text-blue-500 animate-spin">⟳</span>;
+                              case 'pending':
+                                return <span className="text-gray-400">○</span>;
+                              default:
+                                return <span className="text-gray-400">○</span>;
+                            }
+                          };
+
+                          const getStatusColor = () => {
+                            switch (operation.status) {
+                              case 'completed':
+                                return 'text-green-600 bg-green-50';
+                              case 'failed':
+                                return 'text-red-600 bg-red-50';
+                              case 'in_progress':
+                                return 'text-blue-600 bg-blue-50';
+                              case 'pending':
+                                return 'text-gray-600 bg-gray-50';
+                              default:
+                                return 'text-gray-600 bg-gray-50';
+                            }
+                          };
+
+                          return (
+                            <div
+                              key={operation.id || idx}
+                              className={`p-3 rounded border ${getStatusColor()}`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-start gap-2 flex-1">
+                                  {getStatusIcon()}
+                                  <div className="flex-1">
+                                    <div className="flex items-center gap-2 mb-1">
+                                      <span className="font-medium text-sm">
+                                        {operation.type === 'create_table' ? 'CREATE TABLE' : 'ALTER TABLE'}
+                                      </span>
+                                      <Tag color={
+                                        operation.status === 'completed' ? 'green' :
+                                        operation.status === 'failed' ? 'red' :
+                                        operation.status === 'in_progress' ? 'blue' : 'default'
+                                      }>
+                                        {operation.status}
+                                      </Tag>
+                                    </div>
+                                    <div className="text-xs text-gray-700">
+                                      <code className="bg-white px-1 rounded">{operation.table}</code>
+                                      {operation.column && (
+                                        <>
+                                          {' → '}
+                                          <code className="bg-white px-1 rounded">{operation.column}</code>
+                                        </>
+                                      )}
+                                    </div>
+                                    {operation.error && (
+                                      <div className="mt-1 text-xs text-red-600">
+                                        Error: {operation.error}
+                                      </div>
+                                    )}
+                                    {operation.retryCount && operation.retryCount > 0 && (
+                                      <div className="mt-1 text-xs text-gray-500">
+                                        Retry attempt: {operation.retryCount}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                                {operation.status === 'failed' && (
+                                  <Button
+                                    size="small"
+                                    onClick={() => {
+                                      const retryOp = [{ ...operation, status: 'pending', error: undefined }];
+                                      handleApproveSchemaUpdate(retryOp);
+                                    }}
+                                    disabled={updatingSchema}
+                                  >
+                                    Retry
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                        ) : (
+                          <div className="text-center text-gray-500 py-4">
+                            No operations to display
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="text-center py-8">
+                <CheckCircleOutlined className="text-5xl text-green-500 mb-4" />
+                <div className="text-lg font-semibold text-gray-800 mb-2">Schema is Up to Date</div>
+                <div className="text-sm text-gray-600 mb-4">
+                  All required tables and columns are present in the database.
+                </div>
+                <Button
+                  type="primary"
+                  onClick={() => {
+                    setSchemaValidationModalOpen(false);
+                    setSchemaValidationData(null);
+                    setSchemaStatus('success');
+                  }}
+                >
+                  Close
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </Modal>
