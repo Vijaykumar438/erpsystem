@@ -1,0 +1,428 @@
+@startuml ERP_Bottle_Assembly_System
+
+' Title and Styling
+title ERP Bottle Assembly Simulation System - Complete UML Class Diagram
+skinparam classAttributeIconSize 0
+skinparam classFontSize 11
+skinparam packageStyle rectangle
+
+' Color scheme
+skinparam class {
+    BackgroundColor<<Order>> LightBlue
+    BackgroundColor<<Production>> LightGreen
+    BackgroundColor<<Material>> Wheat
+    BackgroundColor<<Quality>> LightPink
+    BackgroundColor<<Monitoring>> LightYellow
+    BackgroundColor<<Master>> LightCyan
+}
+
+package "User Management" {
+    class User <<Master>> {
+        - UserID : VARCHAR(50) {PK}
+        - Username : VARCHAR(100)
+        - Password : VARCHAR(255)
+        - Role : VARCHAR(50)
+        - TwoFactorEnabled : BOOLEAN
+        - SessionID : VARCHAR(100)
+        - LoginTime : DATETIME
+        - LastLogin : DATETIME
+        --
+        + login() : Boolean
+        + logout() : void
+        + validateCredentials() : Boolean
+    }
+}
+
+package "Order Management" <<Order>> {
+    class CustomerOrder {
+        - CustomerOrderID : INT {PK}
+        - OrderDate : DATE
+        - DeliveryDate : DATE
+        - ProductCode : VARCHAR(50) {FK}
+        - OrderedQty : INT
+        - OrderStatus : VARCHAR(50)
+        --
+        + createOrder() : void
+        + updateStatus() : void
+        + forwardToSalesOrder() : void
+    }
+
+    class SalesOrder {
+        - SalesOrderID : VARCHAR(50) {PK}
+        - CustomerOrderID : INT {FK}
+        - ProductCode : VARCHAR(50) {FK}
+        - Quantity : INT
+        - ManufacturingPlant : VARCHAR(100)
+        - DueDate : DATE
+        - Status : VARCHAR(50)
+        - ApprovedBy : VARCHAR(100)
+        - ApprovalDate : DATETIME
+        --
+        + releaseOrder() : void
+        + checkMaterialAvailability() : Boolean
+        + createProductionOrder() : void
+    }
+}
+
+package "Production Management" <<Production>> {
+    class ProductionOrder {
+        - ProductionOrderID : VARCHAR(50) {PK}
+        - SalesOrderID : VARCHAR(50) {FK}
+        - ProductCode : VARCHAR(50) {FK}
+        - PlannedQty : INT
+        - ProducedQty : INT
+        - TACTTime : INT
+        - StartDate : DATETIME
+        - EndDate : DATETIME
+        - ProductionOrderStatus : VARCHAR(50)
+        - ShiftID : VARCHAR(50)
+        - OperatorName : VARCHAR(100)
+        --
+        + startProduction() : void
+        + updateProducedQty() : void
+        + completeProduction() : void
+        + calculateMaterialNeeds() : void
+    }
+
+    class Operation {
+        - OperationID : VARCHAR(50) {PK}
+        - ProductionOrderID : VARCHAR(50) {FK}
+        - StationID : VARCHAR(50)
+        - OperatorName : VARCHAR(100)
+        - StartTime : DATETIME
+        - EndTime : DATETIME
+        - PlannedCycleTime : INT
+        - ActualCycleTime : INT
+        - Status : VARCHAR(50)
+        - DowntimeMinutes : INT
+        --
+        + recordOperation() : void
+        + calculateCycleTime() : void
+        + trackDowntime() : void
+    }
+}
+
+package "Material Management" <<Material>> {
+    class Recipe {
+        - RecipeID : VARCHAR(50) {PK}
+        - ProductCode : VARCHAR(50)
+        - ProductDescription : VARCHAR(255)
+        - ComponentMaterialCode : VARCHAR(50) {FK}
+        - ComponentDescription : VARCHAR(255)
+        - QuantityPerUnit : DECIMAL(10,3)
+        - EffectiveDate : DATE
+        - ExpiryDate : DATE
+        - IsActive : BOOLEAN
+        - CreatedBy : VARCHAR(100)
+        - CreatedDate : DATETIME
+        - TotalComponents : INT
+        --
+        + createRecipe() : void
+        + updateRecipe() : void
+        + validateCompleteness() : Boolean
+        + getComponents() : List
+    }
+
+    class MaterialOrder {
+        - MaterialOrderID : VARCHAR(50) {PK}
+        - ProductionOrderID : VARCHAR(50) {FK}
+        - MaterialCode : VARCHAR(50) {FK}
+        - MaterialName : VARCHAR(255)
+        - UnitOfMeasure : VARCHAR(20)
+        - QuantityRequired : INT
+        - QuantityIssued : INT
+        - ShortageFlag : BOOLEAN
+        - IssueDate : DATETIME
+        - IssuedBy : VARCHAR(100)
+        - MaterialOrderStatus : VARCHAR(50)
+        --
+        + calculateRequiredQty() : INT
+        + checkShortage() : Boolean
+        + issueMaterial() : void
+        + updateInventory() : void
+    }
+
+    class Inventory {
+        - MaterialCode : VARCHAR(50) {PK}
+        - MaterialDescription : VARCHAR(255)
+        - Category : VARCHAR(100)
+        - AvailableQty : INT
+        - ReorderLevel : INT
+        - MaxStockLevel : INT
+        - UnitOfMeasure : VARCHAR(20)
+        - ConsumptionRate : DECIMAL(10,2)
+        - LowStockFlag : BOOLEAN
+        - ShortageQty : INT
+        - SuggestedOrderQty : INT
+        - LastUpdated : DATETIME
+        - UpdatedBy : VARCHAR(100)
+        --
+        + addMaterial() : void
+        + updateStock() : void
+        + checkReorderLevel() : Boolean
+        + calculateConsumptionRate() : Decimal
+        + generateReorderAlert() : void
+        + viewLowStockItems() : List
+    }
+}
+
+package "Quality Management" <<Quality>> {
+    class QualityInspection {
+        - InspectionID : VARCHAR(50) {PK}
+        - ProductionOrderID : VARCHAR(50) {FK}
+        - BottleID : VARCHAR(50)
+        - InspectorName : VARCHAR(100)
+        - InspectionDate : DATETIME
+        - CapTightness : VARCHAR(50)
+        - BallCount : INT
+        - BallColorMatch : BOOLEAN
+        - LeakTest : VARCHAR(50)
+        - VisualDefects : VARCHAR(255)
+        - InspectionResult : VARCHAR(50)
+        - RejectionReason : VARCHAR(255)
+        - ApprovedForShipping : BOOLEAN
+        --
+        + performInspection() : void
+        + recordResults() : void
+        + approveReject() : void
+        + updateTraceability() : void
+    }
+
+    class SPCMonitoring {
+        - SPCID : VARCHAR(50) {PK}
+        - ProductionOrderID : VARCHAR(50) {FK}
+        - CharacteristicName : VARCHAR(100)
+        - MeasuredValue : DECIMAL(10,3)
+        - UCL : DECIMAL(10,3)
+        - LCL : DECIMAL(10,3)
+        - Target : DECIMAL(10,3)
+        - MeasurementTime : DATETIME
+        - OutOfControl : BOOLEAN
+        - ControlChartType : VARCHAR(50)
+        --
+        + recordMeasurement() : void
+        + checkControlLimits() : Boolean
+        + generateChart() : void
+        + triggerAlert() : void
+    }
+}
+
+package "Monitoring & Analytics" <<Monitoring>> {
+    class OEEDashboard {
+        - OEEID : VARCHAR(50) {PK}
+        - ProductionOrderID : VARCHAR(50) {FK}
+        - ShiftID : VARCHAR(50)
+        - PlannedProductionTime : INT
+        - ActualRuntime : INT
+        - Downtime : INT
+        - PlannedOutput : INT
+        - ActualOutput : INT
+        - GoodOutput : INT
+        - RejectedQty : INT
+        - Availability : DECIMAL(5,2)
+        - Performance : DECIMAL(5,2)
+        - Quality : DECIMAL(5,2)
+        - OEE : DECIMAL(5,2)
+        --
+        + calculateAvailability() : Decimal
+        + calculatePerformance() : Decimal
+        + calculateQuality() : Decimal
+        + calculateOEE() : Decimal
+        + displayRealtime() : void
+    }
+
+    class Traceability {
+        - TraceabilityID : VARCHAR(50) {PK}
+        - BottleID : VARCHAR(50) {UK}
+        - ProductionOrderID : VARCHAR(50) {FK}
+        - ProductCode : VARCHAR(50)
+        - MaterialsUsed : TEXT
+        - ProductionDate : DATE
+        - ShiftID : VARCHAR(50)
+        - OperatorName : VARCHAR(100)
+        - StationID : VARCHAR(50)
+        - QualityStatus : VARCHAR(50)
+        - InspectionID : VARCHAR(50) {FK}
+        - ShippingStatus : VARCHAR(50)
+        - ShipmentDate : DATE
+        - TraceabilityStatus : VARCHAR(50)
+        --
+        + recordBottleProduction() : void
+        + linkMaterials() : void
+        + linkQualityResults() : void
+        + trackShipment() : void
+        + generateTraceReport() : String
+    }
+
+    class Dashboard {
+        - DashboardID : VARCHAR(50) {PK}
+        - UserID : VARCHAR(50) {FK}
+        - TotalOrders : INT
+        - OrdersInProgress : INT
+        - OrdersCompleted : INT
+        - ProductionTarget : INT
+        - ProductionActual : INT
+        - RejectionRate : DECIMAL(5,2)
+        - InventoryAlerts : INT
+        - OEELive : DECIMAL(5,2)
+        - ShiftStatus : VARCHAR(50)
+        - LastRefresh : DATETIME
+        --
+        + refreshKPIs() : void
+        + displayAlerts() : void
+        + showLiveProduction() : void
+    }
+}
+
+package "Logistics" {
+    class Shipping {
+        - ShipmentID : VARCHAR(50) {PK}
+        - SalesOrderID : VARCHAR(50) {FK}
+        - CustomerOrderID : INT {FK}
+        - ProductCode : VARCHAR(50)
+        - QuantityShipped : INT
+        - DispatchDate : DATE
+        - ExpectedDeliveryDate : DATE
+        - ShippingStatus : VARCHAR(50)
+        - BottleIDsShipped : TEXT
+        - Remarks : VARCHAR(500)
+        --
+        + createShipment() : void
+        + updateTraceability() : void
+        + recordDispatch() : void
+    }
+}
+
+package "Maintenance & Support" {
+    class PreventiveMaintenance {
+        - MaintenanceID : VARCHAR(50) {PK}
+        - EquipmentID : VARCHAR(50)
+        - EquipmentName : VARCHAR(255)
+        - MaintenanceType : VARCHAR(50)
+        - PlannedStartDate : DATETIME
+        - PlannedEndDate : DATETIME
+        - ActualStartDate : DATETIME
+        - ActualEndDate : DATETIME
+        - PerformedBy : VARCHAR(100)
+        - Status : VARCHAR(50)
+        - DowntimeImpact : INT
+        --
+        + scheduleMaintenance() : void
+        + blockProduction() : void
+        + recordCompletion() : void
+    }
+
+    class SOP {
+        - SOPID : VARCHAR(50) {PK}
+        - SOPName : VARCHAR(255)
+        - Category : VARCHAR(100)
+        - Version : VARCHAR(20)
+        - UploadedBy : VARCHAR(100)
+        - UploadDate : DATE
+        - FilePath : VARCHAR(500)
+        - IsActive : BOOLEAN
+        --
+        + uploadSOP() : void
+        + viewSOP() : void
+        + updateVersion() : void
+    }
+}
+
+package "SCADA Integration" {
+    class SCADAData {
+        - TagName : VARCHAR(100) {PK}
+        - ProductionOrderID : VARCHAR(50) {FK}
+        - StationID : VARCHAR(50)
+        - TagValue : DECIMAL(10,3)
+        - Timestamp : DATETIME
+        - DataType : VARCHAR(50)
+        --
+        + readTag() : Decimal
+        + writeTag() : void
+        + updateProduction() : void
+    }
+}
+
+' ============== RELATIONSHIPS ==============
+
+' Order Flow
+CustomerOrder "1" --> "1" SalesOrder : "generates"
+SalesOrder "1" --> "1" ProductionOrder : "creates"
+
+' Production to Materials
+ProductionOrder "1" --> "1..*" MaterialOrder : "triggers"
+ProductionOrder "1" --> "1..*" Operation : "executes"
+
+' Recipe drives Material Calculation
+Recipe "1" --> "0..*" MaterialOrder : "defines quantities"
+Recipe "*" --> "1" Inventory : "uses materials"
+
+' Material Management
+MaterialOrder "*" --> "1" Inventory : "issues from"
+
+' Quality Control
+ProductionOrder "1" --> "0..*" QualityInspection : "inspected by"
+ProductionOrder "1" --> "0..*" SPCMonitoring : "monitored by"
+
+' Traceability Links
+ProductionOrder "1" --> "1..*" Traceability : "tracks bottles"
+QualityInspection "1" --> "1" Traceability : "records results"
+Shipping "1" --> "0..*" Traceability : "updates status"
+
+' OEE Monitoring
+ProductionOrder "1" --> "1" OEEDashboard : "measured by"
+Operation "*" --> "1" OEEDashboard : "contributes to"
+SCADAData "*" --> "1" ProductionOrder : "feeds data to"
+
+' Shipping
+SalesOrder "1" --> "0..*" Shipping : "shipped via"
+
+' Dashboard
+User "1" --> "1" Dashboard : "views"
+
+' Maintenance
+PreventiveMaintenance "*" --> "1" Operation : "blocks"
+
+' User Access
+User "1" --> "0..*" CustomerOrder : "creates"
+User "1" --> "0..*" ProductionOrder : "manages"
+User "1" --> "0..*" QualityInspection : "performs"
+
+' Notes
+note right of Recipe
+  **Recipe** is the core master data
+  that defines material requirements
+  for each product variant.
+  
+  Example:
+  BALL-ORG-01 requires:
+  - 1 BTL-EMPTY
+  - 10 BALL-ORANGE
+  - 1 CAP-STD
+end note
+
+note right of MaterialOrder
+  **Material Order** auto-calculates
+  quantities by multiplying:
+  PlannedQty × Recipe.QuantityPerUnit
+  
+  No redundant stock fields -
+  all stock data lives in Inventory
+end note
+
+note right of Inventory
+  **Inventory** is the single source
+  of truth for stock levels.
+  
+  Includes reorder management:
+  - LowStockFlag
+  - SuggestedOrderQty
+  - ConsumptionRate tracking
+end note
+
+note bottom of Traceability
+  Complete bottle lifecycle tracking
+  from raw materials through shipping
+end note
+
+@enduml
