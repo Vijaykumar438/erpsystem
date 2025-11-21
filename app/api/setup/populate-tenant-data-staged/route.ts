@@ -7,10 +7,6 @@ import { getProgress, setProgress } from '@/lib/utils/populate-progress-store';
 import { STAGES } from '@/lib/utils/populate-stages';
 import mysql from 'mysql2/promise';
 
-// Re-export STAGES for backward compatibility
-export { STAGES } from '@/lib/utils/populate-stages';
-export type { StageId, Stage } from '@/lib/utils/populate-stages';
-
 const STAGES_LIST = STAGES;
 
 // GET: Get stage information and estimates
