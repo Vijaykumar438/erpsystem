@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, requireRole } from '@/lib/utils/auth-middleware';
-import { getProgress, clearProgress, STAGES } from '../populate-tenant-data-staged/route';
+import { getProgress, clearProgress } from '@/lib/utils/populate-progress-store';
+import { STAGES } from '@/lib/utils/populate-stages';
 
 // GET: Get progress for all stages of a tenant
 export async function GET(request: NextRequest) {

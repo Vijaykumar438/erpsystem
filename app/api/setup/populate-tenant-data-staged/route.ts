@@ -3,144 +3,15 @@ import { authenticate, unauthorizedResponse, requireRole } from '@/lib/utils/aut
 import { getTenantDbConfig } from '@/lib/db/db';
 import { saasDb } from '@/lib/db/saas-db';
 import { TenantDataGenerator } from '@/lib/data/generators/tenant-data-generator';
+import { getProgress, setProgress } from '@/lib/utils/populate-progress-store';
+import { STAGES } from '@/lib/utils/populate-stages';
 import mysql from 'mysql2/promise';
 
-// In-memory progress store (in production, use Redis or database)
-const progressStore = new Map<string, any>();
+// Re-export STAGES for backward compatibility
+export { STAGES } from '@/lib/utils/populate-stages';
+export type { StageId, Stage } from '@/lib/utils/populate-stages';
 
-export type StageId = 
-  | 'users'
-  | 'products_materials'
-  | 'bom'
-  | 'customer_orders'
-  | 'sales_orders'
-  | 'production_orders'
-  | 'material_orders'
-  | 'quality_inspections'
-  | 'shipping_schedules'
-  | 'oee_records'
-  | 'spc_records'
-  | 'operations'
-  | 'traceability'
-  | 'maintenance'
-  | 'sops';
-
-export interface Stage {
-  id: StageId;
-  name: string;
-  description: string;
-  estimatedTime: number; // in seconds
-  estimatedCount: { min: number; max: number };
-  dependencies?: StageId[];
-}
-
-export const STAGES: Stage[] = [
-  {
-    id: 'users',
-    name: 'Users',
-    description: 'Generate tenant users (admin, operators, viewers)',
-    estimatedTime: 2,
-    estimatedCount: { min: 5, max: 5 },
-  },
-  {
-    id: 'products_materials',
-    name: 'Products & Materials',
-    description: 'Generate products and raw materials',
-    estimatedTime: 5,
-    estimatedCount: { min: 23, max: 32 }, // 8-12 products + 15-20 materials
-  },
-  {
-    id: 'bom',
-    name: 'Bill of Materials',
-    description: 'Generate BOM relationships',
-    estimatedTime: 3,
-    estimatedCount: { min: 16, max: 48 }, // 2-4 materials per product
-  },
-  {
-    id: 'customer_orders',
-    name: 'Customer Orders',
-    description: 'Generate customer orders (6 months of data)',
-    estimatedTime: 8,
-    estimatedCount: { min: 60, max: 80 },
-  },
-  {
-    id: 'sales_orders',
-    name: 'Sales Orders',
-    description: 'Generate sales orders linked to customer orders',
-    estimatedTime: 7,
-    estimatedCount: { min: 50, max: 70 },
-  },
-  {
-    id: 'production_orders',
-    name: 'Production Orders',
-    description: 'Generate production orders linked to sales orders',
-    estimatedTime: 10,
-    estimatedCount: { min: 45, max: 65 },
-  },
-  {
-    id: 'material_orders',
-    name: 'Material Orders',
-    description: 'Generate material orders from BOM',
-    estimatedTime: 12,
-    estimatedCount: { min: 90, max: 130 },
-  },
-  {
-    id: 'quality_inspections',
-    name: 'Quality Inspections',
-    description: 'Generate quality inspection records',
-    estimatedTime: 8,
-    estimatedCount: { min: 40, max: 60 },
-  },
-  {
-    id: 'shipping_schedules',
-    name: 'Shipping Schedules',
-    description: 'Generate shipping and delivery schedules',
-    estimatedTime: 6,
-    estimatedCount: { min: 35, max: 50 },
-  },
-  {
-    id: 'oee_records',
-    name: 'OEE Records',
-    description: 'Generate Overall Equipment Effectiveness records',
-    estimatedTime: 5,
-    estimatedCount: { min: 50, max: 70 },
-  },
-  {
-    id: 'spc_records',
-    name: 'SPC Records',
-    description: 'Generate Statistical Process Control records',
-    estimatedTime: 7,
-    estimatedCount: { min: 100, max: 150 },
-  },
-  {
-    id: 'operations',
-    name: 'Operations',
-    description: 'Generate production operations tracking records',
-    estimatedTime: 6,
-    estimatedCount: { min: 60, max: 80 },
-  },
-  {
-    id: 'traceability',
-    name: 'Bottle Traceability',
-    description: 'Generate bottle traceability records',
-    estimatedTime: 15,
-    estimatedCount: { min: 500, max: 800 },
-  },
-  {
-    id: 'maintenance',
-    name: 'Maintenance',
-    description: 'Generate maintenance records',
-    estimatedTime: 4,
-    estimatedCount: { min: 15, max: 25 },
-  },
-  {
-    id: 'sops',
-    name: 'SOP Library',
-    description: 'Generate Standard Operating Procedures',
-    estimatedTime: 3,
-    estimatedCount: { min: 10, max: 15 },
-  },
-];
+const STAGES_LIST = STAGES;
 
 // GET: Get stage information and estimates
 export async function GET(request: NextRequest) {
@@ -166,17 +37,17 @@ export async function GET(request: NextRequest) {
     }
 
     // Calculate total estimates
-    const totalEstimatedTime = STAGES.reduce((sum, stage) => sum + stage.estimatedTime, 0);
+    const totalEstimatedTime = STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedTime, 0);
     const totalEstimatedCount = {
-      min: STAGES.reduce((sum, stage) => sum + stage.estimatedCount.min, 0),
-      max: STAGES.reduce((sum, stage) => sum + stage.estimatedCount.max, 0),
+      min: STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedCount.min, 0),
+      max: STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedCount.max, 0),
     };
 
     return NextResponse.json({
       success: true,
-      stages: STAGES,
+      stages: STAGES_LIST,
       estimates: {
-        totalStages: STAGES.length,
+        totalStages: STAGES_LIST.length,
         totalEstimatedTime,
         totalEstimatedCount,
         estimatedTimeFormatted: `${Math.floor(totalEstimatedTime / 60)}m ${totalEstimatedTime % 60}s`,
@@ -253,7 +124,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Execute specific stage
-    const stage = STAGES.find(s => s.id === stageId);
+    const stage = STAGES_LIST.find(s => s.id === stageId);
     if (!stage) {
       return NextResponse.json({
         success: false,
@@ -261,12 +132,11 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    const progressKey = `${tenantId}_${stageId}`;
     let result: any = {};
 
     try {
       // Check if stage is already in progress (prevent concurrent execution)
-      const existingProgress = progressStore.get(progressKey);
+      const existingProgress = getProgress(tenantId, stageId);
       if (existingProgress?.status === 'in_progress') {
         return NextResponse.json({
           success: false,
@@ -277,7 +147,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Update progress to in_progress
-      progressStore.set(progressKey, {
+      setProgress(tenantId, stageId, {
         stageId,
         status: 'in_progress',
         startTime: new Date().toISOString(),
@@ -336,10 +206,11 @@ export async function POST(request: NextRequest) {
       }
 
       // Update progress to completed
-      progressStore.set(progressKey, {
+      const currentProgress = getProgress(tenantId, stageId);
+      setProgress(tenantId, stageId, {
         stageId,
         status: 'completed',
-        startTime: progressStore.get(progressKey)?.startTime,
+        startTime: currentProgress?.startTime || new Date().toISOString(),
         endTime: new Date().toISOString(),
         result,
       });
@@ -353,10 +224,11 @@ export async function POST(request: NextRequest) {
       });
     } catch (error: any) {
       // Update progress to failed
-      progressStore.set(progressKey, {
+      const currentProgress = getProgress(tenantId, stageId);
+      setProgress(tenantId, stageId, {
         stageId,
         status: 'failed',
-        startTime: progressStore.get(progressKey)?.startTime,
+        startTime: currentProgress?.startTime || new Date().toISOString(),
         endTime: new Date().toISOString(),
         error: error.message || 'Stage execution failed',
       });
@@ -379,21 +251,5 @@ export async function POST(request: NextRequest) {
   } finally {
     if (connection) await connection.end();
   }
-}
-
-// Helper functions for progress tracking
-export function getProgress(tenantId: string, stageId: string) {
-  const progressKey = `${tenantId}_${stageId}`;
-  return progressStore.get(progressKey) || null;
-}
-
-export function clearProgress(tenantId: string) {
-  const keysToDelete: string[] = [];
-  for (const key of Array.from(progressStore.keys())) {
-    if (key.startsWith(`${tenantId}_`)) {
-      keysToDelete.push(key);
-    }
-  }
-  keysToDelete.forEach(key => progressStore.delete(key));
 }
 
