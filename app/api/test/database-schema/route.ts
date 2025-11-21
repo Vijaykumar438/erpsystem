@@ -104,11 +104,8 @@ const REQUIRED_TABLES_SCHEMA = {
     'tag_name', 'production_order_id', 'station_id', 'tag_value',
     'timestamp', 'data_type'
   ],
-  dashboard: [
-    'dashboard_id', 'user_id', 'total_orders', 'orders_in_progress',
-    'orders_completed', 'production_target', 'production_actual',
-    'rejection_rate', 'inventory_alerts', 'oee_live', 'shift_status', 'last_refresh'
-  ],
+  // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
+  // This ensures real-time accuracy and eliminates cache invalidation complexity
 };
 
 // Test database schema - verify all tables and columns exist

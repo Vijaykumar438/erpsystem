@@ -18,6 +18,7 @@ import { MaintenanceGenerator } from './maintenance-generator';
 import { SOPGenerator } from './sop-generator';
 import { TraceabilityGenerator } from './traceability-generator';
 import { UserGenerator } from './user-generator';
+import { saasDb } from '@/lib/db/saas-db';
 
 export interface GenerationResult {
   products: number;
@@ -42,7 +43,7 @@ export interface GenerationResult {
 export class TenantDataGenerator {
   private connection: mysql.Connection;
   private tenantId: string;
-  private generators: {
+  public generators: {
     products: ProductGenerator;
     materials: MaterialGenerator;
     bom: BOMGenerator;
@@ -58,7 +59,7 @@ export class TenantDataGenerator {
     maintenance: MaintenanceGenerator;
     sops: SOPGenerator;
     traceability: TraceabilityGenerator;
-    users: UserGenerator;
+    users: UserGenerator; // Note: UserGenerator now uses SAAS database, not tenant connection
   };
 
   constructor(connection: mysql.Connection, tenantId: string) {
@@ -82,7 +83,7 @@ export class TenantDataGenerator {
       maintenance: new MaintenanceGenerator(connection, tenantId),
       sops: new SOPGenerator(connection, tenantId),
       traceability: new TraceabilityGenerator(connection, tenantId),
-      users: new UserGenerator(connection, tenantId),
+      users: new UserGenerator(tenantId), // UserGenerator doesn't need tenant DB connection
     };
   }
 
@@ -108,7 +109,7 @@ export class TenantDataGenerator {
       'maintenance',
       'sop_library',
       'delivery_locations',
-      'dashboard',
+      // Note: dashboard table removed - KPIs calculated on-the-fly
       'scada_data',
     ];
 

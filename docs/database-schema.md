@@ -666,29 +666,7 @@ The system uses a **multi-tenant architecture** with two separate databases:
 
 ---
 
-### Table: `dashboard`
-
-**Purpose:** KPI and dashboard configuration storage.
-
-**Primary Key:** `dashboard_id` (VARCHAR(50))
-
-| Column Name | Data Type | Constraints | Default | Description |
-|------------|-----------|------------|---------|-------------|
-| dashboard_id | VARCHAR(50) | PRIMARY KEY | - | Unique dashboard identifier |
-| user_id | VARCHAR(50) | NULL | - | Reference to user |
-| total_orders | INT | NULL | - | Total orders count |
-| orders_in_progress | INT | NULL | - | Orders in progress count |
-| orders_completed | INT | NULL | - | Orders completed count |
-| production_target | INT | NULL | - | Production target |
-| production_actual | INT | NULL | - | Production actual |
-| rejection_rate | DECIMAL(5,2) | NULL | - | Rejection rate percentage |
-| inventory_alerts | INT | NULL | - | Inventory alerts count |
-| oee_live | DECIMAL(5,2) | NULL | - | Live OEE percentage |
-| shift_status | VARCHAR(50) | NULL | - | Shift status |
-| last_refresh | DATETIME | NULL | - | Last refresh timestamp |
-
-**Notes:**
-- Stores aggregated KPI data for dashboard display
+**Note on Dashboard:** The `dashboard` table has been removed. KPIs are now calculated on-the-fly from source tables (customer_orders, production_orders, inventory, oee) to ensure real-time accuracy and eliminate cache invalidation complexity.
 - Can be user-specific or global
 
 ---

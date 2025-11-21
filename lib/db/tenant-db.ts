@@ -407,25 +407,10 @@ export async function initTenantDatabase(config: TenantConfig) {
       )
     `);
 
-    // Dashboard (KPI and dashboard configuration storage)
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS dashboard (
-        dashboard_id VARCHAR(50) PRIMARY KEY,
-        user_id VARCHAR(50),
-        total_orders INT,
-        orders_in_progress INT,
-        orders_completed INT,
-        production_target INT,
-        production_actual INT,
-        rejection_rate DECIMAL(5,2),
-        inventory_alerts INT,
-        oee_live DECIMAL(5,2),
-        shift_status VARCHAR(50),
-        last_refresh DATETIME
-      )
-    `);
+    // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
+    // This ensures real-time accuracy and eliminates cache invalidation complexity
 
-    console.log('✅ Tenant database schema initialized - ALL 19 tables created');
+    console.log('✅ Tenant database schema initialized - ALL 18 tables created');
     return true;
   } catch (error) {
     console.error('Failed to initialize tenant database:', error);

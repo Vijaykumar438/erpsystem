@@ -101,11 +101,8 @@ export const REQUIRED_TABLES_SCHEMA: Record<string, string[]> = {
     'tag_name', 'production_order_id', 'station_id', 'tag_value',
     'timestamp', 'data_type'
   ],
-  dashboard: [
-    'dashboard_id', 'user_id', 'total_orders', 'orders_in_progress',
-    'orders_completed', 'production_target', 'production_actual',
-    'rejection_rate', 'inventory_alerts', 'oee_live', 'shift_status', 'last_refresh'
-  ],
+  // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
+  // This ensures real-time accuracy and eliminates cache invalidation complexity
 };
 
 // Column type mappings for ALTER TABLE statements
@@ -407,19 +404,7 @@ export const COLUMN_TYPE_MAPPINGS: Record<string, Record<string, string>> = {
     timestamp: 'DATETIME',
     data_type: 'VARCHAR(50)',
   },
-  dashboard: {
-    dashboard_id: 'VARCHAR(50)',
-    user_id: 'VARCHAR(50)',
-    total_orders: 'INT',
-    orders_in_progress: 'INT',
-    orders_completed: 'INT',
-    production_target: 'INT',
-    production_actual: 'INT',
-    rejection_rate: 'DECIMAL(5,2)',
-    inventory_alerts: 'INT',
-    oee_live: 'DECIMAL(5,2)',
-    shift_status: 'VARCHAR(50)',
-    last_refresh: 'DATETIME',
-  },
+  // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
+  // This ensures real-time accuracy and eliminates cache invalidation complexity
 };
 

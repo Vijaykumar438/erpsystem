@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Dropdown, notification } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Dropdown, notification, Checkbox, Progress } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -16,6 +16,10 @@ import {
   DatabaseOutlined,
   CheckCircleOutlined,
   SafetyOutlined,
+  CheckCircleFilled,
+  CloseCircleFilled,
+  LoadingOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons';
 import { Tenant } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
@@ -46,6 +50,14 @@ export default function TenantManagementPage() {
   const [updatingSchema, setUpdatingSchema] = useState(false);
   const [executionProgress, setExecutionProgress] = useState<any>(null);
   const [progressPolling, setProgressPolling] = useState<NodeJS.Timeout | null>(null);
+  const [populateModalOpen, setPopulateModalOpen] = useState(false);
+  const [populateProgressModalOpen, setPopulateProgressModalOpen] = useState(false);
+  const [selectedStages, setSelectedStages] = useState<string[]>([]);
+  const [stageEstimates, setStageEstimates] = useState<any>(null);
+  const [populateProgress, setPopulateProgress] = useState<any>(null);
+  const [populatePolling, setPopulatePolling] = useState<NodeJS.Timeout | null>(null);
+  const [currentPopulatingTenant, setCurrentPopulatingTenant] = useState<Tenant | null>(null);
+  const [isExecutingStages, setIsExecutingStages] = useState(false);
   const [form] = Form.useForm();
   const { session } = useAuthStore();
   const { isTutorialMode } = useTutorialStore();
@@ -64,8 +76,38 @@ export default function TenantManagementPage() {
       if (progressPolling) {
         clearInterval(progressPolling);
       }
+      if (populatePolling) {
+        clearInterval(populatePolling);
+      }
     };
-  }, [progressPolling]);
+  }, [progressPolling, populatePolling]);
+
+  // Start polling when progress modal opens
+  useEffect(() => {
+    let pollInterval: NodeJS.Timeout | null = null;
+    
+    if (populateProgressModalOpen && currentPopulatingTenant) {
+      // Start polling immediately
+      pollInterval = setInterval(async () => {
+        // Only poll if modal is still open and tenant is still set
+        if (populateProgressModalOpen && currentPopulatingTenant) {
+          await fetchPopulateProgress();
+        }
+      }, 1000);
+      setPopulatePolling(pollInterval);
+    }
+
+    return () => {
+      if (pollInterval) {
+        clearInterval(pollInterval);
+      }
+      // Also clear the state if it matches
+      if (populatePolling === pollInterval) {
+        setPopulatePolling(null);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [populateProgressModalOpen, currentPopulatingTenant]);
 
   const fetchTenants = async () => {
     setLoading(true);
@@ -368,95 +410,8 @@ export default function TenantManagementPage() {
       return;
     }
 
-    setSeedingData(true);
-    setSeedStatus('idle');
-
-    try {
-      const response = await api.post('/api/setup/seed-tenant-data', {
-        tenantId: editingTenant.tenantId,
-      });
-
-      const data = await response.json();
-      
-      if (data.success) {
-        setSeedStatus('success');
-        
-        // Check if there are any errors during seeding
-        const seeded = data.seeded || {};
-        const productsCount = seeded.products || 0;
-        const inventoryCount = seeded.inventory || 0;
-        const errors = seeded.errors || [];
-        
-        if (errors.length > 0) {
-          // Partial success with errors
-          const errorList = errors.map((error: string, index: number) => (
-            <div key={index} style={{ padding: '4px 0', borderBottom: index < errors.length - 1 ? '1px solid #f0f0f0' : 'none' }}>
-              <div style={{ fontSize: '12px', color: '#ff4d4f' }}>{error}</div>
-            </div>
-          ));
-
-          notification.warning({
-            message: 'Data Seeding Completed with Errors',
-            description: (
-              <div>
-                <div style={{ marginBottom: '12px', color: '#262626' }}>
-                  Seeding completed, but some items failed to seed.
-                </div>
-                <div style={{ marginBottom: '12px', fontSize: '12px', color: '#8c8c8c' }}>
-                  <strong>Successfully Seeded:</strong>
-                </div>
-                <div style={{ marginBottom: '12px', fontSize: '13px', color: '#52c41a' }}>
-                  ✓ Products: {productsCount}<br />
-                  ✓ Inventory Items: {inventoryCount}
-                </div>
-                <div style={{ padding: '8px', backgroundColor: '#fff7e6', borderRadius: '4px', border: '1px solid #ffe58f' }}>
-                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Errors ({errors.length}):</div>
-                  <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
-                    {errorList}
-                  </div>
-                </div>
-                <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
-                  Some items may already exist or have validation errors. Please review the errors above.
-                </div>
-              </div>
-            ),
-            placement: 'topRight',
-            duration: 0, // Don't auto-close
-            style: {
-              width: 500,
-            },
-          });
-        } else {
-          // Complete success
-          message.success(`✅ Seeded ${productsCount} products and ${inventoryCount} inventory items!`);
-        }
-      } else {
-        setSeedStatus('failed');
-        notification.error({
-          message: 'Data Seeding Failed',
-          description: (
-            <div>
-              <div style={{ marginBottom: '12px', color: '#262626' }}>
-                {data.message || 'Failed to seed tenant data'}
-              </div>
-              <div style={{ fontSize: '12px', color: '#8c8c8c' }}>
-                Please check database connection and permissions, then try again.
-              </div>
-            </div>
-          ),
-          placement: 'topRight',
-          duration: 0, // Don't auto-close
-          style: {
-            width: 500,
-          },
-        });
-      }
-    } catch (error) {
-      setSeedStatus('failed');
-      message.error('Failed to seed data');
-    } finally {
-      setSeedingData(false);
-    }
+    // Use the same populate DB flow
+    handlePopulateTenantData(editingTenant);
   };
 
   const handleEdit = (tenant: Tenant) => {
@@ -578,56 +533,240 @@ export default function TenantManagementPage() {
       return;
     }
 
-    Modal.confirm({
-      title: 'Populate Tenant Data',
-      width: 600,
-      content: (
-        <div className="space-y-3">
-          <p>This will generate comprehensive test data for <strong>{tenant.tenantName}</strong> including:</p>
-          <ul className="list-disc list-inside space-y-1 text-sm">
-            <li>Products, Materials, and BOM</li>
-            <li>Customer Orders, Sales Orders, Production Orders</li>
-            <li>Material Orders, Quality Inspections, Shipping</li>
-            <li>OEE, SPC, Operations, Maintenance, SOPs</li>
-            <li>Bottle Traceability and Audit Logs</li>
-          </ul>
-          <p className="text-sm text-gray-600 mt-3">
-            <strong>Note:</strong> This will generate 6 months of backdated data. The process may take a few minutes.
-          </p>
-        </div>
-      ),
-      okText: 'Yes, Populate Data',
-      okType: 'primary',
-      cancelText: 'Cancel',
-      onOk: async () => {
-        setPopulatingData(true);
-        setPopulateStatus('idle');
-        setPopulateResult(null);
+    setCurrentPopulatingTenant(tenant);
+
+    // Fetch stage information and estimates
+    try {
+      const response = await api.get(`/api/setup/populate-tenant-data-staged?tenantId=${tenant.tenantId}`);
+      const data = await response.json();
+      
+      if (data.success) {
+        setStageEstimates(data);
+        // Select all stages by default
+        setSelectedStages(data.stages.map((s: any) => s.id));
+        setPopulateModalOpen(true);
+      } else {
+        message.error('Failed to load stage information');
+      }
+    } catch (error) {
+      message.error('Failed to load stage information');
+    }
+  };
+
+  const handleStartPopulation = async () => {
+    if (!currentPopulatingTenant?.tenantId || selectedStages.length === 0) {
+      message.warning('Please select at least one stage');
+      return;
+    }
+
+    setPopulateModalOpen(false);
+    setPopulateProgressModalOpen(true);
+    setPopulatingData(true);
+    setPopulateStatus('idle');
+
+    // Clear previous progress
+    try {
+      await api.delete(`/api/setup/populate-tenant-data-progress?tenantId=${currentPopulatingTenant.tenantId}`);
+    } catch (error) {
+      console.warn('Failed to clear previous progress');
+    }
+
+    // Initial progress fetch
+    await fetchPopulateProgress();
+
+    // Start executing stages (this will set up polling)
+    executeStages(selectedStages, false);
+  };
+
+  const executeStages = async (stagesToExecute: string[], resumeMode: boolean = false) => {
+    if (!currentPopulatingTenant?.tenantId) {
+      setPopulatingData(false);
+      setIsExecutingStages(false);
+      return;
+    }
+
+    // Prevent concurrent executions
+    if (isExecutingStages) {
+      message.warning('Population is already in progress');
+      return;
+    }
+
+    setIsExecutingStages(true);
+
+    try {
+      // Get current progress to determine what to execute
+      await fetchPopulateProgress();
+      
+      // Determine which stages to actually execute
+      let stagesToRun = stagesToExecute;
+      if (resumeMode) {
+        // When resuming, only execute pending or failed stages from the selected list
+        const currentProgress = populateProgress;
+        if (currentProgress?.stages) {
+          const pendingOrFailed = currentProgress.stages
+            .filter((s: any) => (s.status === 'pending' || s.status === 'failed') && stagesToExecute.includes(s.stageId))
+            .map((s: any) => s.stageId);
+          stagesToRun = pendingOrFailed.length > 0 ? pendingOrFailed : stagesToExecute;
+        }
+      }
+
+      if (stagesToRun.length === 0) {
+        message.info('No stages to execute');
+        setPopulatingData(false);
+        setIsExecutingStages(false);
+        return;
+      }
+
+      // Determine if we should clear existing data (only on first stage of fresh run)
+      const shouldClearExisting = !resumeMode && stagesToRun.length > 0;
+
+      for (let i = 0; i < stagesToRun.length; i++) {
+        const stageId = stagesToRun[i];
 
         try {
-          const response = await api.post('/api/setup/populate-tenant-data', {
-            tenantId: tenant.tenantId,
-            clearExisting: false, // Don't clear existing data by default
+          // Execute stage
+          const response = await api.post('/api/setup/populate-tenant-data-staged', {
+            tenantId: currentPopulatingTenant.tenantId,
+            stageId,
+            clearExisting: shouldClearExisting && i === 0, // Clear only on very first stage of fresh run
+            resumeFromStage: resumeMode ? stagesToRun[0] : undefined,
           });
 
           const data = await response.json();
           
-          if (data.success) {
-            setPopulateStatus('success');
-            setPopulateResult(data.data);
-            message.success(`✅ Data populated successfully! Generated ${data.data?.total || 0} records.`);
-          } else {
-            setPopulateStatus('failed');
-            message.error(`❌ Failed to populate data: ${data.message}`);
+          if (!data.success) {
+            // Stage failed, but continue with next stages
+            console.error(`Stage ${stageId} failed:`, data.message);
+            // If it's a conflict (already in progress), wait a bit and retry
+            if (response.status === 409) {
+              console.warn(`Stage ${stageId} is already in progress, waiting...`);
+              await new Promise(resolve => setTimeout(resolve, 2000)); // Wait 2 seconds
+              await fetchPopulateProgress();
+              continue; // Skip this stage and continue
+            }
           }
+
+          // Update progress immediately after each stage
+          await fetchPopulateProgress();
         } catch (error: any) {
-          setPopulateStatus('failed');
-          message.error(`❌ Failed to populate data: ${error.message || 'Unknown error'}`);
-        } finally {
+        console.error(`Error executing stage ${stageId}:`, error);
+        // Continue with next stage even if current one fails
+        // Update progress to mark this stage as failed if not already updated
+        await fetchPopulateProgress();
+        // Small delay to prevent overwhelming the server
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+    }
+
+      // Final progress check
+      await fetchPopulateProgress();
+      
+      // Get fresh progress data
+      const finalProgressResponse = await api.get(`/api/setup/populate-tenant-data-progress?tenantId=${currentPopulatingTenant.tenantId}`);
+      const finalProgressData = await finalProgressResponse.json();
+      
+      if (finalProgressData.success) {
+        setPopulateProgress(finalProgressData);
+        
+        if (finalProgressData.progress.failed === 0 && finalProgressData.progress.completed === finalProgressData.progress.total) {
           setPopulatingData(false);
+          setPopulateStatus('success');
+          message.success('✅ All data populated successfully!');
+        } else if (finalProgressData.progress.failed > 0 || finalProgressData.progress.pending > 0) {
+          setPopulatingData(false);
+          setPopulateStatus('failed');
+          if (finalProgressData.progress.failed > 0) {
+            message.warning('⚠️ Some stages failed. You can retry failed stages.');
+          }
         }
-      },
-    });
+      } else {
+        setPopulatingData(false);
+        setPopulateStatus('failed');
+        message.error('Failed to get final progress status');
+      }
+    } catch (error: any) {
+      console.error('Error in executeStages:', error);
+      setPopulatingData(false);
+      setPopulateStatus('failed');
+      message.error('An error occurred during population');
+    } finally {
+      setIsExecutingStages(false);
+    }
+  };
+
+  // This function is no longer needed but kept for backward compatibility
+  // Resume logic is now handled directly in executeStages
+  const findFirstPendingOrFailedStage = (): string | null => {
+    if (!populateProgress?.stages) return null;
+    const stages = populateProgress.stages;
+    for (const stage of stages) {
+      if (stage.status === 'pending' || stage.status === 'failed') {
+        return stage.stageId;
+      }
+    }
+    return null;
+  };
+
+  const fetchPopulateProgress = async () => {
+    if (!currentPopulatingTenant?.tenantId) return;
+
+    try {
+      const response = await api.get(`/api/setup/populate-tenant-data-progress?tenantId=${currentPopulatingTenant.tenantId}`);
+      const data = await response.json();
+      
+      if (data.success) {
+        setPopulateProgress(data);
+      } else {
+        console.error('Failed to fetch progress:', data.message);
+      }
+    } catch (error: any) {
+      console.error('Failed to fetch progress:', error.message || error);
+      // Don't show error to user during polling, only log it
+    }
+  };
+
+  const handleRetryFailedStages = async () => {
+    if (!populateProgress || isExecutingStages) {
+      if (isExecutingStages) {
+        message.warning('Population is already in progress');
+      }
+      return;
+    }
+    
+    const failedStages = populateProgress.stages
+      .filter((s: any) => s.status === 'failed')
+      .map((s: any) => s.stageId);
+
+    if (failedStages.length === 0) {
+      message.info('No failed stages to retry');
+      return;
+    }
+
+    setPopulatingData(true);
+    await executeStages(failedStages, true);
+  };
+
+  const handleResumePopulation = async () => {
+    if (!populateProgress || isExecutingStages) {
+      if (isExecutingStages) {
+        message.warning('Population is already in progress');
+      }
+      return;
+    }
+    
+    // Get all selected stages (from original selection or all stages)
+    const allStageIds = stageEstimates?.stages?.map((s: any) => s.id) || [];
+    const remainingStages = populateProgress.stages
+      .filter((s: any) => (s.status === 'pending' || s.status === 'failed') && allStageIds.includes(s.stageId))
+      .map((s: any) => s.stageId);
+
+    if (remainingStages.length === 0) {
+      message.info('All stages are already completed');
+      return;
+    }
+
+    setPopulatingData(true);
+    await executeStages(remainingStages, true);
   };
 
   const getActionMenuItems = (tenant: Tenant): MenuProps['items'] => [
@@ -1419,6 +1558,342 @@ export default function TenantManagementPage() {
                 </Button>
               </div>
             )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Populate DB - Confirmation Modal */}
+      <Modal
+        title={
+          <div className="flex items-center gap-2">
+            <DatabaseOutlined className="text-blue-500" />
+            <span>Populate Tenant Data</span>
+          </div>
+        }
+        open={populateModalOpen}
+        onCancel={() => {
+          setPopulateModalOpen(false);
+          setCurrentPopulatingTenant(null);
+          setSelectedStages([]);
+          setStageEstimates(null);
+        }}
+        footer={null}
+        width={800}
+        maskClosable={false}
+      >
+        {stageEstimates && currentPopulatingTenant && (
+          <div className="mt-4">
+            <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+              <div className="font-semibold text-blue-900 mb-2">
+                Tenant: {currentPopulatingTenant.tenantName}
+              </div>
+              <div className="text-sm text-blue-800 space-y-1">
+                <div>📊 Total Stages: {stageEstimates.estimates.totalStages}</div>
+                <div>⏱️ Estimated Time: {stageEstimates.estimates.estimatedTimeFormatted}</div>
+                <div>📈 Estimated Records: {stageEstimates.estimates.totalEstimatedCount.min.toLocaleString()} - {stageEstimates.estimates.totalEstimatedCount.max.toLocaleString()}</div>
+              </div>
+            </div>
+
+            <div className="mb-4">
+              <div className="font-semibold mb-3">Select Stages to Generate:</div>
+              <div className="border rounded-lg p-4 bg-gray-50 max-h-96 overflow-y-auto">
+                <div className="space-y-2">
+                  {stageEstimates.stages.map((stage: any) => (
+                    <div key={stage.id} className="flex items-start gap-3 p-2 hover:bg-white rounded">
+                      <Checkbox
+                        checked={selectedStages.includes(stage.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedStages([...selectedStages, stage.id]);
+                          } else {
+                            setSelectedStages(selectedStages.filter((id) => id !== stage.id));
+                          }
+                        }}
+                      />
+                      <div className="flex-1">
+                        <div className="font-medium text-sm">{stage.name}</div>
+                        <div className="text-xs text-gray-600 mt-1">{stage.description}</div>
+                        <div className="text-xs text-gray-500 mt-1">
+                          ⏱️ ~{stage.estimatedTime}s • 📊 {stage.estimatedCount.min}-{stage.estimatedCount.max} records
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+              <div className="flex items-start gap-2">
+                <span className="text-yellow-600 text-lg">⚠️</span>
+                <div>
+                  <div className="font-semibold text-yellow-800 mb-1">Important Notice</div>
+                  <div className="text-sm text-yellow-700">
+                    <ul className="list-disc list-inside space-y-1">
+                      <li>This will generate {selectedStages.length} stage(s) of comprehensive test data</li>
+                      <li>Data includes 6 months of backdated records</li>
+                      <li>The process may take several minutes</li>
+                      <li>You can monitor progress in real-time</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4 border-t">
+              <Button
+                onClick={() => {
+                  setPopulateModalOpen(false);
+                  setCurrentPopulatingTenant(null);
+                  setSelectedStages([]);
+                  setStageEstimates(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="primary"
+                icon={<DatabaseOutlined />}
+                onClick={handleStartPopulation}
+                disabled={selectedStages.length === 0}
+              >
+                Start Population ({selectedStages.length} stage{selectedStages.length !== 1 ? 's' : ''})
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Populate DB - Progress Modal */}
+      <Modal
+        title={
+          <div className="flex items-center gap-2">
+            <DatabaseOutlined className="text-blue-500" />
+            <span>Populating Tenant Data</span>
+          </div>
+        }
+        open={populateProgressModalOpen}
+        onCancel={() => {
+          if (!populatingData && !isExecutingStages) {
+            setPopulateProgressModalOpen(false);
+            setCurrentPopulatingTenant(null);
+            setPopulateProgress(null);
+            setSelectedStages([]);
+            setStageEstimates(null);
+            if (populatePolling) {
+              clearInterval(populatePolling);
+              setPopulatePolling(null);
+            }
+          } else {
+            message.warning('Cannot close modal while data is being populated');
+          }
+        }}
+        footer={null}
+        width={900}
+        maskClosable={false}
+        closable={!populatingData}
+      >
+        {populateProgress && currentPopulatingTenant && populateProgress.progress && populateProgress.stages ? (
+          <div className="mt-4">
+            {/* Summary Section */}
+            <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+              <div className="flex justify-between items-center mb-2">
+                <span className="font-semibold text-blue-900">
+                  Tenant: {currentPopulatingTenant.tenantName}
+                </span>
+                <span className="text-sm font-medium text-blue-700">
+                  {populateProgress.progress.completed || 0} of {populateProgress.progress.total || 0} stages completed
+                </span>
+              </div>
+              <div className="flex gap-4 text-xs text-blue-800">
+                <span>✓ Completed: {populateProgress.progress.completed || 0}</span>
+                <span className="text-red-600">✗ Failed: {populateProgress.progress.failed || 0}</span>
+                <span className="text-yellow-600">⏳ Pending: {populateProgress.progress.pending || 0}</span>
+                {(populateProgress.progress.inProgress || 0) > 0 && (
+                  <span className="text-blue-600">⟳ In Progress: {populateProgress.progress.inProgress}</span>
+                )}
+              </div>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="mb-6">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-sm font-medium">Overall Progress</span>
+                <span className="text-sm font-medium">{populateProgress.progress.percentage || 0}%</span>
+              </div>
+              <div className="w-full bg-gray-200 rounded-full h-3">
+                <div
+                  className="bg-blue-600 h-3 rounded-full transition-all duration-300"
+                  style={{ width: `${populateProgress.progress.percentage || 0}%` }}
+                ></div>
+              </div>
+            </div>
+
+            {/* Stages List */}
+            <div className="border rounded-lg p-4 bg-gray-50 max-h-96 overflow-y-auto">
+              <div className="space-y-2">
+                {Array.isArray(populateProgress.stages) && populateProgress.stages.length > 0 ? (
+                  populateProgress.stages.map((stage: any, idx: number) => {
+                    const getStatusIcon = () => {
+                    switch (stage.status) {
+                      case 'completed':
+                        return <CheckCircleFilled className="text-green-500 text-lg" />;
+                      case 'failed':
+                        return <CloseCircleFilled className="text-red-500 text-lg" />;
+                      case 'in_progress':
+                        return <LoadingOutlined className="text-blue-500 text-lg" spin />;
+                      case 'pending':
+                        return <span className="text-gray-400 text-lg">○</span>;
+                      default:
+                        return <span className="text-gray-400 text-lg">○</span>;
+                    }
+                  };
+
+                  const getStatusColor = () => {
+                    switch (stage.status) {
+                      case 'completed':
+                        return 'bg-green-50 border-green-200';
+                      case 'failed':
+                        return 'bg-red-50 border-red-200';
+                      case 'in_progress':
+                        return 'bg-blue-50 border-blue-200';
+                      case 'pending':
+                        return 'bg-gray-50 border-gray-200';
+                      default:
+                        return 'bg-gray-50 border-gray-200';
+                    }
+                  };
+
+                  const stageInfo = stageEstimates?.stages.find((s: any) => s.id === stage.stageId);
+
+                  return (
+                    <div
+                      key={stage.stageId || idx}
+                      className={`p-3 rounded border ${getStatusColor()}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-3 flex-1">
+                          {getStatusIcon()}
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="font-medium text-sm">{stage.stageName}</span>
+                              <Tag color={
+                                stage.status === 'completed' ? 'green' :
+                                stage.status === 'failed' ? 'red' :
+                                stage.status === 'in_progress' ? 'blue' : 'default'
+                              }>
+                                {stage.status.replace('_', ' ')}
+                              </Tag>
+                            </div>
+                            {stageInfo && (
+                              <div className="text-xs text-gray-600 mb-1">
+                                {stageInfo.description}
+                              </div>
+                            )}
+                            {stage.result && (
+                              <div className="text-xs text-green-700 mt-1">
+                                {Object.entries(stage.result)
+                                  .filter(([_, count]) => typeof count === 'number' && count > 0)
+                                  .map(([key, count]) => (
+                                    <span key={key} className="mr-3">
+                                      {key.replace(/([A-Z])/g, ' $1').trim()}: {String(count)}
+                                    </span>
+                                  ))
+                                }
+                              </div>
+                            )}
+                            {stage.error && (
+                              <div className="mt-1 text-xs text-red-600">
+                                Error: {stage.error}
+                              </div>
+                            )}
+                            {stage.startTime && stage.endTime && (
+                              <div className="mt-1 text-xs text-gray-500">
+                                Duration: {Math.round((new Date(stage.endTime).getTime() - new Date(stage.startTime).getTime()) / 1000)}s
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        {stage.status === 'failed' && (
+                          <Button
+                            size="small"
+                            icon={<ReloadOutlined />}
+                            onClick={() => {
+                              if (isExecutingStages) {
+                                message.warning('Population is already in progress');
+                                return;
+                              }
+                              const failedStages = [stage.stageId];
+                              setPopulatingData(true);
+                              executeStages(failedStages, true);
+                            }}
+                            disabled={populatingData || isExecutingStages}
+                          >
+                            Retry
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                  })
+                ) : (
+                  <div className="text-center text-gray-500 py-4">
+                    No stages to display
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex justify-end gap-3 pt-4 border-t mt-4">
+              {!populatingData && !isExecutingStages && (
+                <>
+                  {populateProgress.canResume && (populateProgress.progress?.failed || 0) > 0 && (
+                    <Button
+                      onClick={handleRetryFailedStages}
+                      disabled={(populateProgress.progress?.failed || 0) === 0}
+                    >
+                      Retry Failed ({populateProgress.progress?.failed || 0})
+                    </Button>
+                  )}
+                  {populateProgress.canResume && (
+                    <Button
+                      type="primary"
+                      onClick={handleResumePopulation}
+                      disabled={(populateProgress.progress?.pending || 0) === 0 && (populateProgress.progress?.failed || 0) === 0}
+                    >
+                      Resume Execution
+                    </Button>
+                  )}
+                  <Button
+                    onClick={() => {
+                      setPopulateProgressModalOpen(false);
+                      setCurrentPopulatingTenant(null);
+                      setPopulateProgress(null);
+                      setSelectedStages([]);
+                      setStageEstimates(null);
+                      if (populatePolling) {
+                        clearInterval(populatePolling);
+                        setPopulatePolling(null);
+                      }
+                    }}
+                  >
+                    Close
+                  </Button>
+                </>
+              )}
+              {(populatingData || isExecutingStages) && (
+                <div className="text-sm text-gray-600 flex items-center gap-2">
+                  <LoadingOutlined spin />
+                  <span>Populating data... Please wait</span>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="text-center py-8">
+            <LoadingOutlined className="text-3xl text-blue-500 mb-4" spin />
+            <div className="text-gray-600">Loading progress...</div>
           </div>
         )}
       </Modal>

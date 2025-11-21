@@ -42,30 +42,8 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const userId = user.userId || user.email || 'system';
-    const useCache = request.nextUrl.searchParams.get('useCache') !== 'false';
-
-    // Try to get cached dashboard data first
-    if (useCache) {
-      const [cached]: any = await connection.execute(
-        'SELECT * FROM dashboard WHERE user_id = ? ORDER BY last_refresh DESC LIMIT 1',
-        [userId]
-      );
-
-      if (cached && cached.length > 0) {
-        const cacheAge = new Date().getTime() - new Date(cached[0].last_refresh).getTime();
-        // Use cache if less than 5 minutes old
-        if (cacheAge < 5 * 60 * 1000) {
-          return NextResponse.json({
-            success: true,
-            data: mapDashboardResponse(cached[0]),
-            cached: true,
-          });
-        }
-      }
-    }
-
-    // Calculate KPIs from multiple tables
+    // Calculate KPIs on-the-fly from source tables (no caching)
+    // This ensures real-time accuracy and eliminates cache invalidation complexity
     const [totalOrders]: any = await connection.execute(
       'SELECT COUNT(*) as count FROM customer_orders'
     );
@@ -98,9 +76,10 @@ export async function GET(request: NextRequest) {
       'SELECT oee_value FROM oee ORDER BY created_at DESC LIMIT 1'
     );
 
+    // Build dashboard data object (calculated on-the-fly)
     const dashboardData = {
-      dashboardId: `DASH-${userId}-${Date.now()}`,
-      userId,
+      dashboardId: `DASH-${Date.now()}`,
+      userId: user.email || user.userId || 'system',
       totalOrders: totalOrders[0]?.count || 0,
       ordersInProgress: inProgressOrders[0]?.count || 0,
       ordersCompleted: completedOrders[0]?.count || 0,
@@ -110,65 +89,13 @@ export async function GET(request: NextRequest) {
       inventoryAlerts: inventoryAlerts[0]?.count || 0,
       oeeLive: latestOEE[0]?.oee_value ? parseFloat(latestOEE[0].oee_value) : 0,
       shiftStatus: 'active', // TODO: Calculate from shift data
-      lastRefresh: new Date().toISOString().slice(0, 19).replace('T', ' '),
-    };
-
-    // Cache the dashboard data
-    await connection.execute(
-      `INSERT INTO dashboard (
-        dashboard_id, user_id, total_orders, orders_in_progress,
-        orders_completed, production_target, production_actual,
-        rejection_rate, inventory_alerts, oee_live, shift_status, last_refresh
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON DUPLICATE KEY UPDATE
-        total_orders = VALUES(total_orders),
-        orders_in_progress = VALUES(orders_in_progress),
-        orders_completed = VALUES(orders_completed),
-        production_target = VALUES(production_target),
-        production_actual = VALUES(production_actual),
-        rejection_rate = VALUES(rejection_rate),
-        inventory_alerts = VALUES(inventory_alerts),
-        oee_live = VALUES(oee_live),
-        shift_status = VALUES(shift_status),
-        last_refresh = VALUES(last_refresh)`,
-      [
-        dashboardData.dashboardId,
-        dashboardData.userId,
-        dashboardData.totalOrders,
-        dashboardData.ordersInProgress,
-        dashboardData.ordersCompleted,
-        dashboardData.productionTarget,
-        dashboardData.productionActual,
-        dashboardData.rejectionRate,
-        dashboardData.inventoryAlerts,
-        dashboardData.oeeLive,
-        dashboardData.shiftStatus,
-        dashboardData.lastRefresh,
-      ]
-    );
-
-    // Map the response - dashboardData is already in camelCase, but mapDashboardResponse expects snake_case
-    // So we need to convert it or use it directly. Since mapDashboardResponse is for DB responses,
-    // we'll create a snake_case version for mapping, or return directly
-    const mappedData = {
-      dashboardId: dashboardData.dashboardId,
-      userId: dashboardData.userId,
-      totalOrders: dashboardData.totalOrders,
-      ordersInProgress: dashboardData.ordersInProgress,
-      ordersCompleted: dashboardData.ordersCompleted,
-      productionTarget: dashboardData.productionTarget,
-      productionActual: dashboardData.productionActual,
-      rejectionRate: dashboardData.rejectionRate,
-      inventoryAlerts: dashboardData.inventoryAlerts,
-      oeeLive: dashboardData.oeeLive,
-      shiftStatus: dashboardData.shiftStatus,
-      lastRefresh: dashboardData.lastRefresh, // Ensure lastRefresh is included
+      lastRefresh: new Date().toISOString(),
     };
 
     return NextResponse.json({
       success: true,
-      data: mappedData,
-      cached: false,
+      data: dashboardData,
+      cached: false, // Always false since we calculate on-the-fly
     });
   } catch (error: any) {
     console.error('Fetch dashboard data error:', error);

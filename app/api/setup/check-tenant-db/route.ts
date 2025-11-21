@@ -24,7 +24,7 @@ const REQUIRED_TABLES = [
   'delivery_locations',
   'operations',
   'scada_data',
-  'dashboard',
+  // 'dashboard' - Removed: KPIs calculated on-the-fly, no caching table needed
 ];
 
 // Check tenant database status - lists all tables and identifies missing ones

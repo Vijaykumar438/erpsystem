@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
       'delivery_locations',
       'operations',
       'scada_data',
-      'dashboard',
+      // 'dashboard' - Removed: KPIs calculated on-the-fly, no caching table needed
     ];
 
     const [tables]: any = await connection.execute(
