@@ -18,8 +18,14 @@ export class TraceabilityGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Generate 500-800 bottle records (multiple per production order)
-    const totalBottles = this.randomInt(500, 800);
+    // Scale count based on months: 6 months = 500-800, 12 months = 1000-1600, 18 months = 1500-2400
+    const baseMin = 500;
+    const baseMax = 800;
+    const multiplier = this.months / 6;
+    const totalBottles = this.randomInt(
+      Math.floor(baseMin * multiplier),
+      Math.floor(baseMax * multiplier)
+    );
     let bottlesGenerated = 0;
     let bottleCounter = 1;
 
@@ -68,7 +74,7 @@ export class TraceabilityGenerator extends BaseGenerator {
           const bottleId = `BTL-${this.tenantId}-${String(bottleCounter).padStart(6, '0')}`;
           bottleCounter++;
 
-          const productionDate = this.randomDateInPast(3);
+          const productionDate = this.randomDateInPast(); // Uses this.months from constructor
           const shiftId = this.randomElement(shifts);
           const operatorName = this.randomElement(operators);
           const productionStation = this.randomElement(stations);
@@ -85,7 +91,7 @@ export class TraceabilityGenerator extends BaseGenerator {
           if (shippingScheduleId) {
             shippingStatus = this.randomElement(['pending', 'shipped', 'delivered']);
             if (shippingStatus !== 'pending') {
-              shipmentDate = this.randomDateInPast(2);
+              shipmentDate = this.randomDateInPast(); // Uses this.months from constructor
             }
           }
 

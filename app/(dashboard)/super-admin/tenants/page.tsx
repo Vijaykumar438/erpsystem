@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Dropdown, notification, Checkbox, Progress } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Dropdown, notification, Checkbox, Progress, Radio } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -53,6 +53,7 @@ export default function TenantManagementPage() {
   const [populateModalOpen, setPopulateModalOpen] = useState(false);
   const [populateProgressModalOpen, setPopulateProgressModalOpen] = useState(false);
   const [selectedStages, setSelectedStages] = useState<string[]>([]);
+  const [selectedMonths, setSelectedMonths] = useState<number>(6);
   const [stageEstimates, setStageEstimates] = useState<any>(null);
   const [populateProgress, setPopulateProgress] = useState<any>(null);
   const [populatePolling, setPopulatePolling] = useState<NodeJS.Timeout | null>(null);
@@ -535,9 +536,9 @@ export default function TenantManagementPage() {
 
     setCurrentPopulatingTenant(tenant);
 
-    // Fetch stage information and estimates
+    // Fetch stage information and estimates (with current selectedMonths)
     try {
-      const response = await api.get(`/api/setup/populate-tenant-data-staged?tenantId=${tenant.tenantId}`);
+      const response = await api.get(`/api/setup/populate-tenant-data-staged?tenantId=${tenant.tenantId}&months=${selectedMonths}`);
       const data = await response.json();
       
       if (data.success) {
@@ -575,10 +576,10 @@ export default function TenantManagementPage() {
     await fetchPopulateProgress();
 
     // Start executing stages (this will set up polling)
-    executeStages(selectedStages, false);
+    executeStages(selectedStages, false, selectedMonths);
   };
 
-  const executeStages = async (stagesToExecute: string[], resumeMode: boolean = false) => {
+  const executeStages = async (stagesToExecute: string[], resumeMode: boolean = false, months: number = 6) => {
     if (!currentPopulatingTenant?.tenantId) {
       setPopulatingData(false);
       setIsExecutingStages(false);
@@ -630,6 +631,7 @@ export default function TenantManagementPage() {
             stageId,
             clearExisting: shouldClearExisting && i === 0, // Clear only on very first stage of fresh run
             resumeFromStage: resumeMode ? stagesToRun[0] : undefined,
+            months: months, // Pass months parameter
           });
 
           const data = await response.json();
@@ -743,7 +745,7 @@ export default function TenantManagementPage() {
     }
 
     setPopulatingData(true);
-    await executeStages(failedStages, true);
+    await executeStages(failedStages, true, selectedMonths);
   };
 
   const handleResumePopulation = async () => {
@@ -766,7 +768,7 @@ export default function TenantManagementPage() {
     }
 
     setPopulatingData(true);
-    await executeStages(remainingStages, true);
+    await executeStages(remainingStages, true, selectedMonths);
   };
 
   const getActionMenuItems = (tenant: Tenant): MenuProps['items'] => [
@@ -1576,6 +1578,7 @@ export default function TenantManagementPage() {
           setCurrentPopulatingTenant(null);
           setSelectedStages([]);
           setStageEstimates(null);
+          setSelectedMonths(6); // Reset to default
         }}
         footer={null}
         width={800}
@@ -1591,10 +1594,53 @@ export default function TenantManagementPage() {
                 <div>📊 Total Stages: {stageEstimates.estimates.totalStages}</div>
                 <div>⏱️ Estimated Time: {stageEstimates.estimates.estimatedTimeFormatted}</div>
                 <div>📈 Estimated Records: {stageEstimates.estimates.totalEstimatedCount.min.toLocaleString()} - {stageEstimates.estimates.totalEstimatedCount.max.toLocaleString()}</div>
+                <div>📅 Time Range: {stageEstimates.estimates.months || selectedMonths} months</div>
               </div>
             </div>
 
             <div className="mb-4">
+              <div className="font-semibold mb-3">Select Time Range:</div>
+              <div className="mb-4 p-3 bg-gray-50 rounded-lg border">
+                <Radio.Group
+                  value={selectedMonths}
+                  onChange={async (e) => {
+                    const newMonths = e.target.value;
+                    setSelectedMonths(newMonths);
+                    // Re-fetch estimates with new months
+                    if (currentPopulatingTenant?.tenantId) {
+                      try {
+                        const response = await api.get(`/api/setup/populate-tenant-data-staged?tenantId=${currentPopulatingTenant.tenantId}&months=${newMonths}`);
+                        const data = await response.json();
+                        if (data.success) {
+                          setStageEstimates(data);
+                        }
+                      } catch (error) {
+                        console.error('Failed to update estimates');
+                      }
+                    }
+                  }}
+                  className="w-full"
+                >
+                  <div className="flex gap-4">
+                    <Radio value={6}>
+                      <span className="font-medium">6 Months</span>
+                      <span className="text-xs text-gray-500 ml-2">(Standard)</span>
+                    </Radio>
+                    <Radio value={12}>
+                      <span className="font-medium">12 Months</span>
+                      <span className="text-xs text-gray-500 ml-2">(Extended)</span>
+                    </Radio>
+                    <Radio value={18}>
+                      <span className="font-medium">18 Months</span>
+                      <span className="text-xs text-gray-500 ml-2">(Comprehensive)</span>
+                    </Radio>
+                  </div>
+                </Radio.Group>
+                <div className="mt-2 text-xs text-gray-600">
+                  More months = More historical data records generated (proportionally scaled)
+                </div>
+              </div>
+
               <div className="font-semibold mb-3">Select Stages to Generate:</div>
               <div className="border rounded-lg p-4 bg-gray-50 max-h-96 overflow-y-auto">
                 <div className="space-y-2">
@@ -1614,7 +1660,7 @@ export default function TenantManagementPage() {
                         <div className="font-medium text-sm">{stage.name}</div>
                         <div className="text-xs text-gray-600 mt-1">{stage.description}</div>
                         <div className="text-xs text-gray-500 mt-1">
-                          ⏱️ ~{stage.estimatedTime}s • 📊 {stage.estimatedCount.min}-{stage.estimatedCount.max} records
+                          ⏱️ ~{stage.estimatedTime}s • 📊 {stage.estimatedCount.min.toLocaleString()}-{stage.estimatedCount.max.toLocaleString()} records
                         </div>
                       </div>
                     </div>
@@ -1631,7 +1677,8 @@ export default function TenantManagementPage() {
                   <div className="text-sm text-yellow-700">
                     <ul className="list-disc list-inside space-y-1">
                       <li>This will generate {selectedStages.length} stage(s) of comprehensive test data</li>
-                      <li>Data includes 6 months of backdated records</li>
+                      <li>Data includes <strong>{selectedMonths} months</strong> of backdated records</li>
+                      <li>Record counts will scale proportionally with time range</li>
                       <li>The process may take several minutes</li>
                       <li>You can monitor progress in real-time</li>
                     </ul>
@@ -1647,6 +1694,7 @@ export default function TenantManagementPage() {
                   setCurrentPopulatingTenant(null);
                   setSelectedStages([]);
                   setStageEstimates(null);
+                  setSelectedMonths(6); // Reset to default
                 }}
               >
                 Cancel
@@ -1825,7 +1873,7 @@ export default function TenantManagementPage() {
                               }
                               const failedStages = [stage.stageId];
                               setPopulatingData(true);
-                              executeStages(failedStages, true);
+                              executeStages(failedStages, true, selectedMonths);
                             }}
                             disabled={populatingData || isExecutingStages}
                           >

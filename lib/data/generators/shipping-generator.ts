@@ -18,8 +18,17 @@ export class ShippingGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Generate 35-50 shipping schedules
-    const shippingCount = Math.min(this.randomInt(35, 50), salesOrders.length);
+    // Scale count based on months: 6 months = 35-50, 12 months = 70-100, 18 months = 105-150
+    const baseMin = 35;
+    const baseMax = 50;
+    const multiplier = this.months / 6;
+    const shippingCount = Math.min(
+      this.randomInt(
+        Math.floor(baseMin * multiplier),
+        Math.floor(baseMax * multiplier)
+      ),
+      salesOrders.length
+    );
     const selectedOrders = this.shuffleArray([...salesOrders]).slice(0, shippingCount);
 
     const statusDistribution = [
@@ -40,7 +49,7 @@ export class ShippingGenerator extends BaseGenerator {
         const shippingId = `SHIP-${this.tenantId}-${String(i + 1).padStart(3, '0')}`;
         
         const status = this.selectByWeight(statusDistribution);
-        const dispatchDate = this.randomDateInPast(2);
+        const dispatchDate = this.randomDateInPast(); // Uses this.months from constructor
         const expectedDeliveryDate = new Date(dispatchDate);
         expectedDeliveryDate.setDate(expectedDeliveryDate.getDate() + this.randomInt(1, 5));
         

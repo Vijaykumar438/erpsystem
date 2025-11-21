@@ -62,27 +62,27 @@ export class TenantDataGenerator {
     users: UserGenerator; // Note: UserGenerator now uses SAAS database, not tenant connection
   };
 
-  constructor(connection: mysql.Connection, tenantId: string) {
+  constructor(connection: mysql.Connection, tenantId: string, months: number = 6) {
     this.connection = connection;
     this.tenantId = tenantId;
 
-    // Initialize all generators
+    // Initialize all generators with months parameter
     this.generators = {
-      products: new ProductGenerator(connection, tenantId),
-      materials: new MaterialGenerator(connection, tenantId),
-      bom: new BOMGenerator(connection, tenantId),
-      customerOrders: new CustomerOrderGenerator(connection, tenantId),
-      salesOrders: new SalesOrderGenerator(connection, tenantId),
-      productionOrders: new ProductionOrderGenerator(connection, tenantId),
-      materialOrders: new MaterialOrderGenerator(connection, tenantId),
-      quality: new QualityGenerator(connection, tenantId),
-      shipping: new ShippingGenerator(connection, tenantId),
-      oee: new OEEGenerator(connection, tenantId),
-      spc: new SPCGenerator(connection, tenantId),
-      operations: new OperationsGenerator(connection, tenantId),
-      maintenance: new MaintenanceGenerator(connection, tenantId),
-      sops: new SOPGenerator(connection, tenantId),
-      traceability: new TraceabilityGenerator(connection, tenantId),
+      products: new ProductGenerator(connection, tenantId, months),
+      materials: new MaterialGenerator(connection, tenantId, months),
+      bom: new BOMGenerator(connection, tenantId, months),
+      customerOrders: new CustomerOrderGenerator(connection, tenantId, months),
+      salesOrders: new SalesOrderGenerator(connection, tenantId, months),
+      productionOrders: new ProductionOrderGenerator(connection, tenantId, months),
+      materialOrders: new MaterialOrderGenerator(connection, tenantId, months),
+      quality: new QualityGenerator(connection, tenantId, months),
+      shipping: new ShippingGenerator(connection, tenantId, months),
+      oee: new OEEGenerator(connection, tenantId, months),
+      spc: new SPCGenerator(connection, tenantId, months),
+      operations: new OperationsGenerator(connection, tenantId, months),
+      maintenance: new MaintenanceGenerator(connection, tenantId, months),
+      sops: new SOPGenerator(connection, tenantId, months),
+      traceability: new TraceabilityGenerator(connection, tenantId, months),
       users: new UserGenerator(tenantId), // UserGenerator doesn't need tenant DB connection
     };
   }

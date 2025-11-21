@@ -6,19 +6,28 @@ import mysql from 'mysql2/promise';
 export abstract class BaseGenerator {
   protected connection: mysql.Connection;
   protected tenantId: string;
+  protected months: number; // Data range in months (6, 12, or 18)
 
-  constructor(connection: mysql.Connection, tenantId: string) {
+  constructor(connection: mysql.Connection, tenantId: string, months: number = 6) {
     this.connection = connection;
     this.tenantId = tenantId;
+    this.months = months;
   }
 
   /**
    * Generate a random date within the last N months
+   * Uses the months parameter from constructor by default
    */
-  protected randomDateInPast(monthsAgo: number = 6): Date {
+  protected randomDateInPast(monthsAgo?: number): Date {
+    let monthsToUse = monthsAgo ?? this.months;
+    // Ensure monthsToUse is valid (positive number)
+    if (!monthsToUse || monthsToUse <= 0 || isNaN(monthsToUse)) {
+      console.warn(`Invalid months value: ${monthsToUse}, defaulting to 6`);
+      monthsToUse = 6;
+    }
     const now = new Date();
     const past = new Date();
-    past.setMonth(now.getMonth() - monthsAgo);
+    past.setMonth(now.getMonth() - monthsToUse);
     
     const randomTime = past.getTime() + Math.random() * (now.getTime() - past.getTime());
     return new Date(randomTime);

@@ -7,7 +7,14 @@ import { BaseGenerator } from './base-generator';
 export class MaintenanceGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Generate 15-25 maintenance records
-    const maintenanceCount = this.randomInt(15, 25);
+    // Scale count based on months: 6 months = 15-25, 12 months = 30-50, 18 months = 45-75
+    const baseMin = 15;
+    const baseMax = 25;
+    const multiplier = this.months / 6;
+    const maintenanceCount = this.randomInt(
+      Math.floor(baseMin * multiplier),
+      Math.floor(baseMax * multiplier)
+    );
 
     const equipmentNames = [
       'Injection Molding Machine 1',
@@ -39,7 +46,7 @@ export class MaintenanceGenerator extends BaseGenerator {
         const maintenanceType = this.randomElement(maintenanceTypes);
         const status = this.selectByWeight(statusDistribution);
         
-        const startDate = this.randomDateInPast(3);
+        const startDate = this.randomDateInPast(); // Uses this.months from constructor
         const endDate = new Date(startDate);
         endDate.setHours(endDate.getHours() + this.randomInt(2, 24));
         

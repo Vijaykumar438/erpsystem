@@ -18,8 +18,17 @@ export class QualityGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Generate 40-60 quality inspections
-    const inspectionCount = Math.min(this.randomInt(40, 60), productionOrders.length);
+    // Scale count based on months: 6 months = 40-60, 12 months = 80-120, 18 months = 120-180
+    const baseMin = 40;
+    const baseMax = 60;
+    const multiplier = this.months / 6;
+    const inspectionCount = Math.min(
+      this.randomInt(
+        Math.floor(baseMin * multiplier),
+        Math.floor(baseMax * multiplier)
+      ),
+      productionOrders.length
+    );
     const selectedOrders = this.shuffleArray([...productionOrders]).slice(0, inspectionCount);
 
     const dispositionDistribution = [
@@ -65,7 +74,7 @@ export class QualityGenerator extends BaseGenerator {
         const labelIssues = Math.floor(failed * this.randomDecimal(0.05, 0.15));
         const otherDefects = failed - visualDefects - dimensionIssues - weightDeviation - capDefects - labelIssues;
 
-        const inspectionDate = this.randomDateInPast(3);
+        const inspectionDate = this.randomDateInPast(); // Uses this.months from constructor
         const inspector = this.randomElement(inspectors);
         const capTightness = this.randomElement(capTightnessOptions);
         const ballCount = this.randomInt(0, 5);

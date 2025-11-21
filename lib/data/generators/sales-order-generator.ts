@@ -18,8 +18,17 @@ export class SalesOrderGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Generate 50-70 sales orders (linked to customer orders)
-    const salesOrderCount = Math.min(this.randomInt(50, 70), customerOrders.length);
+    // Scale order count based on months: 6 months = 50-70, 12 months = 100-140, 18 months = 150-210
+    const baseMin = 50;
+    const baseMax = 70;
+    const multiplier = this.months / 6;
+    const salesOrderCount = Math.min(
+      this.randomInt(
+        Math.floor(baseMin * multiplier),
+        Math.floor(baseMax * multiplier)
+      ),
+      customerOrders.length
+    );
     const selectedCustomerOrders = this.shuffleArray([...customerOrders]).slice(0, salesOrderCount);
 
     const statusDistribution = [
@@ -66,7 +75,7 @@ export class SalesOrderGenerator extends BaseGenerator {
         let approvalDate = null;
         if (status === 'released' || status === 'completed') {
           approvedBy = await this.getRandomUserEmail();
-          approvalDate = this.formatDateTime(this.randomDateInPast(3));
+          approvalDate = this.formatDateTime(this.randomDateInPast()); // Uses this.months from constructor
         }
 
         const userEmail = await this.getRandomUserEmail();

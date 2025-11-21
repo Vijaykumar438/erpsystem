@@ -25,6 +25,22 @@ export async function GET(request: NextRequest) {
     }
 
     const tenantId = request.nextUrl.searchParams.get('tenantId');
+    const monthsParam = request.nextUrl.searchParams.get('months');
+    
+    // Parse and validate months parameter
+    let months = 6; // Default to 6 months
+    if (monthsParam) {
+      const parsed = parseInt(monthsParam, 10);
+      if (!isNaN(parsed) && [6, 12, 18].includes(parsed)) {
+        months = parsed;
+      } else {
+        return NextResponse.json({
+          success: false,
+          message: 'Months must be 6, 12, or 18',
+        }, { status: 400 });
+      }
+    }
+
     if (!tenantId) {
       return NextResponse.json({
         success: false,
@@ -32,21 +48,32 @@ export async function GET(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Calculate total estimates
+    // Calculate total estimates (scaled by months)
+    const multiplier = months / 6;
     const totalEstimatedTime = STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedTime, 0);
     const totalEstimatedCount = {
-      min: STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedCount.min, 0),
-      max: STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedCount.max, 0),
+      min: Math.floor(STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedCount.min, 0) * multiplier),
+      max: Math.floor(STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedCount.max, 0) * multiplier),
     };
+
+    // Scale individual stage estimates
+    const scaledStages = STAGES_LIST.map(stage => ({
+      ...stage,
+      estimatedCount: {
+        min: Math.floor(stage.estimatedCount.min * multiplier),
+        max: Math.floor(stage.estimatedCount.max * multiplier),
+      },
+    }));
 
     return NextResponse.json({
       success: true,
-      stages: STAGES_LIST,
+      stages: scaledStages,
       estimates: {
         totalStages: STAGES_LIST.length,
         totalEstimatedTime,
         totalEstimatedCount,
         estimatedTimeFormatted: `${Math.floor(totalEstimatedTime / 60)}m ${totalEstimatedTime % 60}s`,
+        months: months,
       },
     });
   } catch (error: any) {
@@ -74,7 +101,21 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { tenantId, stageId, clearExisting = false, resumeFromStage } = body;
+    const { tenantId, stageId, clearExisting = false, resumeFromStage, months: monthsParam } = body;
+    
+    // Parse and validate months parameter
+    let months = 6; // Default to 6 months
+    if (monthsParam !== undefined && monthsParam !== null) {
+      const parsed = typeof monthsParam === 'number' ? monthsParam : parseInt(String(monthsParam), 10);
+      if (!isNaN(parsed) && [6, 12, 18].includes(parsed)) {
+        months = parsed;
+      } else {
+        return NextResponse.json({
+          success: false,
+          message: 'Months must be 6, 12, or 18',
+        }, { status: 400 });
+      }
+    }
 
     if (!tenantId || !stageId) {
       return NextResponse.json({
@@ -110,8 +151,8 @@ export async function POST(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    // Initialize generator
-    const generator = new TenantDataGenerator(connection, tenantId);
+    // Initialize generator with months parameter
+    const generator = new TenantDataGenerator(connection, tenantId, months);
 
     // Clear existing data only on first stage of a fresh run (not when resuming)
     // Only clear if clearExisting is true AND we're not resuming
