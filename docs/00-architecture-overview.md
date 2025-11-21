@@ -189,6 +189,11 @@ graph LR
 
 ## Database Architecture
 
+> **For complete database schema documentation, see:**
+> - **[Database Schema Documentation](./database-schema.md)** - Complete table specifications based on actual source code
+> - **[Database ERD (PlantUML)](./database-erd.puml)** - Detailed Entity Relationship Diagram
+> - **[Database UML Diagrams](./database-uml-diagrams.md)** - Feature-based UML class diagrams
+
 ### Entity Relationship Diagram (ERD)
 
 **SAAS Database (Neon PostgreSQL):**

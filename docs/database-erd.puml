@@ -1,0 +1,433 @@
+@startuml ERP_Database_ERD
+!define Table(name,desc) class name as "desc" << (T,#FFAAAA) >>
+!define primary_key(x) <b><color:#b8861b><&key></color> x</b>
+!define foreign_key(x) <color:#aaaaaa><&key></color> x
+!define column(x) <color:#efefef><&media-record></color> x
+!define table(x) entity x << (T, #e3fcef) >>
+
+skinparam linetype ortho
+skinparam backgroundColor #FFFFFF
+skinparam class {
+    BackgroundColor<<T>> #E8F5E9
+    BorderColor<<T>> #4CAF50
+    ArrowColor #2196F3
+    FontSize 11
+}
+
+title Entity Relationship Diagram (ERD) - ERP Database Schema\nBased on Actual Source Code - 100% Factual
+
+' ==================== SAAS DATABASE (PostgreSQL) ====================
+
+entity "tenants" as tenants <<T>> {
+  primary_key(tenant_id) : VARCHAR(50) [PK]
+  --
+  column(tenant_name) : VARCHAR(100) [NOT NULL, UNIQUE]
+  column(email) : VARCHAR(150) [NOT NULL, UNIQUE]
+  column(contact_person) : VARCHAR(100)
+  column(phone) : VARCHAR(20)
+  column(db_host) : VARCHAR(150)
+  column(db_name) : VARCHAR(100)
+  column(db_username) : VARCHAR(100)
+  column(db_password) : VARCHAR(255)
+  column(db_port) : INTEGER [DEFAULT 3306]
+  column(status) : VARCHAR(20) [NOT NULL, DEFAULT 'active']
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(created_by) : VARCHAR(150)
+  column(last_updated) : TIMESTAMP
+}
+
+entity "users (SAAS)" as users_saas <<T>> {
+  primary_key(user_id) : VARCHAR(50) [PK]
+  --
+  foreign_key(tenant_id) : VARCHAR(50) [FK → tenants]
+  column(full_name) : VARCHAR(100) [NOT NULL]
+  column(email) : VARCHAR(150) [NOT NULL, UNIQUE]
+  column(password) : VARCHAR(255) [NOT NULL]
+  column(role) : VARCHAR(50) [NOT NULL]
+  column(status) : VARCHAR(20) [NOT NULL, DEFAULT 'active']
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(last_login) : TIMESTAMP
+}
+
+tenants ||--o{ users_saas : "has"
+
+' ==================== TENANT DATABASE (MySQL) ====================
+
+entity "users (Tenant)" as users_tenant <<T>> {
+  primary_key(user_id) : VARCHAR(50) [PK]
+  --
+  column(full_name) : VARCHAR(100) [NOT NULL]
+  column(email) : VARCHAR(150) [NOT NULL, UNIQUE]
+  column(password) : VARCHAR(255) [NOT NULL]
+  column(role) : VARCHAR(50) [NOT NULL]
+  column(status) : VARCHAR(20) [NOT NULL, DEFAULT 'active']
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(last_login) : DATETIME
+}
+
+entity "customer_orders" as customer_orders <<T>> {
+  primary_key(customer_order_id) : VARCHAR(50) [PK]
+  --
+  column(customer_name) : VARCHAR(100) [NOT NULL]
+  column(order_date) : DATETIME [NOT NULL]
+  column(delivery_date) : DATETIME [NOT NULL]
+  column(delivery_location) : VARCHAR(150) [NOT NULL]
+  column(product_code) : VARCHAR(50) [NOT NULL]
+  column(quantity) : INT [NOT NULL]
+  column(price) : DECIMAL(10,2) [NOT NULL]
+  column(tax) : DECIMAL(10,2) [NOT NULL]
+  column(total) : DECIMAL(10,2) [NOT NULL]
+  column(payment_terms) : VARCHAR(255) [NOT NULL]
+  column(internal_notes) : TEXT
+  column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'draft']
+  column(created_by) : VARCHAR(150) [NOT NULL]
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(last_updated) : TIMESTAMP
+}
+
+entity "sales_orders" as sales_orders <<T>> {
+  primary_key(sales_order_id) : VARCHAR(50) [PK]
+  --
+  column(customer_order_id) : VARCHAR(50)
+  column(product_code) : VARCHAR(50) [NOT NULL]
+  column(product_description) : VARCHAR(255)
+  column(quantity) : INT [NOT NULL]
+  column(manufacturing_plant) : VARCHAR(150) [NOT NULL]
+  column(due_date) : DATETIME [NOT NULL]
+  column(transport_mode) : VARCHAR(50) [NOT NULL]
+  column(priority) : VARCHAR(20) [DEFAULT 'normal']
+  column(production_notes) : TEXT
+  column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'pending']
+  column(approved_by) : VARCHAR(100)
+  column(approval_date) : DATETIME
+  column(created_by) : VARCHAR(150) [NOT NULL]
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(last_updated) : TIMESTAMP
+}
+
+entity "production_orders" as production_orders <<T>> {
+  primary_key(production_order_id) : VARCHAR(50) [PK]
+  --
+  column(sales_order_id) : VARCHAR(50)
+  column(product_code) : VARCHAR(50) [NOT NULL]
+  column(planned_qty) : INT [NOT NULL]
+  column(produced_qty) : INT [DEFAULT 0]
+  column(good_count) : INT [DEFAULT 0]
+  column(reject_count) : INT [DEFAULT 0]
+  column(start_date) : DATETIME [NOT NULL]
+  column(end_date) : DATETIME [NOT NULL]
+  column(tact_time) : DECIMAL(6,2) [NOT NULL]
+  column(actual_cycle_time) : DECIMAL(6,2)
+  column(production_line) : VARCHAR(50)
+  column(priority) : VARCHAR(20) [DEFAULT 'normal']
+  column(notes) : TEXT
+  column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'draft']
+  column(shift_id) : VARCHAR(50)
+  column(operator_name) : VARCHAR(100)
+  column(created_by) : VARCHAR(150) [NOT NULL]
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(last_updated) : TIMESTAMP
+}
+
+entity "material_orders" as material_orders <<T>> {
+  primary_key(material_order_id) : VARCHAR(50) [PK]
+  --
+  column(production_order_id) : VARCHAR(50)
+  column(material_code) : VARCHAR(50) [NOT NULL]
+  column(material_name) : VARCHAR(255)
+  column(material_description) : VARCHAR(255)
+  column(unit_of_measure) : VARCHAR(20)
+  column(quantity_required) : INT [NOT NULL]
+  column(quantity_issued) : INT [DEFAULT 0]
+  column(shortage_flag) : BOOLEAN [DEFAULT FALSE]
+  column(issue_date) : DATETIME
+  column(issued_by) : VARCHAR(100)
+  column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'draft']
+  column(created_by) : VARCHAR(150) [NOT NULL]
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(last_updated) : TIMESTAMP
+}
+
+entity "inventory" as inventory <<T>> {
+  primary_key(material_code) : VARCHAR(50) [PK]
+  --
+  column(material_description) : VARCHAR(255) [NOT NULL]
+  column(category) : VARCHAR(50) [NOT NULL]
+  column(available_qty) : INT [NOT NULL, DEFAULT 0]
+  column(reorder_level) : INT [NOT NULL]
+  column(max_stock_level) : INT
+  column(unit_of_measure) : VARCHAR(20) [NOT NULL]
+  column(consumption_rate) : DECIMAL(10,2)
+  column(low_stock_flag) : BOOLEAN [DEFAULT FALSE]
+  column(shortage_qty) : INT [DEFAULT 0]
+  column(suggested_order_qty) : INT
+  column(supplier_name) : VARCHAR(100)
+  column(lead_time_days) : INT
+  column(cost_per_unit) : DECIMAL(10,2)
+  column(last_updated) : TIMESTAMP
+  column(updated_by) : VARCHAR(150)
+}
+
+entity "products" as products <<T>> {
+  primary_key(product_code) : VARCHAR(50) [PK]
+  --
+  column(product_name) : VARCHAR(100) [NOT NULL]
+  column(description) : VARCHAR(500)
+  column(standard_price) : DECIMAL(10,2)
+  column(status) : VARCHAR(20) [NOT NULL, DEFAULT 'active']
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(last_updated) : TIMESTAMP
+}
+
+entity "bom" as bom <<T>> {
+  primary_key(bom_id) : INT [PK, AUTO_INCREMENT]
+  --
+  column(recipe_id) : VARCHAR(50) [UNIQUE]
+  column(product_code) : VARCHAR(50) [NOT NULL]
+  column(product_description) : VARCHAR(255)
+  column(material_code) : VARCHAR(50) [NOT NULL]
+  column(component_description) : VARCHAR(255)
+  column(quantity_per_unit) : INT [NOT NULL]
+  column(effective_date) : DATE
+  column(expiry_date) : DATE
+  column(is_active) : BOOLEAN [DEFAULT TRUE]
+  column(created_by) : VARCHAR(100)
+  column(total_components) : INT
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+}
+
+entity "quality_inspections" as quality_inspections <<T>> {
+  primary_key(quality_id) : VARCHAR(50) [PK]
+  --
+  column(production_order_id) : VARCHAR(50)
+  column(bottle_id) : VARCHAR(50)
+  column(inspection_date) : DATETIME [NOT NULL]
+  column(inspector) : VARCHAR(100) [NOT NULL]
+  column(inspected_qty) : INT [NOT NULL]
+  column(passed) : INT [NOT NULL]
+  column(failed) : INT [NOT NULL]
+  column(pass_rate) : DECIMAL(5,2) [NOT NULL]
+  column(cap_tightness) : VARCHAR(50)
+  column(ball_count) : INT
+  column(ball_color_match) : BOOLEAN
+  column(leak_test) : VARCHAR(50)
+  column(visual_defects) : INT [DEFAULT 0]
+  column(visual_defects_text) : VARCHAR(255)
+  column(dimension_issues) : INT [DEFAULT 0]
+  column(weight_deviation) : INT [DEFAULT 0]
+  column(cap_defects) : INT [DEFAULT 0]
+  column(label_issues) : INT [DEFAULT 0]
+  column(other_defects) : INT [DEFAULT 0]
+  column(other_description) : TEXT
+  column(inspection_result) : VARCHAR(50)
+  column(rejection_reason) : VARCHAR(255)
+  column(approved_for_shipping) : BOOLEAN [DEFAULT FALSE]
+  column(remarks) : TEXT
+  column(disposition) : VARCHAR(50) [NOT NULL]
+  column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'completed']
+  column(created_by) : VARCHAR(150) [NOT NULL]
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+}
+
+entity "oee" as oee <<T>> {
+  primary_key(oee_id) : VARCHAR(50) [PK]
+  --
+  column(production_order_id) : VARCHAR(50)
+  column(shift_id) : VARCHAR(50)
+  column(calculation_date) : DATETIME [NOT NULL]
+  column(planned_production_time) : INT [NOT NULL]
+  column(downtime) : INT [NOT NULL]
+  column(operating_time) : INT [NOT NULL]
+  column(availability) : DECIMAL(6,2) [NOT NULL]
+  column(ideal_cycle_time) : DECIMAL(6,2) [NOT NULL]
+  column(actual_cycle_time) : DECIMAL(6,2) [NOT NULL]
+  column(performance) : DECIMAL(6,2) [NOT NULL]
+  column(good_units) : INT [NOT NULL]
+  column(total_units) : INT [NOT NULL]
+  column(quality) : DECIMAL(6,2) [NOT NULL]
+  column(oee_value) : DECIMAL(10,2) [NOT NULL]
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+}
+
+entity "spc" as spc <<T>> {
+  primary_key(spc_id) : VARCHAR(50) [PK]
+  --
+  column(production_order_id) : VARCHAR(50)
+  column(parameter_id) : VARCHAR(50) [NOT NULL]
+  column(parameter_name) : VARCHAR(100) [NOT NULL]
+  column(target_value) : DECIMAL(10,2) [NOT NULL]
+  column(ucl) : DECIMAL(10,2) [NOT NULL]
+  column(lcl) : DECIMAL(10,2) [NOT NULL]
+  column(recorded_value) : DECIMAL(10,2) [NOT NULL]
+  column(out_of_control) : BOOLEAN [DEFAULT FALSE]
+  column(control_chart_type) : VARCHAR(50)
+  column(status) : VARCHAR(50) [NOT NULL]
+  column(measured_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(measured_by) : VARCHAR(150)
+}
+
+entity "shipping_schedules" as shipping_schedules <<T>> {
+  primary_key(shipping_id) : VARCHAR(50) [PK]
+  --
+  column(sales_order_id) : VARCHAR(50)
+  column(customer_order_id) : INT
+  column(product_code) : VARCHAR(50)
+  column(dispatch_date) : DATETIME [NOT NULL]
+  column(expected_delivery_date) : DATETIME
+  column(vehicle_number) : VARCHAR(50) [NOT NULL]
+  column(driver_name) : VARCHAR(100)
+  column(driver_contact) : VARCHAR(20)
+  column(quantity) : INT [NOT NULL]
+  column(destination) : VARCHAR(200) [NOT NULL]
+  column(bottle_ids_shipped) : TEXT
+  column(shipping_notes) : TEXT
+  column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'planned']
+  column(created_by) : VARCHAR(150) [NOT NULL]
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(dispatched_at) : DATETIME
+  column(delivered_at) : DATETIME
+}
+
+entity "bottle_traceability" as bottle_traceability <<T>> {
+  primary_key(bottle_id) : VARCHAR(50) [PK]
+  --
+  column(production_order_id) : VARCHAR(50)
+  column(product_code) : VARCHAR(50) [NOT NULL]
+  column(materials_used) : TEXT
+  column(production_date) : DATE
+  column(shift_id) : VARCHAR(50)
+  column(operator_name) : VARCHAR(100)
+  column(production_station) : VARCHAR(50)
+  column(quality_status) : VARCHAR(50) [DEFAULT 'pending']
+  column(quality_inspection_id) : VARCHAR(50)
+  column(shipping_status) : VARCHAR(50) [DEFAULT 'pending']
+  column(shipping_schedule_id) : VARCHAR(50)
+  column(shipment_date) : DATE
+  column(traceability_status) : VARCHAR(50)
+  column(current_location) : VARCHAR(200)
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(last_updated) : TIMESTAMP
+}
+
+entity "maintenance" as maintenance <<T>> {
+  primary_key(maintenance_id) : VARCHAR(50) [PK]
+  --
+  column(equipment_id) : VARCHAR(50)
+  column(equipment_name) : VARCHAR(100) [NOT NULL]
+  column(maintenance_type) : VARCHAR(50) [NOT NULL]
+  column(planned_start_date) : DATETIME
+  column(planned_end_date) : DATETIME
+  column(actual_start_date) : DATETIME
+  column(actual_end_date) : DATETIME
+  column(start_date) : DATETIME [NOT NULL]
+  column(end_date) : DATETIME [NOT NULL]
+  column(estimated_duration) : INT
+  column(description) : TEXT
+  column(assigned_technician) : VARCHAR(100)
+  column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'scheduled']
+  column(created_by) : VARCHAR(150) [NOT NULL]
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(completed_at) : DATETIME
+}
+
+entity "sop_library" as sop_library <<T>> {
+  primary_key(sop_id) : VARCHAR(50) [PK]
+  --
+  column(sop_code) : VARCHAR(50) [NOT NULL, UNIQUE]
+  column(title) : VARCHAR(200) [NOT NULL]
+  column(category) : VARCHAR(50) [NOT NULL]
+  column(linked_entity) : VARCHAR(100)
+  column(version) : VARCHAR(20) [NOT NULL]
+  column(file_name) : VARCHAR(255) [NOT NULL]
+  column(file_path) : VARCHAR(500) [NOT NULL]
+  column(file_size) : INT
+  column(description) : TEXT
+  column(status) : VARCHAR(20) [NOT NULL, DEFAULT 'active']
+  column(uploaded_by) : VARCHAR(150) [NOT NULL]
+  column(uploaded_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+  column(last_updated) : TIMESTAMP
+}
+
+entity "delivery_locations" as delivery_locations <<T>> {
+  primary_key(id) : INT [PK, AUTO_INCREMENT]
+  --
+  column(location) : VARCHAR(200) [NOT NULL, UNIQUE]
+  column(usage_count) : INT [DEFAULT 1]
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+}
+
+entity "audit_log" as audit_log <<T>> {
+  primary_key(audit_id) : BIGINT [PK, AUTO_INCREMENT]
+  --
+  column(user_email) : VARCHAR(150) [NOT NULL]
+  column(action) : VARCHAR(100) [NOT NULL]
+  column(entity_type) : VARCHAR(50) [NOT NULL]
+  column(entity_id) : VARCHAR(50)
+  column(old_value) : TEXT
+  column(new_value) : TEXT
+  column(ip_address) : VARCHAR(50)
+  column(user_agent) : VARCHAR(500)
+  column(timestamp) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+}
+
+entity "operations" as operations <<T>> {
+  primary_key(operation_id) : VARCHAR(50) [PK]
+  --
+  column(production_order_id) : VARCHAR(50)
+  column(station_id) : VARCHAR(50)
+  column(operator_name) : VARCHAR(100)
+  column(start_time) : DATETIME
+  column(end_time) : DATETIME
+  column(planned_cycle_time) : DECIMAL(6,2)
+  column(actual_cycle_time) : DECIMAL(6,2)
+  column(status) : VARCHAR(50)
+  column(downtime_minutes) : INT
+  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+}
+
+entity "scada_data" as scada_data <<T>> {
+  primary_key(tag_name) : VARCHAR(100) [PK]
+  --
+  column(production_order_id) : VARCHAR(50)
+  column(station_id) : VARCHAR(50)
+  column(tag_value) : DECIMAL(10,3)
+  column(timestamp) : DATETIME
+  column(data_type) : VARCHAR(50)
+}
+
+entity "dashboard" as dashboard <<T>> {
+  primary_key(dashboard_id) : VARCHAR(50) [PK]
+  --
+  column(user_id) : VARCHAR(50)
+  column(total_orders) : INT
+  column(orders_in_progress) : INT
+  column(orders_completed) : INT
+  column(production_target) : INT
+  column(production_actual) : INT
+  column(rejection_rate) : DECIMAL(5,2)
+  column(inventory_alerts) : INT
+  column(oee_live) : DECIMAL(5,2)
+  column(shift_status) : VARCHAR(50)
+  column(last_refresh) : DATETIME
+}
+
+' ==================== RELATIONSHIPS (Logical - No FK Constraints) ====================
+
+customer_orders ||--o{ sales_orders : "generates"
+sales_orders ||--o{ production_orders : "creates"
+sales_orders ||--o{ shipping_schedules : "fulfills"
+production_orders ||--o{ material_orders : "requires"
+production_orders ||--o{ operations : "executes"
+production_orders ||--o{ quality_inspections : "undergoes"
+production_orders ||--o{ oee : "calculates"
+production_orders ||--o{ spc : "monitors"
+production_orders ||--o{ bottle_traceability : "tracks"
+production_orders ||--o{ scada_data : "logs"
+products ||--o{ bom : "defines"
+inventory ||--o{ material_orders : "issues"
+quality_inspections ||--o{ bottle_traceability : "validates"
+shipping_schedules ||--o{ bottle_traceability : "ships"
+users_tenant ||--o{ dashboard : "views"
+
+@enduml
+

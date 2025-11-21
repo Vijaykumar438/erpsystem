@@ -1,0 +1,370 @@
+@startuml ERP_Database_ERD
+!define Table(name,desc) class name as "desc" << (T,#FFAAAA) >>
+!define primary_key(x) <b><color:#b8861b><&key></color> x</b>
+!define foreign_key(x) <color:#aaaaaa><&key></color> x
+!define column(x) <color:#efefef><&media-record></color> x
+!define table(x) entity x << (T, #e3fcef) >>
+
+skinparam linetype ortho
+skinparam backgroundColor #FFFFFF
+skinparam class {
+    BackgroundColor<<T>> #E8F5E9
+    BorderColor<<T>> #4CAF50
+    ArrowColor #2196F3
+    FontSize 11
+}
+
+title Entity Relationship Diagram (ERD) - ERP Bottle Assembly Database\n17 Tables with Relationships and Dependencies
+
+' ==================== ENTITIES ====================
+
+entity "User" as User <<T>> {
+  primary_key(UserID) : VARCHAR(50) [PK]
+  --
+  column(Username) : VARCHAR(100)
+  column(Password) : VARCHAR(255)
+  column(Role) : VARCHAR(50)
+  column(TwoFactorEnabled) : BOOLEAN
+  column(SessionID) : VARCHAR(100)
+  column(LoginTime) : DATETIME
+  column(LastLogin) : DATETIME
+}
+
+entity "CustomerOrder" as CustomerOrder <<T>> {
+  primary_key(CustomerOrderID) : INT [PK]
+  --
+  column(OrderDate) : DATE
+  column(DeliveryDate) : DATE
+  column(OrderedQty) : INT
+  column(OrderStatus) : VARCHAR(50)
+  foreign_key(ProductCode) : VARCHAR(50) [FK → Recipe]
+}
+
+entity "SalesOrder" as SalesOrder <<T>> {
+  primary_key(SalesOrderID) : VARCHAR(50) [PK]
+  --
+  column(Quantity) : INT
+  column(ManufacturingPlant) : VARCHAR(100)
+  column(DueDate) : DATE
+  column(Status) : VARCHAR(50)
+  column(ApprovedBy) : VARCHAR(100)
+  column(ApprovalDate) : DATETIME
+  foreign_key(CustomerOrderID) : INT [FK → CustomerOrder]
+  foreign_key(ProductCode) : VARCHAR(50) [FK → Recipe]
+}
+
+entity "ProductionOrder" as ProductionOrder <<T>> {
+  primary_key(ProductionOrderID) : VARCHAR(50) [PK]
+  --
+  column(PlannedQty) : INT
+  column(ProducedQty) : INT
+  column(TACTTime) : INT
+  column(StartDate) : DATETIME
+  column(EndDate) : DATETIME
+  column(ProductionOrderStatus) : VARCHAR(50)
+  column(ShiftID) : VARCHAR(50)
+  column(OperatorName) : VARCHAR(100)
+  foreign_key(SalesOrderID) : VARCHAR(50) [FK → SalesOrder]
+  foreign_key(ProductCode) : VARCHAR(50) [FK → Recipe]
+}
+
+entity "Recipe" as Recipe <<T>> {
+  primary_key(RecipeID) : VARCHAR(50) [PK]
+  --
+  column(ProductCode) : VARCHAR(50)
+  column(ProductDescription) : VARCHAR(255)
+  column(QuantityPerUnit) : DECIMAL(10,3)
+  column(EffectiveDate) : DATE
+  column(ExpiryDate) : DATE
+  column(IsActive) : BOOLEAN
+  column(CreatedBy) : VARCHAR(100)
+  column(CreatedDate) : DATETIME
+  column(TotalComponents) : INT
+  foreign_key(ComponentMaterialCode) : VARCHAR(50) [FK → Inventory]
+  column(ComponentDescription) : VARCHAR(255)
+}
+
+entity "MaterialOrder" as MaterialOrder <<T>> {
+  primary_key(MaterialOrderID) : VARCHAR(50) [PK]
+  --
+  column(MaterialName) : VARCHAR(255)
+  column(UnitOfMeasure) : VARCHAR(20)
+  column(QuantityRequired) : INT
+  column(QuantityIssued) : INT
+  column(ShortageFlag) : BOOLEAN
+  column(IssueDate) : DATETIME
+  column(IssuedBy) : VARCHAR(100)
+  column(MaterialOrderStatus) : VARCHAR(50)
+  foreign_key(ProductionOrderID) : VARCHAR(50) [FK → ProductionOrder]
+  foreign_key(MaterialCode) : VARCHAR(50) [FK → Inventory]
+}
+
+entity "Inventory" as Inventory <<T>> {
+  primary_key(MaterialCode) : VARCHAR(50) [PK]
+  --
+  column(MaterialDescription) : VARCHAR(255)
+  column(Category) : VARCHAR(100)
+  column(AvailableQty) : INT
+  column(ReorderLevel) : INT
+  column(MaxStockLevel) : INT
+  column(UnitOfMeasure) : VARCHAR(20)
+  column(ConsumptionRate) : DECIMAL(10,2)
+  column(LowStockFlag) : BOOLEAN
+  column(ShortageQty) : INT
+  column(SuggestedOrderQty) : INT
+  column(LastUpdated) : DATETIME
+  column(UpdatedBy) : VARCHAR(100)
+}
+
+entity "Operation" as Operation <<T>> {
+  primary_key(OperationID) : VARCHAR(50) [PK]
+  --
+  column(StationID) : VARCHAR(50)
+  column(OperatorName) : VARCHAR(100)
+  column(StartTime) : DATETIME
+  column(EndTime) : DATETIME
+  column(PlannedCycleTime) : INT
+  column(ActualCycleTime) : INT
+  column(Status) : VARCHAR(50)
+  column(DowntimeMinutes) : INT
+  foreign_key(ProductionOrderID) : VARCHAR(50) [FK → ProductionOrder]
+}
+
+entity "QualityInspection" as QualityInspection <<T>> {
+  primary_key(InspectionID) : VARCHAR(50) [PK]
+  --
+  column(BottleID) : VARCHAR(50)
+  column(InspectorName) : VARCHAR(100)
+  column(InspectionDate) : DATETIME
+  column(CapTightness) : VARCHAR(50)
+  column(BallCount) : INT
+  column(BallColorMatch) : BOOLEAN
+  column(LeakTest) : VARCHAR(50)
+  column(VisualDefects) : VARCHAR(255)
+  column(InspectionResult) : VARCHAR(50)
+  column(RejectionReason) : VARCHAR(255)
+  column(ApprovedForShipping) : BOOLEAN
+  foreign_key(ProductionOrderID) : VARCHAR(50) [FK → ProductionOrder]
+}
+
+entity "SPCMonitoring" as SPCMonitoring <<T>> {
+  primary_key(SPCID) : VARCHAR(50) [PK]
+  --
+  column(CharacteristicName) : VARCHAR(100)
+  column(MeasuredValue) : DECIMAL(10,3)
+  column(UCL) : DECIMAL(10,3)
+  column(LCL) : DECIMAL(10,3)
+  column(Target) : DECIMAL(10,3)
+  column(MeasurementTime) : DATETIME
+  column(OutOfControl) : BOOLEAN
+  column(ControlChartType) : VARCHAR(50)
+  foreign_key(ProductionOrderID) : VARCHAR(50) [FK → ProductionOrder]
+}
+
+entity "OEEDashboard" as OEEDashboard <<T>> {
+  primary_key(OEEID) : VARCHAR(50) [PK]
+  --
+  column(ShiftID) : VARCHAR(50)
+  column(PlannedProductionTime) : INT
+  column(ActualRuntime) : INT
+  column(Downtime) : INT
+  column(PlannedOutput) : INT
+  column(ActualOutput) : INT
+  column(GoodOutput) : INT
+  column(RejectedQty) : INT
+  column(Availability) : DECIMAL(5,2)
+  column(Performance) : DECIMAL(5,2)
+  column(Quality) : DECIMAL(5,2)
+  column(OEE) : DECIMAL(5,2)
+  foreign_key(ProductionOrderID) : VARCHAR(50) [FK → ProductionOrder]
+}
+
+entity "Traceability" as Traceability <<T>> {
+  primary_key(TraceabilityID) : VARCHAR(50) [PK]
+  --
+  column(BottleID) : VARCHAR(50) [UK]
+  column(ProductCode) : VARCHAR(50)
+  column(MaterialsUsed) : TEXT
+  column(ProductionDate) : DATE
+  column(ShiftID) : VARCHAR(50)
+  column(OperatorName) : VARCHAR(100)
+  column(StationID) : VARCHAR(50)
+  column(QualityStatus) : VARCHAR(50)
+  column(ShippingStatus) : VARCHAR(50)
+  column(ShipmentDate) : DATE
+  column(TraceabilityStatus) : VARCHAR(50)
+  foreign_key(ProductionOrderID) : VARCHAR(50) [FK → ProductionOrder]
+  foreign_key(InspectionID) : VARCHAR(50) [FK → QualityInspection]
+}
+
+entity "Shipping" as Shipping <<T>> {
+  primary_key(ShipmentID) : VARCHAR(50) [PK]
+  --
+  column(ProductCode) : VARCHAR(50)
+  column(QuantityShipped) : INT
+  column(DispatchDate) : DATE
+  column(ExpectedDeliveryDate) : DATE
+  column(ShippingStatus) : VARCHAR(50)
+  column(BottleIDsShipped) : TEXT
+  column(Remarks) : VARCHAR(500)
+  foreign_key(SalesOrderID) : VARCHAR(50) [FK → SalesOrder]
+  foreign_key(CustomerOrderID) : INT [FK → CustomerOrder]
+}
+
+entity "PreventiveMaintenance" as PreventiveMaintenance <<T>> {
+  primary_key(MaintenanceID) : VARCHAR(50) [PK]
+  --
+  column(EquipmentID) : VARCHAR(50)
+  column(EquipmentName) : VARCHAR(255)
+  column(MaintenanceType) : VARCHAR(50)
+  column(PlannedStartDate) : DATETIME
+  column(PlannedEndDate) : DATETIME
+  column(ActualStartDate) : DATETIME
+  column(ActualEndDate) : DATETIME
+  column(PerformedBy) : VARCHAR(100)
+  column(Status) : VARCHAR(50)
+  column(DowntimeImpact) : INT
+}
+
+entity "SOP" as SOP <<T>> {
+  primary_key(SOPID) : VARCHAR(50) [PK]
+  --
+  column(SOPName) : VARCHAR(255)
+  column(Category) : VARCHAR(100)
+  column(Version) : VARCHAR(20)
+  column(UploadedBy) : VARCHAR(100)
+  column(UploadDate) : DATE
+  column(FilePath) : VARCHAR(500)
+  column(IsActive) : BOOLEAN
+}
+
+entity "SCADAData" as SCADAData <<T>> {
+  primary_key(TagName) : VARCHAR(100) [PK]
+  --
+  column(StationID) : VARCHAR(50)
+  column(TagValue) : DECIMAL(10,3)
+  column(Timestamp) : DATETIME
+  column(DataType) : VARCHAR(50)
+  foreign_key(ProductionOrderID) : VARCHAR(50) [FK]
+}
+
+entity "Dashboard" as Dashboard <<T>> {
+  primary_key(DashboardID) : VARCHAR(50) [PK]
+  --
+  column(TotalOrders) : INT
+  column(OrdersInProgress) : INT
+  column(OrdersCompleted) : INT
+  column(ProductionTarget) : INT
+  column(ProductionActual) : INT
+  column(RejectionRate) : DECIMAL(5,2)
+  column(InventoryAlerts) : INT
+  column(OEELive) : DECIMAL(5,2)
+  column(ShiftStatus) : VARCHAR(50)
+  column(LastRefresh) : DATETIME
+  foreign_key(UserID) : VARCHAR(50) [FK → User]
+}
+
+' ==================== RELATIONSHIPS ====================
+
+' User relationships
+User ||--o{ Dashboard : "views"
+
+' Order flow relationships
+CustomerOrder ||--o{ SalesOrder : "generates"
+CustomerOrder ||--o{ Shipping : "ships"
+SalesOrder ||--o{ ProductionOrder : "creates"
+SalesOrder ||--o{ Shipping : "fulfills"
+
+' Production relationships
+Recipe ||--o{ CustomerOrder : "orders"
+Recipe ||--o{ SalesOrder : "produces"
+Recipe ||--o{ ProductionOrder : "defines"
+ProductionOrder ||--o{ MaterialOrder : "requires"
+ProductionOrder ||--o{ Operation : "executes"
+ProductionOrder ||--o{ QualityInspection : "inspects"
+ProductionOrder ||--o{ SPCMonitoring : "monitors"
+ProductionOrder ||--o{ OEEDashboard : "calculates"
+ProductionOrder ||--o{ Traceability : "tracks"
+ProductionOrder ||--o{ SCADAData : "logs"
+
+' Material relationships
+Recipe ||--o{ MaterialOrder : "calculates"
+Inventory ||--o{ Recipe : "supplies"
+Inventory ||--o{ MaterialOrder : "issues"
+
+' Quality relationships
+QualityInspection ||--o{ Traceability : "validates"
+
+' Notes for clarification
+note top of User
+  **Central User Table**
+  All system users with role-based access
+  Simplified for simulation
+end note
+
+note right of Recipe
+  **Product Recipe**
+  Defines material requirements
+  for each product variant
+  Used for material calculation
+end note
+
+note bottom of SCADAData
+  **SCADA Integration**
+  Real-time tag-based data
+  Written directly by SCADA system
+  
+  **Tag Examples:**
+  • StationStatus (Running/Down/Idle)
+  • GoodCount (units produced)
+  • CycleTime (seconds per unit)
+  • DowntimeMinutes
+  
+  Read by ERP for OEE calculation
+  Flexible tag-value pair structure
+end note
+
+note bottom of Inventory
+  **Merged Module**
+  Combines Inventory Management
+  + Reorder functionality
+  Single source of truth for stock
+end note
+
+note right of MaterialOrder
+  **Material Planning**
+  Links Production Order to materials
+  Uses Recipe for qty calculation
+  QuantityRequired = PlannedQty × Recipe
+end note
+
+note left of Traceability
+  **Complete Traceability**
+  Links product serial number to:
+  • Production Order
+  • Raw material batches
+  • Quality inspection
+  • Station & operator
+  • Shipment status
+end note
+
+' Legend
+legend bottom right
+  **ERD Legend**
+  |<b><color:#b8861b><&key></color></b> | Primary Key (PK) |
+  |<color:#aaaaaa><&key></color> | Foreign Key (FK) |
+  |<color:#efefef><&media-record></color> | Regular Column |
+  | ||--o{ | One-to-Many |
+  
+  **Cardinality:**
+  || = Exactly one (required)
+  |o = Zero or one (optional)
+  }o = Zero or many
+  }| = One or many
+  
+  UK = Unique Key (alternate key)
+end legend
+
+footer ERP Bottle Assembly Database - Entity Relationship Diagram v1.0 - 17 Tables - Exact Schema
+
+@enduml

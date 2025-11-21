@@ -1,0 +1,113 @@
+@startuml ERP_System_Context_Diagram
+!define RECTANGLE class
+
+skinparam backgroundColor #FEFEFE
+skinparam defaultTextAlignment center
+
+skinparam rectangle {
+    BackgroundColor<<system>> #4A90E2
+    BorderColor<<system>> #2E5C8A
+    FontColor<<system>> #FFFFFF
+    FontSize<<system>> 14
+    FontStyle<<system>> bold
+    
+    BackgroundColor<<actor>> #82C46C
+    BorderColor<<actor>> #5A8F4A
+    FontColor<<actor>> #FFFFFF
+    
+    BackgroundColor<<external>> #F39C12
+    BorderColor<<external>> #C87F0A
+    FontColor<<external>> #FFFFFF
+}
+
+title System Context Diagram - ERP Bottle Assembly Simulation System
+
+' External Actors
+rectangle "<<actor>>\n**Administrator**\n\n• User Management\n• System Configuration\n• Master Data Setup\n• Reports & Analytics" as Admin #82C46C
+
+rectangle "<<actor>>\n**Operator**\n\n• Production Execution\n• Quality Inspection\n• Inventory Management\n• Order Processing" as Operator #82C46C
+
+' Central System
+rectangle "<<system>>\n\n**ERP BOTTLE ASSEMBLY\nSIMULATION SYSTEM**\n\n• Order Management\n• Production Planning\n• Recipe Management\n• Material Management\n• Inventory Control\n• Quality Control\n• OEE Monitoring\n• Traceability\n• Shipping\n• Maintenance\n• SOP Management\n• Dashboard & Reports" as ERPSystem #4A90E2 {
+}
+
+' External Systems
+rectangle "<<external>>\n**SCADA System**\n\nReal-time Production\nData Collection\n• Machine Status\n• Cycle Times\n• Downtime Events\n• Production Counts" as SCADA #F39C12
+
+rectangle "<<external>>\n**Database Server**\n\nMySQL/PostgreSQL/\nSQL Server\n• Application Data\n• Historical Records\n• Audit Logs" as Database #F39C12
+
+rectangle "<<external>>\n**Notification\nService**\n\nEmail/SMS Gateway\n• Alerts\n• Reports\n• Notifications" as Notification #F39C12
+
+' Actor Interactions with System
+Admin -down-> ERPSystem : • Manages Users & Roles\n• Configures System Settings\n• Creates Recipes & Master Data\n• Manages SOPs\n• Views All Reports & Dashboards
+
+Operator -down-> ERPSystem : • Processes Customer Orders\n• Creates Production Orders\n• Records Production Data\n• Performs Quality Inspections\n• Manages Inventory & Materials\n• Processes Shipments\n• Records Maintenance Activities
+
+' System Interactions with External Systems
+' SCADA and ERP share the same database
+SCADA -down-> Database : Writes Real-time Data\n(Machine Status, Production Counts,\nCycle Times, Downtime Events)\n[SQL INSERT/UPDATE]
+
+ERPSystem -down-> Database : Reads/Writes Data\n(Application Logic, Business Rules,\nOrder Processing, Inventory Updates)\n[SQL Queries/Transactions]
+
+Database -up-> ERPSystem : Returns Query Results\nProvides SCADA Data\nStores Transactions
+
+Database -up-> SCADA : Confirms Data Storage
+
+ERPSystem -right-> Notification : Sends Alerts\n(Low Stock, Quality Issues,\nMaintenance Due)
+Notification -left-> ERPSystem : Delivery Status
+
+' Notes
+note right of ERPSystem
+  **Core System Functions:**
+  • Recipe-based material calculation
+  • Automatic reorder suggestions
+  • Real-time inventory tracking
+  • Complete lot traceability
+  • OEE calculation (A × P × Q)
+  • Statistical Process Control
+  • Preventive maintenance scheduling
+end note
+
+note bottom of SCADA
+  **Data Collection:**
+  • Writes directly to Database
+  • Machine status updates
+  • Production counts
+  • Cycle times & downtime
+  • Real-time metrics (1-5 sec refresh)
+  
+  **No Direct ERP Connection:**
+  SCADA and ERP communicate
+  through shared database
+end note
+
+note bottom of Database
+  **Shared Database Architecture:**
+  
+  **17 Tables:**
+  User, CustomerOrder, SalesOrder,
+  ProductionOrder, Recipe, MaterialOrder,
+  Inventory, Operation, QualityInspection,
+  SPCMonitoring, OEEDashboard,
+  Traceability, Shipping,
+  PreventiveMaintenance, SOP,
+  SCADAData, Dashboard
+  
+  **Data Sources:**
+  • SCADA writes to SCADAData table
+  • ERP reads SCADA data for OEE
+  • ERP manages all other tables
+  • Shared repository for real-time sync
+end note
+
+' Legend
+legend bottom left
+  **System Context Legend**
+  |<#82C46C> | Human Actors (Users) |
+  |<#4A90E2> | Core ERP System |
+  |<#F39C12> | External Systems/Devices |
+endlegend
+
+footer ERP Bottle Assembly Simulation System - System Context Diagram v1.0
+
+@enduml
