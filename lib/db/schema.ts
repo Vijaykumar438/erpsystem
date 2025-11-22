@@ -125,6 +125,8 @@ export async function initializeAllTables() {
         priority VARCHAR(20) DEFAULT 'normal',
         production_notes TEXT,
         status VARCHAR(50) NOT NULL DEFAULT 'pending',
+        approved_by VARCHAR(100),
+        approval_date TIMESTAMP,
         created_by VARCHAR(150) NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         last_updated TIMESTAMP

@@ -10,12 +10,19 @@ export class CustomerOrderGenerator extends BaseGenerator {
   private deliveryLocations: string[] = [];
 
   async generate(): Promise<number> {
-    // Get products
-    const [products]: any = await this.connection.execute('SELECT product_code, standard_price FROM products');
-    this.productCodes = products.map((p: any) => p.product_code);
+    // Get products from BOM table (products table removed)
+    const [bomItems]: any = await this.connection.execute(
+      `SELECT DISTINCT product_code, product_description 
+       FROM bom 
+       WHERE is_active = TRUE
+       AND (effective_date IS NULL OR effective_date <= CURDATE())
+       AND (expiry_date IS NULL OR expiry_date >= CURDATE())`
+    );
+    this.productCodes = bomItems.map((b: any) => b.product_code);
     const productPrices: Record<string, number> = {};
-    products.forEach((p: any) => {
-      productPrices[p.product_code] = parseFloat(p.standard_price) || 100;
+    // Use default price since price not stored in BOM
+    bomItems.forEach((b: any) => {
+      productPrices[b.product_code] = 100; // Default price
     });
 
     if (this.productCodes.length === 0) {

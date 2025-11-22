@@ -130,7 +130,7 @@ const CREATE_TABLE_STATEMENTS = {
     CREATE TABLE IF NOT EXISTS operations (
       operation_id VARCHAR(50) PRIMARY KEY,
       production_order_id VARCHAR(50),
-      station_id VARCHAR(50),
+      -- station_id VARCHAR(50), -- REMOVED: Production flows through all 6 stations sequentially
       operator_name VARCHAR(100),
       start_time DATETIME,
       end_time DATETIME,

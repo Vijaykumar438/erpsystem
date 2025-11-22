@@ -32,7 +32,7 @@ export class OEEGenerator extends BaseGenerator {
     );
     const selectedOrders = this.shuffleArray([...productionOrders]).slice(0, Math.floor(oeeCount));
 
-    const shifts = ['Shift A', 'Shift B', 'Day Shift', 'Night Shift'];
+    const shifts = ['A', 'B', 'C']; // Static shifts only (Vijay's feedback)
 
     let count = 0;
     for (let i = 0; i < selectedOrders.length; i++) {

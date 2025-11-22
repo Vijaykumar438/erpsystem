@@ -49,18 +49,18 @@ export class SalesOrderGenerator extends BaseGenerator {
         const co = selectedCustomerOrders[i];
         const salesOrderId = `SO-${this.tenantId}-${String(i + 1).padStart(3, '0')}`;
         
-        // Get product details
+        // Get product description from BOM (products table removed)
         let productDescription = co.product_code;
         try {
-          const [product]: any = await this.connection.execute(
-            'SELECT product_name FROM products WHERE product_code = ?',
+          const [bomItem]: any = await this.connection.execute(
+            'SELECT product_description FROM bom WHERE product_code = ? LIMIT 1',
             [co.product_code]
           );
-          if (product && product.length > 0) {
-            productDescription = product[0].product_name || co.product_code;
+          if (bomItem && bomItem.length > 0 && bomItem[0].product_description) {
+            productDescription = bomItem[0].product_description;
           }
         } catch (error) {
-          // Use product code if product not found
+          // Use product code if not found in BOM
           productDescription = co.product_code;
         }
 

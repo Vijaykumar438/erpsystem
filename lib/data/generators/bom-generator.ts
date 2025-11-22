@@ -6,9 +6,21 @@ import { BaseGenerator } from './base-generator';
 
 export class BOMGenerator extends BaseGenerator {
   async generate(): Promise<number> {
-    // Get all products and materials
-    const [products]: any = await this.connection.execute('SELECT product_code FROM products');
-    const [materials]: any = await this.connection.execute('SELECT material_code, category FROM inventory');
+    // Get all products from BOM table (products table removed)
+    // Products are defined by their existence in BOM
+    const [bomItems]: any = await this.connection.execute(
+      `SELECT DISTINCT product_code 
+       FROM bom 
+       WHERE is_active = TRUE`
+    );
+    const products = bomItems.map((b: any) => ({ product_code: b.product_code }));
+    
+    // Get only the 5 allowed raw materials
+    const [materials]: any = await this.connection.execute(
+      `SELECT material_code, category 
+       FROM inventory 
+       WHERE material_code IN ('BTL-EMPTY', 'BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE', 'CAP-STD')`
+    );
 
     if (products.length === 0 || materials.length === 0) {
       return 0;
@@ -17,9 +29,10 @@ export class BOMGenerator extends BaseGenerator {
     let count = 0;
     let bomId = 1;
 
-    // Create BOM for each product (2-4 materials per product)
+    // Create BOM for each product (maximum 5 materials per product)
     for (const product of products) {
-      const materialCount = this.randomInt(2, 4);
+      // Maximum 5 materials per product (Vijay's feedback)
+      const materialCount = Math.min(this.randomInt(2, 5), materials.length, 5);
       const selectedMaterials = this.shuffleArray([...materials]).slice(0, materialCount);
 
       for (const material of selectedMaterials) {

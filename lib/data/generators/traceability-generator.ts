@@ -31,7 +31,7 @@ export class TraceabilityGenerator extends BaseGenerator {
 
     const stations = ['Station 1', 'Station 2', 'Station 3', 'Molding', 'Assembly'];
     const operators = ['Operator 1', 'Operator 2', 'Operator 3', 'John Doe', 'Jane Smith'];
-    const shifts = ['Shift A', 'Shift B', 'Day Shift', 'Night Shift'];
+    const shifts = ['A', 'B', 'C']; // Static shifts only (Vijay's feedback)
 
     for (const po of productionOrders) {
       if (bottlesGenerated >= totalBottles) break;
