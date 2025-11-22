@@ -11,8 +11,7 @@ TABLE PURPOSES - QUICK REFERENCE:
 9. oee - Overall Equipment Effectiveness metrics calculation
 10. operations - Station-level production operations with timing and status
 11. production_orders - Central production order driving manufacturing execution
-12. products - Product master data (finished goods you manufacture/sell)
-13. quality_inspections - Quality inspection results with multiple test criteria
+12. quality_inspections - Quality inspection results with multiple test criteria
 14. sales_orders - Internal sales orders created from customer orders
 15. scada_data - Real-time SCADA data from production equipment
 16. shipping_schedules - Shipping schedule and dispatch information

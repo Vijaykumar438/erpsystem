@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
       'production_orders',
       'material_orders',
       'inventory',
-      'products',
+      // 'products' - REMOVED: Products table removed, products are managed through BOM table
       'bom',
       'quality_inspections',
       'shipping_schedules',

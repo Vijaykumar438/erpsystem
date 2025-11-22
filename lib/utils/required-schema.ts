@@ -16,8 +16,9 @@ export const REQUIRED_TABLES_SCHEMA: Record<string, string[]> = {
   production_orders: [
     'production_order_id', 'sales_order_id', 'product_code', 'planned_qty',
     'produced_qty', 'good_count', 'reject_count', 'start_date', 'end_date',
-    'tact_time', 'actual_cycle_time', 'production_line', 'priority', 'notes',
+    'tact_time', 'actual_cycle_time', 'priority', 'notes',
     'status', 'shift_id', 'operator_name', 'created_by', 'created_at', 'last_updated'
+    // 'production_line' - REMOVED: Production lines are managed centrally from Station Mapping module
   ],
   material_orders: [
     'material_order_id', 'production_order_id', 'material_code', 'material_name',
@@ -31,10 +32,7 @@ export const REQUIRED_TABLES_SCHEMA: Record<string, string[]> = {
     'low_stock_flag', 'shortage_qty', 'suggested_order_qty', 'supplier_name',
     'lead_time_days', 'cost_per_unit', 'last_updated', 'updated_by'
   ],
-  products: [
-    'product_code', 'product_name', 'description', 'standard_price',
-    'status', 'created_at', 'last_updated'
-  ],
+  // products: REMOVED - Products table removed, products are managed through BOM table
   bom: [
     'bom_id', 'recipe_id', 'product_code', 'product_description', 'material_code',
     'component_description', 'quantity_per_unit', 'effective_date', 'expiry_date',
@@ -93,9 +91,10 @@ export const REQUIRED_TABLES_SCHEMA: Record<string, string[]> = {
     'id', 'location', 'usage_count', 'created_at'
   ],
   operations: [
-    'operation_id', 'production_order_id', 'station_id', 'operator_name',
+    'operation_id', 'production_order_id', 'operator_name',
     'start_time', 'end_time', 'planned_cycle_time', 'actual_cycle_time',
     'status', 'downtime_minutes', 'created_at'
+    // 'station_id' - REMOVED: Production flows through all 6 stations sequentially
   ],
   scada_data: [
     'tag_name', 'production_order_id', 'station_id', 'tag_value',
@@ -156,7 +155,7 @@ export const COLUMN_TYPE_MAPPINGS: Record<string, Record<string, string>> = {
     end_date: 'DATETIME',
     tact_time: 'DECIMAL(6,2)',
     actual_cycle_time: 'DECIMAL(6,2)',
-    production_line: 'VARCHAR(50)',
+    // production_line: 'VARCHAR(50)', // REMOVED: Production lines are managed centrally from Station Mapping module
     priority: 'VARCHAR(20)',
     notes: 'TEXT',
     status: 'VARCHAR(50)',
@@ -386,7 +385,7 @@ export const COLUMN_TYPE_MAPPINGS: Record<string, Record<string, string>> = {
   operations: {
     operation_id: 'VARCHAR(50)',
     production_order_id: 'VARCHAR(50)',
-    station_id: 'VARCHAR(50)',
+    // station_id: 'VARCHAR(50)', // REMOVED: Production flows through all 6 stations sequentially
     operator_name: 'VARCHAR(100)',
     start_time: 'DATETIME',
     end_time: 'DATETIME',
