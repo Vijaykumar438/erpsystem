@@ -26,7 +26,7 @@ export async function initializeAllTables() {
     await sql`
       CREATE TABLE IF NOT EXISTS users (
         user_id VARCHAR(50) PRIMARY KEY,
-        tenant_id VARCHAR(50) REFERENCES tenants(tenant_id),
+        tenant_id VARCHAR(50) REFERENCES tenants(tenant_id) ON DELETE CASCADE ON UPDATE CASCADE,
         full_name VARCHAR(100) NOT NULL,
         email VARCHAR(150) NOT NULL UNIQUE,
         password VARCHAR(255) NOT NULL,
@@ -36,6 +36,25 @@ export async function initializeAllTables() {
         last_login TIMESTAMP
       )
     `;
+    
+    // If table already exists, alter the foreign key constraint to add CASCADE
+    try {
+      await sql`
+        ALTER TABLE users 
+        DROP CONSTRAINT IF EXISTS users_tenant_id_fkey
+      `;
+      await sql`
+        ALTER TABLE users 
+        ADD CONSTRAINT users_tenant_id_fkey 
+        FOREIGN KEY (tenant_id) 
+        REFERENCES tenants(tenant_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE
+      `;
+    } catch (error: any) {
+      // Constraint might not exist or might already have CASCADE - ignore error
+      console.log('Note: Could not alter foreign key constraint (may already be correct):', error.message);
+    }
 
     // Tenant Data Tables (with tenant_id for isolation)
     // Products table removed - products are managed through BOM table

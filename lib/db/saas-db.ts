@@ -55,11 +55,11 @@ export async function initSaasDatabase() {
       EXECUTE FUNCTION generate_tenant_id()
     `;
 
-    // Create Users table
+    // Create Users table with CASCADE delete to handle tenant deletion
     await sql`
       CREATE TABLE IF NOT EXISTS users (
         user_id VARCHAR(50) PRIMARY KEY,
-        tenant_id VARCHAR(50) REFERENCES tenants(tenant_id),
+        tenant_id VARCHAR(50) REFERENCES tenants(tenant_id) ON DELETE CASCADE ON UPDATE CASCADE,
         full_name VARCHAR(100) NOT NULL,
         email VARCHAR(150) NOT NULL UNIQUE,
         password VARCHAR(255) NOT NULL,
@@ -69,6 +69,26 @@ export async function initSaasDatabase() {
         last_login TIMESTAMP
       )
     `;
+    
+    // If table already exists, alter the foreign key constraint to add CASCADE
+    // This handles existing databases that were created before CASCADE was added
+    try {
+      await sql`
+        ALTER TABLE users 
+        DROP CONSTRAINT IF EXISTS users_tenant_id_fkey
+      `;
+      await sql`
+        ALTER TABLE users 
+        ADD CONSTRAINT users_tenant_id_fkey 
+        FOREIGN KEY (tenant_id) 
+        REFERENCES tenants(tenant_id) 
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE
+      `;
+    } catch (error: any) {
+      // Constraint might not exist or might already have CASCADE - ignore error
+      console.log('Note: Could not alter foreign key constraint (may already be correct):', error.message);
+    }
 
     // Create function to generate user ID
     await sql`
@@ -157,8 +177,11 @@ export const saasDb = {
     return result.rows[0];
   },
 
-  // Delete tenant
+  // Delete tenant (deletes all associated users first to avoid foreign key constraint violation)
   deleteTenant: async (tenantId: string) => {
+    // First, delete all users associated with this tenant
+    await sql`DELETE FROM users WHERE tenant_id = ${tenantId}`;
+    // Then delete the tenant
     await sql`DELETE FROM tenants WHERE tenant_id = ${tenantId}`;
     return true;
   },
