@@ -40,10 +40,10 @@ export class ProductionOrderGenerator extends BaseGenerator {
       { status: 'cancelled', weight: 2 },
     ];
 
-    const productionLines = ['Line 1', 'Line 2', 'Line 3', 'Line A', 'Line B'];
+    // production_line removed - production lines are managed centrally from Station Mapping module
     const priorities = ['low', 'normal', 'high'];
     const operators = ['Operator 1', 'Operator 2', 'Operator 3', 'John Doe', 'Jane Smith'];
-    const shifts = ['Shift A', 'Shift B', 'Day Shift', 'Night Shift'];
+    const shifts = ['A', 'B', 'C']; // Static shifts only
 
     let count = 0;
     for (let i = 0; i < selectedSalesOrders.length; i++) {
@@ -80,7 +80,7 @@ export class ProductionOrderGenerator extends BaseGenerator {
           ? this.randomDecimal(tactTime * 0.9, tactTime * 1.2, 2)
           : null;
 
-        const productionLine = this.randomElement(productionLines);
+        // production_line removed
         const priority = this.randomElement(priorities);
         const notes = this.randomBoolean() ? `Production notes for ${so.sales_order_id}` : null;
         const operatorName = status === 'in_progress' || status === 'completed'
@@ -103,9 +103,9 @@ export class ProductionOrderGenerator extends BaseGenerator {
             `INSERT INTO production_orders (
               production_order_id, sales_order_id, product_code, planned_qty,
               produced_qty, good_count, reject_count, start_date, end_date,
-              tact_time, actual_cycle_time, production_line, priority, notes,
+              tact_time, actual_cycle_time, priority, notes,
               status, shift_id, operator_name, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               productionOrderId,
               so.sales_order_id,
@@ -118,7 +118,6 @@ export class ProductionOrderGenerator extends BaseGenerator {
               this.formatDateTime(endDate),
               tactTime,
               actualCycleTime,
-              productionLine,
               priority,
               notes,
               status,

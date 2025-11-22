@@ -7,8 +7,9 @@ import { BaseGenerator } from './base-generator';
 export class OperationsGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get production orders
+    // production_line removed - production lines are managed centrally from Station Mapping module
     const [productionOrders]: any = await this.connection.execute(
-      `SELECT production_order_id, tact_time, actual_cycle_time, production_line
+      `SELECT production_order_id, tact_time, actual_cycle_time
        FROM production_orders
        WHERE status IN ('completed', 'in_progress')`
     );
@@ -30,7 +31,7 @@ export class OperationsGenerator extends BaseGenerator {
     );
     const selectedOrders = this.shuffleArray([...productionOrders]).slice(0, operationCount);
 
-    const stations = ['Station 1', 'Station 2', 'Station 3', 'Molding', 'Assembly', 'Packaging'];
+    // station_id removed - production flows through all 6 fixed stations sequentially
     const operators = ['Operator 1', 'Operator 2', 'Operator 3', 'John Doe', 'Jane Smith'];
     const statuses = ['completed', 'in_progress', 'pending'];
 
@@ -40,7 +41,7 @@ export class OperationsGenerator extends BaseGenerator {
         const po = selectedOrders[i];
         const operationId = `OP-${this.tenantId}-${String(i + 1).padStart(3, '0')}`;
         
-        const stationId = this.randomElement(stations);
+        // station_id removed
         const operatorName = this.randomElement(operators);
         const startTime = this.randomDateInPast(); // Uses this.months from constructor
         const endTime = new Date(startTime);
@@ -60,14 +61,13 @@ export class OperationsGenerator extends BaseGenerator {
         if (existing.length === 0) {
           await this.connection.execute(
             `INSERT INTO operations (
-              operation_id, production_order_id, station_id, operator_name,
+              operation_id, production_order_id, operator_name,
               start_time, end_time, planned_cycle_time, actual_cycle_time,
               status, downtime_minutes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               operationId,
               po.production_order_id,
-              stationId,
               operatorName,
               this.formatDateTime(startTime),
               this.formatDateTime(endTime),

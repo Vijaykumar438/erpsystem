@@ -145,7 +145,7 @@ export async function initializeAllTables() {
         end_date TIMESTAMP NOT NULL,
         tact_time DECIMAL(6,2) NOT NULL,
         actual_cycle_time DECIMAL(6,2),
-        production_line VARCHAR(50),
+        -- production_line VARCHAR(50), -- REMOVED: Production lines are managed centrally from Station Mapping module
         priority VARCHAR(20) DEFAULT 'normal',
         notes TEXT,
         status VARCHAR(50) NOT NULL DEFAULT 'draft',
