@@ -108,7 +108,25 @@ export async function POST(request: NextRequest) {
     const bottleId = body.bottleId !== undefined ? (body.bottleId || null) : null;
     const inspectionDate = body.inspectionDate !== undefined ? body.inspectionDate : null;
     const inspector = body.inspector !== undefined ? body.inspector : null;
-    const inspectedQty = body.inspectedQty !== undefined ? body.inspectedQty : null;
+    
+    // Fetch Produced Quantity from SCADA GoodCount tag if not provided
+    let inspectedQty = body.inspectedQty !== undefined ? body.inspectedQty : null;
+    if (!inspectedQty && productionOrderId) {
+      try {
+        const [scadaData]: any = await connection.execute(
+          `SELECT tag_value FROM scada_data 
+           WHERE tag_name = 'GoodCount' AND production_order_id = ? 
+           ORDER BY timestamp DESC LIMIT 1`,
+          [productionOrderId]
+        );
+        if (scadaData && scadaData.length > 0 && scadaData[0].tag_value) {
+          inspectedQty = parseInt(scadaData[0].tag_value);
+        }
+      } catch (error) {
+        console.warn('Failed to fetch SCADA GoodCount:', error);
+        // Continue without SCADA data
+      }
+    }
     const passed = body.passed !== undefined ? body.passed : null;
     const failed = body.failed !== undefined ? body.failed : null;
     const passRate = body.passRate !== undefined ? body.passRate : null;

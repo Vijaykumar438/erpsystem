@@ -19,7 +19,7 @@ const REQUIRED_TABLES_SCHEMA = {
   production_orders: [
     'production_order_id', 'sales_order_id', 'product_code', 'planned_qty',
     'produced_qty', 'good_count', 'reject_count', 'start_date', 'end_date',
-    'tact_time', 'actual_cycle_time', 'production_line', 'priority', 'notes',
+    'tact_time', 'actual_cycle_time', 'priority', 'notes',
     'status', 'shift_id', 'operator_name', 'created_by', 'created_at', 'last_updated'
   ],
   material_orders: [
@@ -34,10 +34,7 @@ const REQUIRED_TABLES_SCHEMA = {
     'low_stock_flag', 'shortage_qty', 'suggested_order_qty', 'supplier_name',
     'lead_time_days', 'cost_per_unit', 'last_updated', 'updated_by'
   ],
-  products: [
-    'product_code', 'product_name', 'description', 'standard_price',
-    'status', 'created_at', 'last_updated'
-  ],
+  // Products table removed - products are managed through BOM table
   bom: [
     'bom_id', 'recipe_id', 'product_code', 'product_description', 'material_code',
     'component_description', 'quantity_per_unit', 'effective_date', 'expiry_date',
@@ -96,7 +93,7 @@ const REQUIRED_TABLES_SCHEMA = {
     'id', 'location', 'usage_count', 'created_at'
   ],
   operations: [
-    'operation_id', 'production_order_id', 'station_id', 'operator_name',
+    'operation_id', 'production_order_id', 'operator_name',
     'start_time', 'end_time', 'planned_cycle_time', 'actual_cycle_time',
     'status', 'downtime_minutes', 'created_at'
   ],

@@ -4,11 +4,26 @@
 
 **Product Master / BOM** is where you define your products and their recipes (Bill of Materials). A BOM is a list of all materials needed to make one unit of a product - like a recipe that tells you exactly what ingredients and how much of each you need.
 
+### ⚠️ Important Restrictions
+
+**Maximum 5 Raw Materials**: Each product can have a maximum of 5 raw materials in its BOM.
+
+**Allowed Materials Only**: Only the following 5 raw materials are available:
+- BTL-EMPTY (Bottle)
+- BALL-GREEN
+- BALL-BLUE
+- BALL-ORANGE
+- CAP-STD (Bottle Cap)
+
+**Stock Validation**: During order creation, the system automatically checks inventory availability of all 5 raw materials before confirming the order.
+
+**Product Management**: The products table has been removed. Products are now managed through BOM entries.
+
 ### Why This Page Matters
 
-**Product Definition**: Create and manage all your products in one place
+**Product Definition**: Products are defined through BOM entries (product table removed)
 
-**Recipe Management**: Define what materials go into each product and in what quantities
+**Recipe Management**: Define what materials go into each product (maximum 5 materials)
 
 **Recipe Versioning**: Handle recipe changes over time with date ranges
 
@@ -38,7 +53,7 @@
 
 **"Product Master / BOM" Title**: Shows you're on the right page
 
-**"Add Product" Button** (green button with + icon): Click to create a new product
+**Note**: Product management UI has been removed. Products are now managed through BOM configuration.
 
 ### 2.2 Products Table
 

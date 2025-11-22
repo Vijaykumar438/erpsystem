@@ -17,6 +17,8 @@ import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import OperationsTutorial from '@/components/tutorial/OperationsTutorial';
+import { SHIFT_OPTIONS } from '@/lib/utils/shifts';
+import { decimalMinutesToMMSS, mmssToDecimalMinutes } from '@/lib/utils/time-format';
 
 const { TextArea } = Input;
 
@@ -87,6 +89,13 @@ export default function OperationsPage() {
       ...operation,
       startTime: operation.startTime ? dayjs(operation.startTime) : null,
       endTime: operation.endTime ? dayjs(operation.endTime) : null,
+      // Convert decimal minutes to mm:ss format for display
+      plannedCycleTime: operation.plannedCycleTime !== undefined && operation.plannedCycleTime !== null
+        ? decimalMinutesToMMSS(operation.plannedCycleTime)
+        : undefined,
+      actualCycleTime: operation.actualCycleTime !== undefined && operation.actualCycleTime !== null
+        ? decimalMinutesToMMSS(operation.actualCycleTime)
+        : undefined,
     });
     setModalOpen(true);
   };
@@ -127,11 +136,21 @@ export default function OperationsPage() {
 
     setLoading(true);
     try {
+      // Convert mm:ss format to decimal minutes for API
+      const plannedCycleTime = typeof values.plannedCycleTime === 'string' 
+        ? mmssToDecimalMinutes(values.plannedCycleTime) 
+        : values.plannedCycleTime;
+      const actualCycleTime = typeof values.actualCycleTime === 'string'
+        ? mmssToDecimalMinutes(values.actualCycleTime)
+        : values.actualCycleTime;
+
       const operationData = {
         ...values,
         tenantId,
         startTime: values.startTime ? values.startTime.toISOString() : null,
         endTime: values.endTime ? values.endTime.toISOString() : null,
+        plannedCycleTime,
+        actualCycleTime,
       };
 
       const url = editingOperation
@@ -197,8 +216,8 @@ export default function OperationsPage() {
           } else if (errorMessage.includes('Foreign key constraint') || errorMessage.includes('FOREIGN KEY')) {
             errorType = 'Reference Error';
             troubleshootingTips = [
-              'The production order ID or station ID may not exist',
-              'Verify the production order and station IDs are valid',
+              'The production order ID may not exist',
+              'Verify the production order ID is valid',
               'Check that the referenced records exist in the system',
             ];
           } else {
@@ -331,12 +350,6 @@ export default function OperationsPage() {
       render: (id) => id || '-',
     },
     {
-      title: 'Station ID',
-      dataIndex: 'stationId',
-      key: 'stationId',
-      render: (id) => id || '-',
-    },
-    {
       title: 'Operator',
       dataIndex: 'operatorName',
       key: 'operatorName',
@@ -364,18 +377,18 @@ export default function OperationsPage() {
       title: 'Planned Cycle Time',
       dataIndex: 'plannedCycleTime',
       key: 'plannedCycleTime',
-      render: (time) => time ? `${time.toFixed(2)}s` : '-',
+      render: (time) => time ? decimalMinutesToMMSS(time) : '-',
     },
     {
       title: 'Actual Cycle Time',
       dataIndex: 'actualCycleTime',
       key: 'actualCycleTime',
-      render: (time) => time ? (
+      render: (time, record) => time ? (
         <Space>
-          <span>{time.toFixed(2)}s</span>
-          {editingOperation?.plannedCycleTime && (
-            <Tag color={time > editingOperation.plannedCycleTime ? 'red' : 'green'}>
-              {time > editingOperation.plannedCycleTime ? 'Over' : 'Under'}
+          <span>{decimalMinutesToMMSS(time)}</span>
+          {record.plannedCycleTime && (
+            <Tag color={time > record.plannedCycleTime ? 'red' : 'green'}>
+              {time > record.plannedCycleTime ? 'Over' : 'Under'}
             </Tag>
           )}
         </Space>
@@ -473,23 +486,12 @@ export default function OperationsPage() {
             />
           </Form.Item>
 
-          <Space className="w-full" size="large">
-            <Form.Item
-              name="stationId"
-              label="Station ID"
-              className="flex-1"
-            >
-              <Input placeholder="e.g., STN-001" />
-            </Form.Item>
-
-            <Form.Item
-              name="operatorName"
-              label="Operator Name"
-              className="flex-1"
-            >
-              <Input placeholder="Enter operator name" />
-            </Form.Item>
-          </Space>
+          <Form.Item
+            name="operatorName"
+            label="Operator Name"
+          >
+            <Input placeholder="Enter operator name" />
+          </Form.Item>
 
           <Space className="w-full" size="large">
             <Form.Item
@@ -512,18 +514,26 @@ export default function OperationsPage() {
           <Space className="w-full" size="large">
             <Form.Item
               name="plannedCycleTime"
-              label="Planned Cycle Time (seconds)"
+              label="Planned Cycle Time (mm:ss)"
               className="flex-1"
+              tooltip="Enter time in minutes:seconds format, e.g., 1:30 for 1 minute 30 seconds"
             >
-              <InputNumber className="w-full" min={0} step={0.1} placeholder="Planned time" />
+              <Input 
+                className="w-full" 
+                placeholder="e.g., 1:30 (1 min 30 sec)" 
+              />
             </Form.Item>
 
             <Form.Item
               name="actualCycleTime"
-              label="Actual Cycle Time (seconds)"
+              label="Actual Cycle Time (mm:ss)"
               className="flex-1"
+              tooltip="Enter time in minutes:seconds format, e.g., 1:30 for 1 minute 30 seconds"
             >
-              <InputNumber className="w-full" min={0} step={0.1} placeholder="Actual time" />
+              <Input 
+                className="w-full" 
+                placeholder="e.g., 1:30 (1 min 30 sec)" 
+              />
             </Form.Item>
           </Space>
 

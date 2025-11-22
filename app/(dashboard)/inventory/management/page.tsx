@@ -16,6 +16,7 @@ import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import InventoryManagementTutorial from '@/components/tutorial/InventoryManagementTutorial';
+import { RAW_MATERIAL_CODES } from '@/lib/utils/raw-materials';
 
 const { TextArea } = Input;
 
@@ -57,11 +58,7 @@ export default function InventoryManagementPage() {
     }
   };
 
-  const handleAdd = () => {
-    setEditingItem(null);
-    form.resetFields();
-    setModalOpen(true);
-  };
+  // handleAdd removed - materials cannot be added
 
   const handleEdit = (item: Inventory) => {
     setEditingItem(item);
@@ -84,13 +81,15 @@ export default function InventoryManagementPage() {
         updatedBy: session?.user?.email,
       };
 
-      const url = editingItem
-        ? `/api/inventory/${editingItem.materialCode}?tenantId=${tenantId}`
-        : '/api/inventory';
-      
-      const response = editingItem
-        ? await api.put(url, itemData)
-        : await api.post(url, itemData);
+      // Only allow updates, not creation
+      if (!editingItem) {
+        message.error('Cannot add new materials. Only the 5 predefined raw materials are allowed.');
+        setLoading(false);
+        return;
+      }
+
+      const url = `/api/inventory/${editingItem.materialCode}?tenantId=${tenantId}`;
+      const response = await api.put(url, itemData);
 
       const data = await response.json();
       if (data.success) {
@@ -161,14 +160,23 @@ export default function InventoryManagementPage() {
     }
   };
 
-  const getActionMenuItems = (item: Inventory): MenuProps['items'] => [
-    {
-      key: 'edit',
-      icon: <EditOutlined />,
-      label: 'Update Stock',
-      onClick: () => handleEdit(item),
-    },
-  ];
+  const getActionMenuItems = (item: Inventory): MenuProps['items'] => {
+    const isAdmin = session?.user?.role === 'tenant_admin' || session?.user?.role === 'super_admin';
+    const isAllowedMaterial = RAW_MATERIAL_CODES.includes(item.materialCode as typeof RAW_MATERIAL_CODES[number]);
+    
+    if (!isAdmin || !isAllowedMaterial) {
+      return [];
+    }
+    
+    return [
+      {
+        key: 'edit',
+        icon: <EditOutlined />,
+        label: 'Update Stock',
+        onClick: () => handleEdit(item),
+      },
+    ];
+  };
 
   const lowStockCount = inventory.filter(item => item.availableQty < item.reorderLevel).length;
 
@@ -332,14 +340,13 @@ export default function InventoryManagementPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Inventory Management</h1>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={handleAdd}
-          size="large"
-        >
-          Add Material
-        </Button>
+      </div>
+
+      <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded">
+        <p className="text-sm text-blue-800">
+          <strong>Note:</strong> Only 5 predefined raw materials are available: BTL-EMPTY (Bottle), BALL-GREEN, BALL-BLUE, BALL-ORANGE, and CAP-STD (Bottle Cap). 
+          Only admin users can modify stock quantities (Available Quantity and Reorder Level). New materials cannot be added.
+        </p>
       </div>
 
       {lowStockCount > 0 && (
@@ -370,70 +377,28 @@ export default function InventoryManagementPage() {
         />
       </div>
 
-      {/* Add/Edit Modal */}
+      {/* Edit Modal - Only for updating stock quantities */}
       <Modal
-        title={editingItem ? 'Update Inventory' : 'Add New Material'}
+        title="Update Inventory Stock"
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         footer={null}
-        width={800}
+        width={600}
       >
+        {editingItem && (
+          <div className="mb-4 p-3 bg-gray-50 border border-gray-200 rounded">
+            <div className="text-sm">
+              <div><strong>Material Code:</strong> {editingItem.materialCode}</div>
+              <div><strong>Description:</strong> {editingItem.materialDescription}</div>
+            </div>
+          </div>
+        )}
         <Form
           form={form}
           layout="vertical"
           onFinish={handleSubmit}
           className="mt-6"
         >
-          <Form.Item
-            name="materialCode"
-            label="Material Code"
-            rules={[{ required: true, message: 'Material code is required' }]}
-          >
-            <Input placeholder="e.g., MAT-BALL-ORG" disabled={!!editingItem} />
-          </Form.Item>
-
-          <Form.Item
-            name="materialDescription"
-            label="Description"
-            rules={[{ required: true, message: 'Description is required' }]}
-          >
-            <Input placeholder="Enter material description" />
-          </Form.Item>
-
-          <Space className="w-full" size="large">
-            <Form.Item
-              name="category"
-              label="Category"
-              rules={[{ required: true, message: 'Category is required' }]}
-              className="flex-1"
-            >
-              <Select
-                placeholder="Select category"
-                options={[
-                  { value: 'Raw Material', label: 'Raw Material' },
-                  { value: 'Packaging', label: 'Packaging' },
-                  { value: 'Consumables', label: 'Consumables' },
-                ]}
-              />
-            </Form.Item>
-
-            <Form.Item
-              name="unitOfMeasure"
-              label="Unit of Measure"
-              rules={[{ required: true, message: 'Unit is required' }]}
-              className="flex-1"
-            >
-              <Select
-                placeholder="Select unit"
-                options={[
-                  { value: 'pieces', label: 'Pieces' },
-                  { value: 'kg', label: 'Kilograms' },
-                  { value: 'liters', label: 'Liters' },
-                  { value: 'meters', label: 'Meters' },
-                ]}
-              />
-            </Form.Item>
-          </Space>
 
           <Space className="w-full" size="large">
             <Form.Item
@@ -461,83 +426,36 @@ export default function InventoryManagementPage() {
             </Form.Item>
           </Space>
 
-          <Space className="w-full" size="large">
-            <Form.Item
-              name="maxStockLevel"
-              label="Max Stock Level"
-              tooltip="Maximum stock capacity for this material"
-              className="flex-1"
-            >
-              <InputNumber className="w-full" placeholder="Maximum stock" min={0} />
-            </Form.Item>
-
-            <Form.Item
-              name="consumptionRate"
-              label="Consumption Rate (per day)"
-              tooltip="Auto-calculated from material order history"
-              className="flex-1"
-            >
-              <InputNumber className="w-full" placeholder="Auto-calculated" disabled />
-            </Form.Item>
-          </Space>
-
           {editingItem && (
-            <>
-              <Space className="w-full" size="large">
-                <Form.Item
-                  label="Low Stock Flag"
-                  className="flex-1"
-                >
+            <div className="mt-4 p-3 bg-gray-50 border border-gray-200 rounded">
+              <div className="text-sm space-y-2">
+                <div className="flex justify-between">
+                  <span><strong>Low Stock Flag:</strong></span>
                   <Tag color={editingItem.lowStockFlag ? 'red' : 'green'}>
                     {editingItem.lowStockFlag ? 'LOW STOCK' : 'OK'}
                   </Tag>
-                </Form.Item>
-                <Form.Item
-                  label="Shortage Quantity"
-                  className="flex-1"
-                >
-                  <Input value={editingItem.shortageQty || 0} disabled />
-                </Form.Item>
-              </Space>
-              <Form.Item
-                label="Suggested Order Quantity"
-                tooltip="Recommended quantity to order to reach max stock level"
-              >
-                <Input value={editingItem.suggestedOrderQty || '-'} disabled />
-              </Form.Item>
-            </>
+                </div>
+                {editingItem.shortageQty !== undefined && editingItem.shortageQty > 0 && (
+                  <div className="flex justify-between">
+                    <span><strong>Shortage Quantity:</strong></span>
+                    <span className="text-red-600">{editingItem.shortageQty.toLocaleString()} {editingItem.unitOfMeasure}</span>
+                  </div>
+                )}
+                {editingItem.suggestedOrderQty && (
+                  <div className="flex justify-between">
+                    <span><strong>Suggested Order Quantity:</strong></span>
+                    <span className="text-green-600">{editingItem.suggestedOrderQty.toLocaleString()} {editingItem.unitOfMeasure}</span>
+                  </div>
+                )}
+              </div>
+            </div>
           )}
-
-          <Form.Item
-            name="supplierName"
-            label="Supplier Name"
-          >
-            <Input placeholder="Enter supplier name" />
-          </Form.Item>
-
-          <Space className="w-full" size="large">
-            <Form.Item
-              name="leadTimeDays"
-              label="Lead Time (days)"
-              className="flex-1"
-            >
-              <InputNumber className="w-full" placeholder="Delivery time" min={1} />
-            </Form.Item>
-
-            <Form.Item
-              name="costPerUnit"
-              label="Cost Per Unit"
-              className="flex-1"
-            >
-              <InputNumber className="w-full" placeholder="Unit cost" min={0.01} step={0.01} prefix="₹" />
-            </Form.Item>
-          </Space>
 
           <Form.Item className="mb-0 mt-6">
             <Space className="w-full justify-end">
               <Button onClick={() => setModalOpen(false)}>Cancel</Button>
               <Button type="primary" htmlType="submit" loading={loading}>
-                {editingItem ? 'Update Inventory' : 'Add Material'}
+                Update Stock
               </Button>
             </Space>
           </Form.Item>

@@ -17,6 +17,12 @@
 
 Quality Inspections track product quality during production, recording defects, pass/fail rates, and disposition decisions.
 
+### ⚠️ Important Changes
+
+**SCADA Integration**: `inspected_qty` (Produced Quantity) is now auto-populated from SCADA's `GoodCount` tag if not manually provided.
+
+**Rejected Quantity from SCADA**: `failed` (Rejected Quantity) can be auto-populated from SCADA's `RejectCount` tag if not manually provided.
+
 ### Inspection Lifecycle
 
 ```mermaid

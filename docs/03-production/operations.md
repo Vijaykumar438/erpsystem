@@ -13,7 +13,21 @@
 
 ## Overview
 
-Operations module tracks production operations at station level, monitoring cycle times and performance.
+Operations module tracks production operations, monitoring cycle times and performance. Production flows sequentially through 6 fixed stations.
+
+### ⚠️ Important Changes
+
+**Station ID Removed**: The `station_id` column has been removed. Production flows through all 6 fixed stations sequentially:
+- Bottle Feeding station
+- Sorting and filling station
+- Capping Station
+- Inspection station
+- Storing station
+- COBOT Station
+
+**Cycle Time Format**: `planned_cycle_time` and `actual_cycle_time` are now in minutes (decimal format, e.g., 1.5 = 1 min 30 sec), displayed as mm:ss format in UI.
+
+**Shift Restriction**: `shift_id` must be one of: 'A', 'B', 'C' (static shifts).
 
 ### Operations Flow
 
@@ -62,12 +76,11 @@ erDiagram
         string operation_id PK
         string tenant_id FK
         string production_order_id FK
-        string station_id
         string operator_name
         timestamp start_time
         timestamp end_time
-        decimal planned_cycle_time
-        decimal actual_cycle_time
+        decimal planned_cycle_time "in minutes (mm:ss format)"
+        decimal actual_cycle_time "in minutes (mm:ss format)"
         string status
         int downtime_minutes
         timestamp created_at

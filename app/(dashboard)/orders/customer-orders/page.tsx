@@ -80,13 +80,29 @@ export default function CustomerOrdersPage() {
   const fetchProducts = async () => {
     if (!tenantId) return;
     try {
-      const response = await api.get(`/api/products?tenantId=${tenantId}`);
+      // Get products from BOM table (products table removed)
+      const response = await api.get(`/api/bom?tenantId=${tenantId}&includeInactive=false`);
       const data = await response.json();
       if (data.success) {
-        setProducts(data.data || []);
+        // Extract unique products from BOM
+        const uniqueProducts = new Map<string, Product>();
+        (data.data || []).forEach((bom: any) => {
+          if (!uniqueProducts.has(bom.productCode)) {
+            uniqueProducts.set(bom.productCode, {
+              productCode: bom.productCode,
+              productName: bom.productDescription || bom.productCode,
+              description: bom.productDescription,
+              standardPrice: undefined, // Price not stored in BOM
+              status: 'active' as const,
+              createdAt: new Date().toISOString(),
+              lastUpdated: undefined,
+            });
+          }
+        });
+        setProducts(Array.from(uniqueProducts.values()));
       }
     } catch (error) {
-      console.error('Failed to load products', error);
+      console.error('Failed to load products from BOM', error);
     }
   };
 

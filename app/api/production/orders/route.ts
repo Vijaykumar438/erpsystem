@@ -147,7 +147,6 @@ export async function POST(request: NextRequest) {
     const startDate = body.startDate !== undefined ? body.startDate : null;
     const endDate = body.endDate !== undefined ? body.endDate : null;
     const tactTime = body.tactTime !== undefined ? (body.tactTime || null) : null;
-    const productionLine = body.productionLine !== undefined ? (body.productionLine || null) : null;
     const priority = body.priority !== undefined ? (body.priority || 'normal') : 'normal';
     const notes = body.notes !== undefined ? (body.notes || null) : null;
     const status = body.status !== undefined ? (body.status || 'draft') : 'draft';
@@ -159,8 +158,8 @@ export async function POST(request: NextRequest) {
       `INSERT INTO production_orders (
         production_order_id, sales_order_id, product_code, planned_qty, produced_qty,
         good_count, reject_count, start_date, end_date, tact_time,
-        production_line, priority, notes, status, shift_id, operator_name, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        priority, notes, status, shift_id, operator_name, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         productionOrderId,
         salesOrderId,
@@ -172,7 +171,6 @@ export async function POST(request: NextRequest) {
         startDate,
         endDate,
         tactTime,
-        productionLine,
         priority,
         notes,
         status,

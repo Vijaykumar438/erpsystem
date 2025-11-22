@@ -15,6 +15,7 @@ import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import ProductsBOMTutorial from '@/components/tutorial/ProductsBOMTutorial';
+import { MAX_BOM_MATERIALS, RAW_MATERIAL_CODES } from '@/lib/utils/raw-materials';
 
 const { TextArea } = Input;
 
@@ -81,7 +82,11 @@ export default function ProductMasterPage() {
       const response = await api.get(`/api/inventory?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        setInventory(data.data || []);
+        // Filter to only show the 5 allowed raw materials
+        const allowedMaterials = (data.data || []).filter((item: Inventory) =>
+          RAW_MATERIAL_CODES.includes(item.materialCode as typeof RAW_MATERIAL_CODES[number])
+        );
+        setInventory(allowedMaterials);
       } else {
         console.error('Failed to load inventory:', data.message);
         message.warning('Failed to load inventory materials. Please add materials in Inventory Management first.');
@@ -218,8 +223,22 @@ export default function ProductMasterPage() {
         bomForm.resetFields();
         fetchBOMs();
       } else {
-        // Check if this is a duplicate BOM entry error
-        if ((response.status === 409 || data.existingBOM) && data.existingBOM) {
+        // Check if this is a maximum materials limit error
+        if (response.status === 400 && data.message?.includes('Maximum')) {
+          notification.warning({
+            message: 'Maximum Materials Reached',
+            description: data.message || `Maximum ${MAX_BOM_MATERIALS} raw materials allowed per product.`,
+            placement: 'topRight',
+            duration: 5,
+          });
+        } else if (response.status === 400 && data.message?.includes('Invalid material code')) {
+          notification.error({
+            message: 'Invalid Material Code',
+            description: data.message || 'Only the following 5 raw materials are allowed: BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD',
+            placement: 'topRight',
+            duration: 5,
+          });
+        } else if ((response.status === 409 || data.existingBOM) && data.existingBOM) {
           const existing = data.existingBOM;
           const formatDate = (dateStr: string | null) => {
             if (!dateStr) return 'No limit';
@@ -319,6 +338,10 @@ export default function ProductMasterPage() {
 
   const getProductBOMs = (productCode: string) => {
     return boms.filter(bom => bom.productCode === productCode);
+  };
+
+  const getProductMaterialCount = (productCode: string) => {
+    return getProductBOMs(productCode).length;
   };
 
   // Show tutorial view if tutorial mode is enabled
@@ -470,6 +493,13 @@ export default function ProductMasterPage() {
         </Button>
       </div>
 
+      <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded">
+        <p className="text-sm text-blue-800">
+          <strong>Note:</strong> Product management has been removed. Products are now managed through BOM configuration. 
+          Each product can have a maximum of {MAX_BOM_MATERIALS} raw materials: BTL-EMPTY (Bottle), BALL-GREEN, BALL-BLUE, BALL-ORANGE, and CAP-STD (Bottle Cap).
+        </p>
+      </div>
+
       <div className="bg-white rounded-lg shadow">
         <Table
           columns={productColumns}
@@ -567,27 +597,65 @@ export default function ProductMasterPage() {
       >
         <div className="mt-4">
           <h3 className="text-lg font-semibold mb-4">Current BOM Items</h3>
-          {inventory.length === 0 && (
-            <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded">
-              <p className="text-sm text-yellow-800">
-                <strong>Note:</strong> No materials found in inventory. Please add materials in{' '}
-                <a href="/inventory/management" className="underline font-semibold">Inventory Management</a> first.
-              </p>
-            </div>
-          )}
-          <Table
-            columns={bomColumns}
-            dataSource={getProductBOMs(selectedProduct || '')}
-            rowKey="bomId"
-            pagination={false}
-            size="small"
-          />
+          {(() => {
+            const currentBOMs = getProductBOMs(selectedProduct || '');
+            const materialCount = currentBOMs.length;
+            const isMaxReached = materialCount >= MAX_BOM_MATERIALS;
+            
+            return (
+              <>
+                <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded">
+                  <p className="text-sm text-blue-800">
+                    <strong>Materials Count:</strong> {materialCount} / {MAX_BOM_MATERIALS}
+                    {isMaxReached && (
+                      <span className="ml-2 text-orange-600 font-semibold">
+                        (Maximum reached - Cannot add more materials)
+                      </span>
+                    )}
+                  </p>
+                </div>
+                {inventory.length === 0 && (
+                  <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded">
+                    <p className="text-sm text-yellow-800">
+                      <strong>Note:</strong> No materials found in inventory. Please add materials in{' '}
+                      <a href="/inventory/management" className="underline font-semibold">Inventory Management</a> first.
+                    </p>
+                  </div>
+                )}
+                <Table
+                  columns={bomColumns}
+                  dataSource={currentBOMs}
+                  rowKey="bomId"
+                  pagination={false}
+                  size="small"
+                />
+              </>
+            );
+          })()}
 
           <h3 className="text-lg font-semibold mt-6 mb-4">Add BOM Item</h3>
+          {(() => {
+            const materialCount = getProductMaterialCount(selectedProduct || '');
+            const isMaxReached = materialCount >= MAX_BOM_MATERIALS;
+            
+            if (isMaxReached) {
+              return (
+                <div className="p-4 bg-orange-50 border border-orange-200 rounded">
+                  <p className="text-sm text-orange-800">
+                    <strong>Maximum Materials Reached:</strong> This product already has {materialCount} materials. 
+                    Remove an existing material before adding a new one.
+                  </p>
+                </div>
+              );
+            }
+            
+            return null;
+          })()}
           <Form
             form={bomForm}
             layout="vertical"
             onFinish={handleAddBOMItem}
+            disabled={getProductMaterialCount(selectedProduct || '') >= MAX_BOM_MATERIALS}
           >
             <Space className="w-full" size="large">
               <Form.Item
@@ -603,10 +671,16 @@ export default function ProductMasterPage() {
                   filterOption={(input, option) =>
                     (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
                   }
-                  options={inventory.map(i => ({
-                    value: i.materialCode,
-                    label: `${i.materialDescription} (${i.materialCode})`,
-                  }))}
+                  options={inventory
+                    .filter(i => {
+                      // Filter out materials already in BOM for this product
+                      const existingBOMs = getProductBOMs(selectedProduct || '');
+                      return !existingBOMs.some(bom => bom.materialCode === i.materialCode);
+                    })
+                    .map(i => ({
+                      value: i.materialCode,
+                      label: `${i.materialDescription} (${i.materialCode})`,
+                    }))}
                   notFoundContent={inventory.length === 0 ? 'No materials available. Add materials in Inventory Management.' : 'No materials found'}
                   onChange={(value) => {
                     const material = inventory.find(i => i.materialCode === value);

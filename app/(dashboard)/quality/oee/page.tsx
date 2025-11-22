@@ -20,7 +20,6 @@ export default function OEEDashboardPage() {
   const [oeeData, setOeeData] = useState<OEE[]>([]);
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [selectedLine, setSelectedLine] = useState<string>('all');
   const [selectedShift, setSelectedShift] = useState<string>('all');
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
@@ -94,28 +93,13 @@ export default function OEEDashboardPage() {
     return `Shift ${shiftId}`;
   };
 
-  // Get unique production lines from production orders
-  const uniqueLines = Array.from(new Set(productionOrders.map(po => po.productionLine).filter(Boolean)));
-
-  // Filter OEE data by shift and line
+  // Production lines removed - all production goes through 6 fixed stations
+  // Filter OEE data by shift only
   let filteredOeeData = oeeData;
   
   // Filter by shift if selected
   if (selectedShift !== 'all') {
     filteredOeeData = filteredOeeData.filter(o => o.shiftId === selectedShift);
-  }
-  
-  // Filter by production line if selected
-  if (selectedLine !== 'all') {
-    // Get production order IDs for the selected line
-    const lineProductionOrderIds = productionOrders
-      .filter(po => po.productionLine === selectedLine)
-      .map(po => po.productionOrderId);
-    
-    // Filter OEE data to only include OEE records for production orders on the selected line
-    filteredOeeData = filteredOeeData.filter(o => 
-      lineProductionOrderIds.includes(o.productionOrderId)
-    );
   }
 
   // Calculate current/average OEE
@@ -282,16 +266,6 @@ export default function OEEDashboardPage() {
               ...uniqueShifts.map(shift => ({ value: shift, label: formatShiftLabel(shift) })),
             ]}
             placeholder="Filter by Shift"
-          />
-          <Select
-            value={selectedLine}
-            onChange={setSelectedLine}
-            style={{ width: 200 }}
-            options={[
-              { value: 'all', label: 'All Production Lines' },
-              ...uniqueLines.map(line => ({ value: line, label: line })),
-            ]}
-            placeholder="Filter by Line"
           />
         </div>
       </div>

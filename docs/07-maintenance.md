@@ -16,6 +16,18 @@
 
 Maintenance module manages preventive, corrective, and predictive maintenance schedules for equipment.
 
+### ⚠️ Important Restrictions
+
+**Equipment Name Restriction**: `equipment_name` must be one of 6 predefined station names:
+- Bottle Feeding station
+- Sorting and filling station
+- Capping Station
+- Inspection station
+- Storing station
+- COBOT Station
+
+**No Free-Text Entry**: Equipment names cannot be entered manually. Only the 6 predefined stations are available in the dropdown.
+
 ### Maintenance Lifecycle
 
 ```mermaid

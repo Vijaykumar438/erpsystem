@@ -18,6 +18,14 @@
 
 Sales Orders are created from Customer Orders and trigger Production Orders when released. They serve as the bridge between customer demand and production planning.
 
+### ⚠️ Important Changes
+
+**Approval Fields Required**: `approved_by` and `approval_date` are now **MANDATORY** before status can be changed to 'released'.
+
+**Approval Role Restriction**: Only users with 'Approver' or 'Admin' role can approve orders.
+
+**Stock Validation**: Before an order can be released, the system automatically checks inventory availability of all 5 raw materials (BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD).
+
 ### Order Lifecycle
 
 ```mermaid
@@ -85,7 +93,7 @@ stateDiagram-v2
 |--------|-------------|----------|--------------|--------------|
 | `pending` | Order created, awaiting approval | ✅ Yes | None | Approve, Cancel |
 | `approved` | Order approved, ready for release | ✅ Yes | None | Release, Cancel |
-| `released` | Order released to production | ✅ Yes | **Auto-create Production Order**<br/>**Auto-create Material Orders**<br/>**Set approved_by, approval_date** | Complete |
+| `released` | Order released to production | ✅ Yes | **Requires approved_by and approval_date**<br/>**Validates stock for 5 raw materials**<br/>**Auto-create Production Order**<br/>**Auto-create Material Orders** | Complete |
 | `completed` | Order fulfilled | ❌ No | None | View only |
 | `cancelled` | Order cancelled | ❌ No | None | View only |
 

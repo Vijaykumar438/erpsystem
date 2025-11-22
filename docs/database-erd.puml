@@ -118,7 +118,7 @@ entity "production_orders" as production_orders <<T>> {
   column(end_date) : DATETIME [NOT NULL]
   column(tact_time) : DECIMAL(6,2) [NOT NULL]
   column(actual_cycle_time) : DECIMAL(6,2)
-  column(production_line) : VARCHAR(50)
+  ' column(production_line) : VARCHAR(50) [REMOVED]
   column(priority) : VARCHAR(20) [DEFAULT 'normal']
   column(notes) : TEXT
   column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'draft']
@@ -168,16 +168,16 @@ entity "inventory" as inventory <<T>> {
   column(updated_by) : VARCHAR(150)
 }
 
-entity "products" as products <<T>> {
-  primary_key(product_code) : VARCHAR(50) [PK]
-  --
-  column(product_name) : VARCHAR(100) [NOT NULL]
-  column(description) : VARCHAR(500)
-  column(standard_price) : DECIMAL(10,2)
-  column(status) : VARCHAR(20) [NOT NULL, DEFAULT 'active']
-  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
-  column(last_updated) : TIMESTAMP
-}
+' entity "products" as products <<T>> { [REMOVED - Products now managed through BOM]
+'   primary_key(product_code) : VARCHAR(50) [PK]
+'   --
+'   column(product_name) : VARCHAR(100) [NOT NULL]
+'   column(description) : VARCHAR(500)
+'   column(standard_price) : DECIMAL(10,2)
+'   column(status) : VARCHAR(20) [NOT NULL, DEFAULT 'active']
+'   column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
+'   column(last_updated) : TIMESTAMP
+' }
 
 entity "bom" as bom <<T>> {
   primary_key(bom_id) : INT [PK, AUTO_INCREMENT]
@@ -423,11 +423,12 @@ production_orders ||--o{ oee : "calculates"
 production_orders ||--o{ spc : "monitors"
 production_orders ||--o{ bottle_traceability : "tracks"
 production_orders ||--o{ scada_data : "logs"
-products ||--o{ bom : "defines"
+' products ||--o{ bom : "defines" [REMOVED - Products table removed]
 inventory ||--o{ material_orders : "issues"
 quality_inspections ||--o{ bottle_traceability : "validates"
 shipping_schedules ||--o{ bottle_traceability : "ships"
 users_tenant ||--o{ dashboard : "views"
 
 @enduml
+
 

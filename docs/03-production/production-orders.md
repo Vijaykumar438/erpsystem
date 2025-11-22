@@ -18,6 +18,14 @@
 
 Production Orders manage the manufacturing process, from scheduling to completion, with automatic material order generation and production blocking when materials are insufficient.
 
+### ⚠️ Important Changes
+
+**Production Line Removed**: The `production_line` column has been removed. Production lines are now managed centrally from the Station Mapping module.
+
+**TACT Time in Minutes**: `tact_time` is now stored in minutes (not seconds). Use DECIMAL(6,2) format (e.g., 1.5 = 1 min 30 sec).
+
+**Shift Restriction**: `shift_id` must be one of: 'A', 'B', 'C' (static shifts).
+
 ### Production Lifecycle
 
 ```mermaid

@@ -3,6 +3,7 @@ import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse 
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapInventoryResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
+import { RAW_MATERIAL_CODES } from '@/lib/utils/raw-materials';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -46,8 +47,13 @@ export async function GET(request: NextRequest) {
       'SELECT * FROM inventory ORDER BY last_updated DESC'
     );
 
+    // Filter to only return the 5 allowed raw materials
+    const allowedInventory = inventory.filter((item: any) =>
+      RAW_MATERIAL_CODES.includes(item.material_code as typeof RAW_MATERIAL_CODES[number])
+    );
+
     // Map snake_case to camelCase
-    const mappedInventory = inventory.map(mapInventoryResponse);
+    const mappedInventory = allowedInventory.map(mapInventoryResponse);
 
     return NextResponse.json({
       success: true,
@@ -66,6 +72,16 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  // Block creation of new materials - only 5 predefined materials allowed
+  return NextResponse.json(
+    {
+      success: false,
+      message: 'Creating new materials is not allowed. Only the following 5 raw materials are available: BTL-EMPTY (Bottle), BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD (Bottle Cap).',
+    },
+    { status: 403 }
+  );
+  
+  /* Original POST implementation removed - materials cannot be created
   let connection;
   try {
     const user = authenticate(request);
@@ -191,5 +207,6 @@ export async function POST(request: NextRequest) {
   } finally {
     if (connection) await connection.end();
   }
+  */
 }
 

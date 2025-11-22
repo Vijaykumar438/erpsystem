@@ -106,9 +106,8 @@ export function mapProductionOrderResponse(p: any) {
     rejectCount: p.reject_count ? parseInt(p.reject_count) : 0,
     startDate: p.start_date,
     endDate: p.end_date,
-    tactTime: p.tact_time ? parseFloat(p.tact_time) : 0,
-    actualCycleTime: p.actual_cycle_time ? parseFloat(p.actual_cycle_time) : undefined,
-    productionLine: p.production_line,
+    tactTime: p.tact_time ? parseFloat(p.tact_time) : 0, // in minutes
+    actualCycleTime: p.actual_cycle_time ? parseFloat(p.actual_cycle_time) : undefined, // in minutes
     priority: p.priority,
     notes: p.notes,
     status: p.status,
@@ -303,12 +302,11 @@ export function mapOperationResponse(o: any) {
   return {
     operationId: o.operation_id,
     productionOrderId: o.production_order_id,
-    stationId: o.station_id,
     operatorName: o.operator_name,
     startTime: o.start_time,
     endTime: o.end_time,
-    plannedCycleTime: o.planned_cycle_time ? parseFloat(o.planned_cycle_time) : undefined,
-    actualCycleTime: o.actual_cycle_time ? parseFloat(o.actual_cycle_time) : undefined,
+    plannedCycleTime: o.planned_cycle_time ? parseFloat(o.planned_cycle_time) : undefined, // in minutes
+    actualCycleTime: o.actual_cycle_time ? parseFloat(o.actual_cycle_time) : undefined, // in minutes
     status: o.status,
     downtimeMinutes: o.downtime_minutes ? parseInt(o.downtime_minutes) : undefined,
     createdAt: o.created_at,

@@ -119,10 +119,6 @@ export async function PUT(
       updateFields.push('production_order_id = ?');
       updateValues.push(body.productionOrderId || null);
     }
-    if (body.stationId !== undefined) {
-      updateFields.push('station_id = ?');
-      updateValues.push(body.stationId || null);
-    }
     if (body.operatorName !== undefined) {
       updateFields.push('operator_name = ?');
       updateValues.push(body.operatorName || null);

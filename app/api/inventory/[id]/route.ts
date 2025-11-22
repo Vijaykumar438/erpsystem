@@ -3,6 +3,7 @@ import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse 
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapInventoryResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
+import { RAW_MATERIAL_CODES, isValidRawMaterialCode } from '@/lib/utils/raw-materials';
 import mysql from 'mysql2/promise';
 
 export async function GET(
@@ -112,6 +113,28 @@ export async function PUT(
       connectTimeout: 30000,
     });
 
+    // Only admin users can update inventory
+    if (user.role !== 'tenant_admin' && user.role !== 'super_admin') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Only admin users can update inventory quantities',
+        },
+        { status: 403 }
+      );
+    }
+
+    // Validate material code is one of the 5 allowed raw materials
+    if (!isValidRawMaterialCode(params.id)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Invalid material code. Only the following 5 raw materials are allowed: BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD',
+        },
+        { status: 400 }
+      );
+    }
+
     // Get current inventory for audit log
     const [current]: any = await connection.execute(
       'SELECT * FROM inventory WHERE material_code = ?',
@@ -149,18 +172,25 @@ export async function PUT(
       consumptionRate = totalIssued > 0 ? parseFloat((totalIssued / 30).toFixed(2)) : null;
     }
 
-    // Build dynamic UPDATE query - only update fields that are provided
+    // Only allow updates to availableQty and reorderLevel
+    const allowedFields = ['availableQty', 'reorderLevel'];
+    const providedFields = Object.keys(body).filter(key => body[key] !== undefined);
+    const disallowedFields = providedFields.filter(field => !allowedFields.includes(field));
+    
+    if (disallowedFields.length > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Only availableQty and reorderLevel can be updated. Cannot update: ${disallowedFields.join(', ')}`,
+        },
+        { status: 400 }
+      );
+    }
+
+    // Build dynamic UPDATE query - only update fields that are provided and allowed
     const updateFields: string[] = [];
     const updateValues: any[] = [];
 
-    if (body.materialDescription !== undefined) {
-      updateFields.push('material_description = ?');
-      updateValues.push(body.materialDescription);
-    }
-    if (body.category !== undefined) {
-      updateFields.push('category = ?');
-      updateValues.push(body.category);
-    }
     if (body.availableQty !== undefined) {
       updateFields.push('available_qty = ?');
       updateValues.push(availableQty);
@@ -169,18 +199,8 @@ export async function PUT(
       updateFields.push('reorder_level = ?');
       updateValues.push(reorderLevel);
     }
-    if (body.maxStockLevel !== undefined) {
-      updateFields.push('max_stock_level = ?');
-      updateValues.push(body.maxStockLevel || null);
-    }
-    if (body.unitOfMeasure !== undefined) {
-      updateFields.push('unit_of_measure = ?');
-      updateValues.push(body.unitOfMeasure);
-    }
-    if (body.consumptionRate !== undefined || consumptionRate !== undefined) {
-      updateFields.push('consumption_rate = ?');
-      updateValues.push(consumptionRate);
-    }
+    
+    // Auto-calculate derived fields
     if (body.availableQty !== undefined || body.reorderLevel !== undefined) {
       updateFields.push('low_stock_flag = ?');
       updateValues.push(lowStockFlag);
@@ -189,34 +209,28 @@ export async function PUT(
       updateFields.push('shortage_qty = ?');
       updateValues.push(shortageQty);
     }
-    if (body.availableQty !== undefined || body.maxStockLevel !== undefined || body.suggestedOrderQty !== undefined) {
-      updateFields.push('suggested_order_qty = ?');
-      updateValues.push(suggestedOrderQty);
+    if (body.availableQty !== undefined) {
+      // Recalculate suggested_order_qty if max_stock_level exists
+      const maxStockLevel = current[0].max_stock_level;
+      if (maxStockLevel) {
+        updateFields.push('suggested_order_qty = ?');
+        updateValues.push(maxStockLevel - availableQty);
+      }
     }
-    if (body.supplierName !== undefined) {
-      updateFields.push('supplier_name = ?');
-      updateValues.push(body.supplierName || null);
-    }
-    if (body.leadTimeDays !== undefined) {
-      updateFields.push('lead_time_days = ?');
-      updateValues.push(body.leadTimeDays || null);
-    }
-    if (body.costPerUnit !== undefined) {
-      updateFields.push('cost_per_unit = ?');
-      updateValues.push(body.costPerUnit || null);
-    }
-    if (body.updatedBy !== undefined) {
-      updateFields.push('updated_by = ?');
-      updateValues.push(body.updatedBy || user.email);
-    }
+    
+    // Always update last_updated and updated_by
+    updateFields.push('updated_by = ?');
+    updateValues.push(user.email);
 
     // Always update last_updated
     updateFields.push('last_updated = CURRENT_TIMESTAMP');
 
-    if (updateFields.length === 1) {
+    // Check if only the auto-appended fields (updated_by, last_updated) are present
+    // If length is 2, it means no actual fields (availableQty or reorderLevel) were provided
+    if (updateFields.length === 2) {
       return NextResponse.json({
         success: false,
-        message: 'No fields to update',
+        message: 'No fields to update. Please provide availableQty or reorderLevel.',
       }, { status: 400 });
     }
 

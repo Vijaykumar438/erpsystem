@@ -102,7 +102,6 @@ export async function initTenantDatabase(config: TenantConfig) {
         end_date DATETIME NOT NULL,
         tact_time DECIMAL(6,2) NOT NULL,
         actual_cycle_time DECIMAL(6,2),
-        production_line VARCHAR(50),
         priority VARCHAR(20) DEFAULT 'normal',
         notes TEXT,
         status VARCHAR(50) NOT NULL DEFAULT 'draft',
@@ -135,17 +134,7 @@ export async function initTenantDatabase(config: TenantConfig) {
       )
     `);
 
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS products (
-        product_code VARCHAR(50) PRIMARY KEY,
-        product_name VARCHAR(100) NOT NULL,
-        description VARCHAR(500),
-        standard_price DECIMAL(10,2),
-        status VARCHAR(20) NOT NULL DEFAULT 'active',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        last_updated TIMESTAMP NULL
-      )
-    `);
+    // Products table removed - product information is managed through BOM table
 
     await db.execute(`
       CREATE TABLE IF NOT EXISTS bom (
@@ -379,11 +368,11 @@ export async function initTenantDatabase(config: TenantConfig) {
     `);
 
     // Operations (Production Operations Tracking)
+    // Note: station_id removed - production flows through all 6 stations sequentially
     await db.execute(`
       CREATE TABLE IF NOT EXISTS operations (
         operation_id VARCHAR(50) PRIMARY KEY,
         production_order_id VARCHAR(50),
-        station_id VARCHAR(50),
         operator_name VARCHAR(100),
         start_time DATETIME,
         end_time DATETIME,

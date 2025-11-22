@@ -117,10 +117,10 @@ export async function POST(request: NextRequest) {
 
     // Convert undefined to null for SQL parameters
     const productionOrderId = body.productionOrderId !== undefined ? (body.productionOrderId || null) : null;
-    const stationId = body.stationId !== undefined ? (body.stationId || null) : null;
     const operatorName = body.operatorName !== undefined ? (body.operatorName || null) : null;
     const startTime = body.startTime !== undefined ? (body.startTime || null) : null;
     const endTime = body.endTime !== undefined ? (body.endTime || null) : null;
+    // Cycle times are in decimal minutes (converted from mm:ss format in frontend)
     const plannedCycleTime = body.plannedCycleTime !== undefined ? (body.plannedCycleTime || null) : null;
     const actualCycleTime = body.actualCycleTime !== undefined ? (body.actualCycleTime || null) : null;
     const status = body.status !== undefined ? (body.status || null) : null;
@@ -128,14 +128,13 @@ export async function POST(request: NextRequest) {
 
     await connection.execute(
       `INSERT INTO operations (
-        operation_id, production_order_id, station_id, operator_name,
+        operation_id, production_order_id, operator_name,
         start_time, end_time, planned_cycle_time, actual_cycle_time,
         status, downtime_minutes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         operationId,
         productionOrderId,
-        stationId,
         operatorName,
         startTime,
         endTime,

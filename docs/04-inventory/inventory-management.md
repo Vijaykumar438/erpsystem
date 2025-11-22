@@ -17,6 +17,19 @@
 
 Inventory Management tracks raw material stock levels with automatic calculation of low stock flags, shortage quantities, and suggested order quantities.
 
+### ⚠️ Important Restrictions
+
+**Only 5 Predefined Materials**: The system only supports 5 raw materials:
+- BTL-EMPTY (Bottle)
+- BALL-GREEN
+- BALL-BLUE
+- BALL-ORANGE
+- CAP-STD (Bottle Cap)
+
+**No Material Creation/Deletion**: Materials cannot be added or deleted. Only stock quantities can be updated.
+
+**Admin-Only Updates**: Only admin users can modify `available_qty` and `reorder_level` fields.
+
 ### Inventory Lifecycle
 
 ```mermaid

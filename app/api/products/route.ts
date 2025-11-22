@@ -42,12 +42,26 @@ export async function GET(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    const [products]: any = await connection.execute(
-      'SELECT * FROM products ORDER BY created_at DESC'
+    // Products table removed - get products from BOM table instead
+    const [bomItems]: any = await connection.execute(
+      `SELECT DISTINCT product_code, product_description 
+       FROM bom 
+       WHERE is_active = TRUE
+       AND (effective_date IS NULL OR effective_date <= CURDATE())
+       AND (expiry_date IS NULL OR expiry_date >= CURDATE())
+       ORDER BY product_code`
     );
 
-    // Map snake_case to camelCase
-    const mappedProducts = products.map(mapProductResponse);
+    // Map BOM data to Product format
+    const mappedProducts = bomItems.map((item: any) => ({
+      productCode: item.product_code,
+      productName: item.product_description || item.product_code,
+      description: item.product_description,
+      standardPrice: undefined, // Price not stored in BOM
+      status: 'active' as const,
+      createdAt: new Date().toISOString(),
+      lastUpdated: undefined,
+    }));
 
     return NextResponse.json({
       success: true,
@@ -66,6 +80,16 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  // Products table removed - products are managed through BOM
+  return NextResponse.json(
+    {
+      success: false,
+      message: 'Products table has been removed. Products are now managed through BOM (Bill of Materials). Please use the BOM API to manage products.',
+    },
+    { status: 410 } // 410 Gone - resource no longer available
+  );
+  
+  /* Original POST implementation removed - products table no longer exists
   let connection;
   try {
     const user = authenticate(request);
@@ -166,5 +190,6 @@ export async function POST(request: NextRequest) {
   } finally {
     if (connection) await connection.end();
   }
+  */
 }
 

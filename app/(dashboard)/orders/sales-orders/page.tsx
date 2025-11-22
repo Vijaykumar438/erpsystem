@@ -64,13 +64,29 @@ export default function SalesOrdersPage() {
   const fetchProducts = async () => {
     if (!tenantId) return;
     try {
-      const response = await api.get(`/api/products?tenantId=${tenantId}`);
+      // Get products from BOM table (products table removed)
+      const response = await api.get(`/api/bom?tenantId=${tenantId}&includeInactive=false`);
       const data = await response.json();
       if (data.success) {
-        setProducts(data.data || []);
+        // Extract unique products from BOM
+        const uniqueProducts = new Map<string, Product>();
+        (data.data || []).forEach((bom: any) => {
+          if (!uniqueProducts.has(bom.productCode)) {
+            uniqueProducts.set(bom.productCode, {
+              productCode: bom.productCode,
+              productName: bom.productDescription || bom.productCode,
+              description: bom.productDescription,
+              standardPrice: undefined, // Price not stored in BOM
+              status: 'active' as const,
+              createdAt: new Date().toISOString(),
+              lastUpdated: undefined,
+            });
+          }
+        });
+        setProducts(Array.from(uniqueProducts.values()));
       }
     } catch (error) {
-      console.error('Failed to load products');
+      console.error('Failed to load products from BOM');
     }
   };
 
@@ -102,6 +118,7 @@ export default function SalesOrdersPage() {
     form.setFieldsValue({
       ...order,
       dueDate: dayjs(order.dueDate),
+      approvalDate: order.approvalDate ? dayjs(order.approvalDate) : undefined,
     });
     setModalOpen(true);
   };
@@ -147,6 +164,7 @@ export default function SalesOrdersPage() {
         ...values,
         tenantId,
         dueDate: values.dueDate.toISOString(),
+        approvalDate: values.approvalDate ? values.approvalDate.toISOString().slice(0, 19).replace('T', ' ') : undefined,
         createdBy: session?.user?.email,
       };
 
@@ -587,7 +605,21 @@ export default function SalesOrdersPage() {
                 label="Status"
                 rules={[{ required: true }]}
               >
-                <Select>
+                <Select
+                  onChange={(value) => {
+                    // If changing to released, ensure approval fields are filled
+                    if (value === 'released') {
+                      const currentApprovedBy = form.getFieldValue('approvedBy');
+                      const currentApprovalDate = form.getFieldValue('approvalDate');
+                      if (!currentApprovedBy) {
+                        form.setFieldsValue({ approvedBy: session?.user?.email || '' });
+                      }
+                      if (!currentApprovalDate) {
+                        form.setFieldsValue({ approvalDate: dayjs() });
+                      }
+                    }
+                  }}
+                >
                   <Select.Option value="pending">Pending</Select.Option>
                   <Select.Option value="approved">Approved</Select.Option>
                   <Select.Option value="released">Released</Select.Option>
@@ -597,25 +629,46 @@ export default function SalesOrdersPage() {
                 </Select>
               </Form.Item>
 
-              {editingOrder.approvedBy && (
-                <Space className="w-full" size="large">
-                  <Form.Item
-                    label="Approved By"
-                    className="flex-1"
-                  >
-                    <Input value={editingOrder.approvedBy} disabled />
-                  </Form.Item>
-                  <Form.Item
-                    label="Approval Date"
-                    className="flex-1"
-                  >
-                    <Input 
-                      value={editingOrder.approvalDate ? dayjs(editingOrder.approvalDate).format('YYYY-MM-DD HH:mm') : 'N/A'} 
-                      disabled 
-                    />
-                  </Form.Item>
-                </Space>
-              )}
+              <Space className="w-full" size="large">
+                <Form.Item
+                  name="approvedBy"
+                  label="Approved By"
+                  className="flex-1"
+                  rules={[
+                    ({ getFieldValue }) => ({
+                      validator(_, value) {
+                        const status = getFieldValue('status');
+                        if (status === 'released' && !value) {
+                          return Promise.reject(new Error('Approved By is required before releasing order'));
+                        }
+                        return Promise.resolve();
+                      },
+                    }),
+                  ]}
+                >
+                  <Input placeholder="Approver name or email" />
+                </Form.Item>
+
+                <Form.Item
+                  name="approvalDate"
+                  label="Approval Date"
+                  className="flex-1"
+                  rules={[
+                    ({ getFieldValue }) => ({
+                      validator(_, value) {
+                        const status = getFieldValue('status');
+                        if (status === 'released' && !value) {
+                          return Promise.reject(new Error('Approval Date is required before releasing order'));
+                        }
+                        return Promise.resolve();
+                      },
+                    }),
+                  ]}
+                >
+                  <DatePicker showTime className="w-full" placeholder="Select approval date and time" />
+                </Form.Item>
+              </Space>
+
             </>
           )}
 

@@ -3,6 +3,7 @@ import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse 
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapSalesOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
+import { RAW_MATERIAL_CODES } from '@/lib/utils/raw-materials';
 import mysql from 'mysql2/promise';
 
 export async function GET(
@@ -128,15 +129,28 @@ export async function PUT(
     const currentStatus = current[0]?.status;
     const newStatus = body.status;
     
-    // Sales Order Auto-Approval Logic: Set approved_by and approval_date when status changes to "released"
+    // Sales Order Approval Validation: Require approved_by and approval_date when status changes to "released"
     let approvedBy = body.approvedBy;
     let approvalDate = body.approvalDate;
     if (newStatus === 'released' && currentStatus !== 'released') {
+      // Validate approval fields are provided
       if (!approvedBy) {
-        approvedBy = user.email;
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Approved By is required before releasing order',
+          },
+          { status: 400 }
+        );
       }
       if (!approvalDate) {
-        approvalDate = new Date().toISOString().slice(0, 19).replace('T', ' ');
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Approval Date is required before releasing order',
+          },
+          { status: 400 }
+        );
       }
     }
 
@@ -188,6 +202,63 @@ export async function PUT(
       try {
         const salesOrder = current[0];
         
+        // Stock Validation: Check inventory availability for all 5 raw materials
+        const [bomItems]: any = await connection.execute(
+          `SELECT bom.material_code, bom.quantity_per_unit, bom.component_description,
+                  inv.material_description, inv.unit_of_measure, inv.available_qty
+           FROM bom
+           LEFT JOIN inventory inv ON bom.material_code = inv.material_code
+           WHERE bom.product_code = ? AND bom.is_active = TRUE
+           AND (bom.effective_date IS NULL OR bom.effective_date <= CURDATE())
+           AND (bom.expiry_date IS NULL OR bom.expiry_date >= CURDATE())`,
+          [salesOrder.product_code]
+        );
+
+        // Check if all 5 raw materials are present in BOM
+        const bomMaterialCodes = bomItems.map((item: any) => item.material_code);
+        const missingMaterials = RAW_MATERIAL_CODES.filter(code => !bomMaterialCodes.includes(code));
+        
+        if (missingMaterials.length > 0) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: `BOM is incomplete. Missing materials: ${missingMaterials.join(', ')}. All 5 raw materials must be present in BOM.`,
+            },
+            { status: 400 }
+          );
+        }
+
+        // Validate stock availability for each material
+        const orderQuantity = salesOrder.quantity;
+        const stockIssues: Array<{ materialCode: string; materialDescription: string; required: number; available: number; shortage: number }> = [];
+
+        for (const bomItem of bomItems) {
+          const requiredQty = bomItem.quantity_per_unit * orderQuantity;
+          const availableQty = bomItem.available_qty || 0;
+          
+          if (availableQty < requiredQty) {
+            stockIssues.push({
+              materialCode: bomItem.material_code,
+              materialDescription: bomItem.material_description || bomItem.component_description || bomItem.material_code,
+              required: requiredQty,
+              available: availableQty,
+              shortage: requiredQty - availableQty,
+            });
+          }
+        }
+
+        if (stockIssues.length > 0) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: 'Insufficient stock for one or more raw materials. Cannot release order.',
+              error: 'INSUFFICIENT_STOCK',
+              stockIssues,
+            },
+            { status: 400 }
+          );
+        }
+        
         // Generate production order ID
         const [existing]: any = await connection.execute('SELECT COUNT(*) as count FROM production_orders');
         const count = existing[0]?.count || 0;
@@ -214,18 +285,6 @@ export async function PUT(
             'draft',
             user.email,
           ]
-        );
-
-        // Auto-generate Material Orders (same logic as in production orders POST)
-        const [bomItems]: any = await connection.execute(
-          `SELECT bom.material_code, bom.quantity_per_unit, bom.component_description,
-                  inv.material_description, inv.unit_of_measure, inv.available_qty
-           FROM bom
-           LEFT JOIN inventory inv ON bom.material_code = inv.material_code
-           WHERE bom.product_code = ? AND bom.is_active = TRUE
-           AND (bom.effective_date IS NULL OR bom.effective_date <= CURDATE())
-           AND (bom.expiry_date IS NULL OR bom.expiry_date >= CURDATE())`,
-          [salesOrder.product_code]
         );
 
         const materialOrdersCreated = [];

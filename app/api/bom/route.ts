@@ -3,6 +3,7 @@ import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse 
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapBOMResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
+import { MAX_BOM_MATERIALS, isValidRawMaterialCode } from '@/lib/utils/raw-materials';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -123,6 +124,17 @@ export async function POST(request: NextRequest) {
       connectTimeout: 30000,
     });
 
+    // Validate material code is one of the 5 allowed raw materials
+    if (!isValidRawMaterialCode(body.materialCode)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Invalid material code. Only the following 5 raw materials are allowed: BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD`,
+        },
+        { status: 400 }
+      );
+    }
+
     // Check for duplicate BOM entry
     const [existing]: any = await connection.execute(
       'SELECT * FROM bom WHERE product_code = ? AND material_code = ?',
@@ -147,6 +159,23 @@ export async function POST(request: NextRequest) {
           },
         },
         { status: 409 }
+      );
+    }
+
+    // Check if product already has maximum number of materials (5)
+    const [materialCount]: any = await connection.execute(
+      'SELECT COUNT(DISTINCT material_code) as count FROM bom WHERE product_code = ?',
+      [body.productCode]
+    );
+
+    const currentMaterialCount = materialCount[0]?.count || 0;
+    if (currentMaterialCount >= MAX_BOM_MATERIALS) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Maximum ${MAX_BOM_MATERIALS} raw materials allowed per product. This product already has ${currentMaterialCount} materials.`,
+        },
+        { status: 400 }
       );
     }
 

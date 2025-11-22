@@ -1,19 +1,37 @@
-# Products
+# Products / BOM
 
-> **Product master data management**
+> **Product master data management through BOM**
 
 ## 📋 Table of Contents
 
 1. [Overview](#overview)
-2. [Data Model](#data-model)
-3. [API Endpoints](#api-endpoints)
-4. [Product-BOM Relationship](#product-bom-relationship)
+2. [Important Changes](#important-changes)
+3. [Data Model](#data-model)
+4. [API Endpoints](#api-endpoints)
+5. [Product-BOM Relationship](#product-bom-relationship)
 
 ---
 
 ## Overview
 
-Products represent finished goods that can be manufactured. They are linked to BOM (Bill of Materials) for production planning.
+**IMPORTANT:** The `products` table has been removed. Products are now managed through the BOM (Bill of Materials) table. Product information (product_code, product_description) is stored in the BOM table.
+
+## Important Changes
+
+### Products Table Removal
+- The `products` table no longer exists in the database
+- Product information is extracted from the `bom` table
+- The products API now returns products from BOM data
+
+### BOM Restrictions
+- **Maximum 5 raw materials per product**
+- **Allowed materials only:**
+  - BTL-EMPTY (Bottle)
+  - BALL-GREEN
+  - BALL-BLUE
+  - BALL-ORANGE
+  - CAP-STD (Bottle Cap)
+- Stock validation is performed during order creation to ensure all 5 materials are available
 
 ### Product Lifecycle
 

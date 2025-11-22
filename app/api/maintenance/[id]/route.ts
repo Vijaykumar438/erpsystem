@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapMaintenanceResponse } from '@/lib/utils/data-mapper';
+import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
+import { isValidStation, STATION_OPTIONS } from '@/lib/utils/stations';
 import mysql from 'mysql2/promise';
 
 export async function PUT(
@@ -80,6 +82,16 @@ export async function PUT(
       updateValues.push(body.equipmentId || null);
     }
     if (body.equipmentName !== undefined) {
+      // Validate equipment name is one of the 6 allowed stations
+      if (body.equipmentName && !isValidStation(body.equipmentName)) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Invalid equipment name. Must be one of the 6 stations: ${STATION_OPTIONS.map(s => s.value).join(', ')}`,
+          },
+          { status: 400 }
+        );
+      }
       updateFields.push('equipment_name = ?');
       updateValues.push(body.equipmentName || null);
     }

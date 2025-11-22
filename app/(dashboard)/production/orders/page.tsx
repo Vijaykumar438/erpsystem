@@ -22,6 +22,7 @@ import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import ProductionOrdersTutorial from '@/components/tutorial/ProductionOrdersTutorial';
+import { SHIFT_OPTIONS } from '@/lib/utils/shifts';
 
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
@@ -77,13 +78,29 @@ export default function ProductionOrdersPage() {
   const fetchProducts = async () => {
     if (!tenantId) return;
     try {
-      const response = await api.get(`/api/products?tenantId=${tenantId}`);
+      // Get products from BOM table (products table removed)
+      const response = await api.get(`/api/bom?tenantId=${tenantId}&includeInactive=false`);
       const data = await response.json();
       if (data.success) {
-        setProducts(data.data || []);
+        // Extract unique products from BOM
+        const uniqueProducts = new Map<string, Product>();
+        (data.data || []).forEach((bom: any) => {
+          if (!uniqueProducts.has(bom.productCode)) {
+            uniqueProducts.set(bom.productCode, {
+              productCode: bom.productCode,
+              productName: bom.productDescription || bom.productCode,
+              description: bom.productDescription,
+              standardPrice: undefined, // Price not stored in BOM
+              status: 'active' as const,
+              createdAt: new Date().toISOString(),
+              lastUpdated: undefined,
+            });
+          }
+        });
+        setProducts(Array.from(uniqueProducts.values()));
       }
     } catch (error) {
-      console.error('Failed to load products');
+      console.error('Failed to load products from BOM');
     }
   };
 
@@ -568,12 +585,6 @@ export default function ProductionOrdersPage() {
       },
     },
     {
-      title: 'Line',
-      dataIndex: 'productionLine',
-      key: 'productionLine',
-      width: 100,
-    },
-    {
       title: 'Start Date',
       dataIndex: 'startDate',
       key: 'startDate',
@@ -733,23 +744,6 @@ export default function ProductionOrdersPage() {
             >
               <InputNumber className="w-full" placeholder="Enter quantity" min={1} />
             </Form.Item>
-
-            <Form.Item
-              name="productionLine"
-              label="Production Line"
-              rules={[{ required: true, message: 'Production line is required' }]}
-              className="flex-1"
-            >
-              <Select
-                placeholder="Select line"
-                options={[
-                  { value: 'Line 1', label: 'Line 1' },
-                  { value: 'Line 2', label: 'Line 2' },
-                  { value: 'Line 3', label: 'Line 3' },
-                  { value: 'Line 4', label: 'Line 4' },
-                ]}
-              />
-            </Form.Item>
           </Space>
 
           <Form.Item
@@ -763,15 +757,15 @@ export default function ProductionOrdersPage() {
           <Space className="w-full" size="large">
             <Form.Item
               name="tactTime"
-              label="TACT Time (seconds)"
+              label="TACT Time (minutes)"
               rules={[
                 { required: true, message: 'TACT time is required' },
-                { type: 'number', min: 1, message: 'TACT time must be at least 1 second' },
+                { type: 'number', min: 0.01, message: 'TACT time must be at least 0.01 minutes' },
               ]}
               className="flex-1"
-              tooltip="Standard cycle time per unit"
+              tooltip="Standard cycle time per unit in minutes"
             >
-              <InputNumber className="w-full" placeholder="e.g., 30" min={1} />
+              <InputNumber className="w-full" placeholder="e.g., 0.5" min={0.01} step={0.01} />
             </Form.Item>
 
             <Form.Item
@@ -794,10 +788,14 @@ export default function ProductionOrdersPage() {
           <Space className="w-full" size="large">
             <Form.Item
               name="shiftId"
-              label="Shift ID"
+              label="Shift"
               className="flex-1"
             >
-              <Input placeholder="e.g., SHIFT-A, SHIFT-B" />
+              <Select
+                placeholder="Select shift"
+                options={SHIFT_OPTIONS}
+                allowClear
+              />
             </Form.Item>
 
             <Form.Item
@@ -991,12 +989,8 @@ export default function ProductionOrdersPage() {
                   </p>
                 </div>
                 <div>
-                  <label className="text-sm text-gray-500">Production Line</label>
-                  <p className="font-medium">{viewingOrder.productionLine}</p>
-                </div>
-                <div>
-                  <label className="text-sm text-gray-500">Shift ID</label>
-                  <p className="font-medium">{viewingOrder.shiftId || '-'}</p>
+                  <label className="text-sm text-gray-500">Shift</label>
+                  <p className="font-medium">{viewingOrder.shiftId ? `Shift ${viewingOrder.shiftId}` : '-'}</p>
                 </div>
                 <div>
                   <label className="text-sm text-gray-500">Operator Name</label>

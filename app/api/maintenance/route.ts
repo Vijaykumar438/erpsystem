@@ -3,6 +3,7 @@ import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse 
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapMaintenanceResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
+import { isValidStation, STATION_OPTIONS } from '@/lib/utils/stations';
 import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
@@ -107,6 +108,17 @@ export async function POST(request: NextRequest) {
     const maintenanceId = body.maintenanceId !== undefined ? body.maintenanceId : `MNT-${Date.now()}`;
     const equipmentId = body.equipmentId !== undefined ? (body.equipmentId || null) : null;
     const equipmentName = body.equipmentName !== undefined ? body.equipmentName : null;
+    
+    // Validate equipment name is one of the 6 allowed stations
+    if (equipmentName && !isValidStation(equipmentName)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Invalid equipment name. Must be one of the 6 stations: ${STATION_OPTIONS.map(s => s.value).join(', ')}`,
+        },
+        { status: 400 }
+      );
+    }
     const maintenanceType = body.maintenanceType !== undefined ? body.maintenanceType : null;
     const plannedStartDate = body.plannedStartDate !== undefined ? (body.plannedStartDate || null) : null;
     const plannedEndDate = body.plannedEndDate !== undefined ? (body.plannedEndDate || null) : null;

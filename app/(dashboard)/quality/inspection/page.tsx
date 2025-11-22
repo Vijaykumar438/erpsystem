@@ -115,13 +115,29 @@ export default function QualityInspectionPage() {
   const fetchProducts = async () => {
     if (!tenantId) return;
     try {
-      const response = await api.get(`/api/products?tenantId=${tenantId}`);
+      // Get products from BOM table (products table removed)
+      const response = await api.get(`/api/bom?tenantId=${tenantId}&includeInactive=false`);
       const data = await response.json();
       if (data.success) {
-        setProducts(data.data || []);
+        // Extract unique products from BOM
+        const uniqueProducts = new Map<string, Product>();
+        (data.data || []).forEach((bom: any) => {
+          if (!uniqueProducts.has(bom.productCode)) {
+            uniqueProducts.set(bom.productCode, {
+              productCode: bom.productCode,
+              productName: bom.productDescription || bom.productCode,
+              description: bom.productDescription,
+              standardPrice: undefined, // Price not stored in BOM
+              status: 'active' as const,
+              createdAt: new Date().toISOString(),
+              lastUpdated: undefined,
+            });
+          }
+        });
+        setProducts(Array.from(uniqueProducts.values()));
       }
     } catch (error) {
-      console.error('Failed to load products');
+      console.error('Failed to load products from BOM');
     }
   };
 
@@ -141,11 +157,31 @@ export default function QualityInspectionPage() {
     setModalOpen(true);
   };
 
-  const handleProductionOrderChange = (poId: string) => {
+  const handleProductionOrderChange = async (poId: string) => {
     const po = productionOrders.find(p => p.productionOrderId === poId);
     if (po) {
+      // Try to get produced quantity from production order first
+      let producedQty = po.producedQty || po.goodCount;
+      
+      // If not available, fetch from SCADA GoodCount tag
+      if (!producedQty || producedQty === 0) {
+        try {
+          const response = await api.get(`/api/scada/data?tenantId=${tenantId}&productionOrderId=${poId}&tagName=GoodCount`);
+          const data = await response.json();
+          if (data.success && data.data && data.data.length > 0) {
+            // Get the latest GoodCount value
+            const latestValue = data.data[0];
+            if (latestValue.tagValue) {
+              producedQty = parseInt(latestValue.tagValue);
+            }
+          }
+        } catch (error) {
+          console.warn('Failed to fetch SCADA GoodCount:', error);
+        }
+      }
+      
       form.setFieldsValue({
-        inspectedQty: po.producedQty,
+        inspectedQty: producedQty || 0,
       });
     }
   };
@@ -502,9 +538,10 @@ export default function QualityInspectionPage() {
             <Space className="w-full" size="large">
               <Form.Item
                 name="inspectedQty"
-                label="Inspected Qty"
+                label="Inspected Qty (Produced Quantity)"
                 rules={[{ required: true, message: 'Required' }]}
                 className="flex-1"
+                tooltip="Auto-populated from SCADA GoodCount tag if not provided. This represents the total quantity produced."
               >
                 <InputNumber className="w-full" min={1} />
               </Form.Item>

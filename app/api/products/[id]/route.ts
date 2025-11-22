@@ -9,6 +9,16 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  // Products table removed - products are managed through BOM
+  return NextResponse.json(
+    {
+      success: false,
+      message: 'Products table has been removed. Products are now managed through BOM (Bill of Materials).',
+    },
+    { status: 410 } // 410 Gone - resource no longer available
+  );
+  
+  /* Original PUT implementation removed
   let connection;
   try {
     const user = authenticate(request);
@@ -136,12 +146,23 @@ export async function PUT(
   } finally {
     if (connection) await connection.end();
   }
+  */
 }
 
 export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  // Products table removed - products are managed through BOM
+  return NextResponse.json(
+    {
+      success: false,
+      message: 'Products table has been removed. Products are now managed through BOM (Bill of Materials).',
+    },
+    { status: 410 } // 410 Gone - resource no longer available
+  );
+  
+  /* Original DELETE implementation removed
   let connection;
   try {
     const user = authenticate(request);
@@ -221,5 +242,6 @@ export async function DELETE(
   } finally {
     if (connection) await connection.end();
   }
+  */
 }
 

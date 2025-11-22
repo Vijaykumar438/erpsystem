@@ -229,9 +229,8 @@ The system uses a **multi-tenant architecture** with two separate databases:
 | reject_count | INT | NULL | 0 | Rejected units count |
 | start_date | DATETIME | NOT NULL | - | Production start date |
 | end_date | DATETIME | NOT NULL | - | Production end date |
-| tact_time | DECIMAL(6,2) | NOT NULL | - | Standard cycle time (tact time) |
-| actual_cycle_time | DECIMAL(6,2) | NULL | - | Actual cycle time |
-| production_line | VARCHAR(50) | NULL | - | Production line identifier |
+| tact_time | DECIMAL(6,2) | NOT NULL | - | Standard cycle time in minutes (tact time) |
+| actual_cycle_time | DECIMAL(6,2) | NULL | - | Actual cycle time in minutes |
 | priority | VARCHAR(20) | NULL | 'normal' | Production priority |
 | notes | TEXT | NULL | - | Production notes |
 | status | VARCHAR(50) | NOT NULL | 'draft' | Production order status |
@@ -287,12 +286,11 @@ The system uses a **multi-tenant architecture** with two separate databases:
 |------------|-----------|------------|---------|-------------|
 | operation_id | VARCHAR(50) | PRIMARY KEY | - | Unique operation identifier |
 | production_order_id | VARCHAR(50) | NULL | - | Reference to production order |
-| station_id | VARCHAR(50) | NULL | - | Station identifier |
 | operator_name | VARCHAR(100) | NULL | - | Operator name |
 | start_time | DATETIME | NULL | - | Operation start time |
 | end_time | DATETIME | NULL | - | Operation end time |
-| planned_cycle_time | DECIMAL(6,2) | NULL | - | Planned cycle time |
-| actual_cycle_time | DECIMAL(6,2) | NULL | - | Actual cycle time |
+| planned_cycle_time | DECIMAL(6,2) | NULL | - | Planned cycle time in minutes (decimal, e.g., 1.5 = 1 min 30 sec) |
+| actual_cycle_time | DECIMAL(6,2) | NULL | - | Actual cycle time in minutes (decimal, e.g., 1.5 = 1 min 30 sec) |
 | status | VARCHAR(50) | NULL | - | Operation status |
 | downtime_minutes | INT | NULL | - | Downtime in minutes |
 | created_at | TIMESTAMP | NOT NULL | CURRENT_TIMESTAMP | Creation timestamp |
@@ -337,25 +335,14 @@ The system uses a **multi-tenant architecture** with two separate databases:
 
 ---
 
-### Table: `products`
+### Table: `products` (REMOVED)
 
-**Purpose:** Product master data table.
+**Status:** This table has been removed from the database schema. Product information is now managed through the `bom` table.
 
-**Primary Key:** `product_code` (VARCHAR(50))
-
-| Column Name | Data Type | Constraints | Default | Description |
-|------------|-----------|------------|---------|-------------|
-| product_code | VARCHAR(50) | PRIMARY KEY | - | Unique product identifier |
-| product_name | VARCHAR(100) | NOT NULL | - | Product name |
-| description | VARCHAR(500) | NULL | - | Product description |
-| standard_price | DECIMAL(10,2) | NULL | - | Standard price |
-| status | VARCHAR(20) | NOT NULL | 'active' | Product status |
-| created_at | TIMESTAMP | NOT NULL | CURRENT_TIMESTAMP | Creation timestamp |
-| last_updated | TIMESTAMP | NULL | - | Last update timestamp |
-
-**Notes:**
-- Status values: 'active', 'inactive' (from code analysis)
-- Description field is VARCHAR(500) in tenant-db.ts (different from TEXT in schema.ts)
+**Migration:** 
+- Product data (product_code, product_description) is now stored in the `bom` table
+- The products API now returns products extracted from BOM data
+- Product creation/editing is no longer supported - products are defined through BOM entries
 
 ---
 
@@ -382,9 +369,12 @@ The system uses a **multi-tenant architecture** with two separate databases:
 | created_at | TIMESTAMP | NOT NULL | CURRENT_TIMESTAMP | Creation timestamp |
 
 **Notes:**
+- **RESTRICTION:** Maximum 5 raw materials per product (BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD)
+- **RESTRICTION:** Only the 5 predefined raw material codes are allowed
 - `bom_id` uses AUTO_INCREMENT (MySQL) vs SERIAL (PostgreSQL)
 - `recipe_id` has UNIQUE constraint
 - Used for calculating material requirements for production orders
+- Stock validation is performed during order creation to ensure all 5 materials are available
 
 ---
 
@@ -403,7 +393,7 @@ The system uses a **multi-tenant architecture** with two separate databases:
 | bottle_id | VARCHAR(50) | NULL | - | Specific bottle ID (optional) |
 | inspection_date | DATETIME | NOT NULL | - | Inspection date |
 | inspector | VARCHAR(100) | NOT NULL | - | Inspector name |
-| inspected_qty | INT | NOT NULL | - | Inspected quantity |
+| inspected_qty | INT | NOT NULL | - | Inspected quantity (auto-populated from SCADA GoodCount tag if not provided) |
 | passed | INT | NOT NULL | - | Passed count |
 | failed | INT | NOT NULL | - | Failed count |
 | pass_rate | DECIMAL(5,2) | NOT NULL | - | Pass rate percentage |
@@ -525,8 +515,10 @@ The system uses a **multi-tenant architecture** with two separate databases:
 | last_updated | TIMESTAMP | NULL | - | Last update timestamp |
 
 **Notes:**
+- **CHANGE:** `station_id` column removed - production flows through all 6 stations sequentially
+- **CHANGE:** `planned_cycle_time` and `actual_cycle_time` are in minutes (decimal format, e.g., 1.5 = 1 min 30 sec)
 - Quality status: 'pending', 'passed', 'failed' (from code analysis)
-- Shipping status: 'pending', 'shipped' (from code analysis)
+- Shipping status: 'pending', 'shipped', 'delivered' (from code analysis)
 - Traceability status: 'produced', 'inspected', 'shipped' (from code analysis)
 
 ---
@@ -560,8 +552,15 @@ The system uses a **multi-tenant architecture** with two separate databases:
 | completed_at | DATETIME | NULL | - | Completion timestamp |
 
 **Notes:**
-- Maintenance types: 'preventive', 'corrective', 'breakdown' (from code analysis)
-- Status values: 'scheduled', 'in_progress', 'completed' (from code analysis)
+- **RESTRICTION:** `equipment_name` must be one of 6 predefined station names:
+  - Bottle Feeding station
+  - Sorting and filling station
+  - Capping Station
+  - Inspection station
+  - Storing station
+  - COBOT Station
+- Maintenance types: 'preventive', 'corrective', 'predictive' (from code analysis)
+- Status values: 'scheduled', 'in_progress', 'completed', 'cancelled' (from code analysis)
 - Both planned and actual dates are tracked separately from start_date/end_date
 
 ---

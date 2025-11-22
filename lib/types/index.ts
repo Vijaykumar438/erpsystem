@@ -38,7 +38,8 @@ export interface User {
   lastLogin?: string;
 }
 
-// Product Master
+// Product Master - DEPRECATED: Products table removed, product info managed through BOM
+// Keeping interface for backward compatibility during migration
 export interface Product {
   productCode: string;
   productName: string;
@@ -117,9 +118,8 @@ export interface ProductionOrder {
   rejectCount: number;
   startDate: string;
   endDate: string;
-  tactTime: number;
-  actualCycleTime?: number;
-  productionLine: string;
+  tactTime: number; // in minutes
+  actualCycleTime?: number; // in minutes
   priority: 'low' | 'normal' | 'high';
   notes?: string;
   status: ProductionStatus;
@@ -283,15 +283,15 @@ export interface ShippingSchedule {
 }
 
 // Operation
+// Note: stationId removed - production flows through all 6 stations sequentially
 export interface Operation {
   operationId: string;
   productionOrderId?: string;
-  stationId?: string;
   operatorName?: string;
   startTime?: string;
   endTime?: string;
-  plannedCycleTime?: number;
-  actualCycleTime?: number;
+  plannedCycleTime?: number; // in minutes (decimal, e.g., 1.5 = 1 min 30 sec)
+  actualCycleTime?: number; // in minutes (decimal, e.g., 1.5 = 1 min 30 sec)
   status?: string;
   downtimeMinutes?: number;
   createdAt: string;

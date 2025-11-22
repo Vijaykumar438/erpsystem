@@ -4,19 +4,30 @@
 
 **Inventory Management** is where you track all your materials - raw materials, packaging, consumables - everything you need to produce your products. This page shows you what you have in stock, what's running low, and what you need to order.
 
+### ⚠️ Important Restrictions
+
+**Only 5 Predefined Materials**: Only the following 5 raw materials are available in the system:
+- BTL-EMPTY (Bottle)
+- BALL-GREEN
+- BALL-BLUE
+- BALL-ORANGE
+- CAP-STD (Bottle Cap)
+
+**No Material Creation**: You cannot add new materials. Only the 5 predefined materials exist.
+
+**Admin-Only Stock Updates**: Only admin users can modify stock quantities (Available Quantity and Reorder Level).
+
+**No Material Deletion**: Materials cannot be deleted from the system.
+
 ### Why This Page Matters
 
-**Stock Visibility**: See exactly what materials you have and how much
+**Stock Visibility**: See exactly what materials you have and how much (limited to 5 materials)
 
 **Low Stock Alerts**: System automatically alerts you when stock is below reorder level
 
 **Prevent Shortages**: Know when to order before you run out
 
-**Cost Tracking**: Track cost per unit for each material
-
-**Supplier Information**: Keep supplier details for easy reordering
-
-**Smart Suggestions**: System suggests how much to order based on consumption
+**Admin Control**: Only admins can update stock levels to maintain data integrity
 
 ### Where You Are in the Process
 
@@ -37,7 +48,7 @@
 
 **"Inventory Management" Title**: Shows you're on the right page
 
-**"Add Material" Button** (green button with + icon): Click to add a new material to inventory
+**Note**: "Add Material" button has been removed. Only 5 predefined materials are available.
 
 **Alert Banner** (yellow, if low stock items exist):
 - Shows count: "X materials below reorder level"

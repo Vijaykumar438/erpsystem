@@ -137,21 +137,22 @@ export default function ProductionReportPage() {
 
   const COLORS = ['#ff7300', '#1890ff', '#52c41a', '#bfbfbf'];
 
-  // Extract unique production lines from production orders dynamically
-  const uniqueLines = Array.from(
+  // Production lines removed - all production goes through 6 fixed stations sequentially
+  // Using product codes for grouping instead
+  const uniqueProducts = Array.from(
     new Set(
       productionOrders
-        .map(po => po.productionLine)
+        .map(po => po.productCode)
         .filter(Boolean)
     )
   ).sort();
 
-  // Build production line options dynamically
-  const lineOptions = [
-    { value: 'all', label: 'All Lines' },
-    ...uniqueLines.map(line => ({
-      value: line,
-      label: line,
+  // Build product filter options
+  const productOptions = [
+    { value: 'all', label: 'All Products' },
+    ...uniqueProducts.map(product => ({
+      value: product,
+      label: product,
     })),
   ];
 
@@ -177,7 +178,7 @@ export default function ProductionReportPage() {
           <Select
             defaultValue="all"
             style={{ width: 150 }}
-            options={lineOptions}
+            options={productOptions}
           />
         </div>
       </div>

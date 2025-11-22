@@ -18,6 +18,7 @@ import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import PreventiveMaintenanceTutorial from '@/components/tutorial/PreventiveMaintenanceTutorial';
+import { STATION_OPTIONS } from '@/lib/utils/stations';
 
 const { TextArea } = Input;
 
@@ -519,17 +520,11 @@ export default function MaintenancePage() {
             name="equipmentName"
             label="Equipment/Line"
             rules={[{ required: true, message: 'Equipment is required' }]}
+            tooltip="Select one of the 6 production stations"
           >
             <Select
-              placeholder="Select equipment"
-              options={[
-                { value: 'Production Line 1', label: 'Production Line 1' },
-                { value: 'Production Line 2', label: 'Production Line 2' },
-                { value: 'Production Line 3', label: 'Production Line 3' },
-                { value: 'Production Line 4', label: 'Production Line 4' },
-                { value: 'Capping Machine', label: 'Capping Machine' },
-                { value: 'Label Applicator', label: 'Label Applicator' },
-              ]}
+              placeholder="Select station"
+              options={STATION_OPTIONS}
             />
           </Form.Item>
 

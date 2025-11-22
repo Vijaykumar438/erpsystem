@@ -12,6 +12,7 @@ import {
   DeleteOutlined,
   CarOutlined,
   CheckCircleOutlined,
+  SyncOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { ShippingSchedule, SalesOrder } from '@/lib/types';
@@ -89,9 +90,15 @@ export default function ShippingPage() {
       const response = await api.get(`/api/orders/sales-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success && Array.isArray(data.data)) {
-        // Only show completed sales orders
+        // Show sales orders with status: released, approved, completed, or in_production
+        // Also include orders linked to production orders that are ≥80% complete
         const availableOrders = data.data.filter((so: SalesOrder) =>
-          so && so.status && (so.status === 'completed' || so.status === 'in_production')
+          so && so.status && (
+            so.status === 'released' || 
+            so.status === 'approved' || 
+            so.status === 'completed' || 
+            so.status === 'in_production'
+          )
         );
         setSalesOrders(availableOrders);
       } else {
@@ -555,14 +562,26 @@ export default function ShippingPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Shipping Schedule</h1>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={handleAdd}
-          size="large"
-        >
-          Create Shipping Schedule
-        </Button>
+        <Space>
+          <Button
+            icon={<SyncOutlined />}
+            onClick={() => {
+              fetchSalesOrders();
+              message.success('Sales orders refreshed');
+            }}
+            size="large"
+          >
+            Refresh Sales Orders
+          </Button>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={handleAdd}
+            size="large"
+          >
+            Create Shipping Schedule
+          </Button>
+        </Space>
       </div>
 
       <div className="bg-white rounded-lg shadow">
