@@ -40,78 +40,11 @@ export async function POST(request: NextRequest) {
     });
 
     const results = {
-      products: 0,
       inventory: 0,
       errors: [] as string[],
     };
 
-    // Seed Products
-    const products = [
-      {
-        productCode: 'BOTTLE-ORANGE-500ML',
-        productName: 'Orange Bottle 500ml',
-        description: 'Premium orange colored plastic bottle, 500ml capacity',
-        standardPrice: 150.00,
-        status: 'active',
-      },
-      {
-        productCode: 'BOTTLE-BLUE-500ML',
-        productName: 'Blue Bottle 500ml',
-        description: 'Premium blue colored plastic bottle, 500ml capacity',
-        standardPrice: 150.00,
-        status: 'active',
-      },
-      {
-        productCode: 'BOTTLE-GREEN-500ML',
-        productName: 'Green Bottle 500ml',
-        description: 'Premium green colored plastic bottle, 500ml capacity',
-        standardPrice: 150.00,
-        status: 'active',
-      },
-      {
-        productCode: 'BOTTLE-CLEAR-500ML',
-        productName: 'Clear Bottle 500ml',
-        description: 'Premium clear plastic bottle, 500ml capacity',
-        standardPrice: 145.00,
-        status: 'active',
-      },
-      {
-        productCode: 'BOTTLE-ORANGE-1000ML',
-        productName: 'Orange Bottle 1000ml',
-        description: 'Premium orange colored plastic bottle, 1000ml capacity',
-        standardPrice: 280.00,
-        status: 'active',
-      },
-    ];
-
-    for (const product of products) {
-      try {
-        // Check if product exists
-        const [existing]: any = await connection.execute(
-          'SELECT * FROM products WHERE product_code = ?',
-          [product.productCode]
-        );
-
-        if (Array.isArray(existing) && existing.length === 0) {
-          await connection.execute(
-            `INSERT INTO products (product_code, product_name, description, standard_price, status)
-             VALUES (?, ?, ?, ?, ?)`,
-            [
-              product.productCode,
-              product.productName,
-              product.description,
-              product.standardPrice,
-              product.status,
-            ]
-          );
-          results.products++;
-        }
-      } catch (error: any) {
-        results.errors.push(`Product ${product.productCode}: ${error.message}`);
-      }
-    }
-
-    // Seed Inventory
+    // Seed Inventory - Only 5 predefined raw materials allowed
     const inventory: Array<{
       materialCode: string;
       materialDescription: string;
@@ -126,52 +59,64 @@ export async function POST(request: NextRequest) {
       consumptionRate?: number;
     }> = [
       {
-        materialCode: 'MAT-PET-001',
-        materialDescription: 'PET Resin Grade A',
+        materialCode: 'BTL-EMPTY',
+        materialDescription: 'Empty Bottle',
         category: 'Raw Material',
-        availableQty: 5000,
-        reorderLevel: 1000,
-        unitOfMeasure: 'kg',
-        supplierName: 'Plastic Suppliers Inc',
-        leadTimeDays: 7,
-        costPerUnit: 85.50,
-        maxStockLevel: 10000,
-      },
-      {
-        materialCode: 'MAT-CAP-001',
-        materialDescription: 'Screw Cap 28mm',
-        category: 'Component',
         availableQty: 10000,
         reorderLevel: 2000,
-        unitOfMeasure: 'pcs',
-        supplierName: 'Cap Manufacturers Ltd',
-        leadTimeDays: 5,
-        costPerUnit: 2.50,
+        unitOfMeasure: 'pieces',
+        supplierName: 'Bottle Suppliers Inc',
+        leadTimeDays: 7,
+        costPerUnit: 5.00,
         maxStockLevel: 20000,
       },
       {
-        materialCode: 'MAT-LABEL-001',
-        materialDescription: 'Product Label 500ml',
-        category: 'Component',
-        availableQty: 8000,
-        reorderLevel: 1500,
-        unitOfMeasure: 'pcs',
-        supplierName: 'Label Printers Co',
-        leadTimeDays: 3,
-        costPerUnit: 1.20,
-        maxStockLevel: 16000,
+        materialCode: 'BALL-GREEN',
+        materialDescription: 'Green Ball',
+        category: 'Raw Material',
+        availableQty: 5000,
+        reorderLevel: 1000,
+        unitOfMeasure: 'pieces',
+        supplierName: 'Ball Manufacturers Ltd',
+        leadTimeDays: 5,
+        costPerUnit: 2.50,
+        maxStockLevel: 10000,
       },
       {
-        materialCode: 'MAT-INK-ORANGE',
-        materialDescription: 'Orange Color Ink',
+        materialCode: 'BALL-BLUE',
+        materialDescription: 'Blue Ball',
         category: 'Raw Material',
-        availableQty: 500,
-        reorderLevel: 100,
-        unitOfMeasure: 'liters',
-        supplierName: 'Color Solutions Inc',
-        leadTimeDays: 10,
-        costPerUnit: 450.00,
-        maxStockLevel: 1000,
+        availableQty: 5000,
+        reorderLevel: 1000,
+        unitOfMeasure: 'pieces',
+        supplierName: 'Ball Manufacturers Ltd',
+        leadTimeDays: 5,
+        costPerUnit: 2.50,
+        maxStockLevel: 10000,
+      },
+      {
+        materialCode: 'BALL-ORANGE',
+        materialDescription: 'Orange Ball',
+        category: 'Raw Material',
+        availableQty: 5000,
+        reorderLevel: 1000,
+        unitOfMeasure: 'pieces',
+        supplierName: 'Ball Manufacturers Ltd',
+        leadTimeDays: 5,
+        costPerUnit: 2.50,
+        maxStockLevel: 10000,
+      },
+      {
+        materialCode: 'CAP-STD',
+        materialDescription: 'Standard Bottle Cap',
+        category: 'Raw Material',
+        availableQty: 10000,
+        reorderLevel: 2000,
+        unitOfMeasure: 'pieces',
+        supplierName: 'Cap Manufacturers Ltd',
+        leadTimeDays: 5,
+        costPerUnit: 1.50,
+        maxStockLevel: 20000,
       },
     ];
 
@@ -226,7 +171,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Tenant data seeded successfully',
+      message: 'Tenant data seeded successfully (5 predefined raw materials only)',
       seeded: results,
     });
   } catch (error: any) {

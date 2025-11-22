@@ -105,7 +105,7 @@ export class TenantDataGenerator {
       'customer_orders',
       'bom',
       'inventory',
-      'products',
+      // 'products', // Products table removed
       'maintenance',
       'sop_library',
       'delivery_locations',
@@ -152,10 +152,11 @@ export class TenantDataGenerator {
       result.users = await this.generators.users.generate();
 
       // Step 2: Generate master data
-      console.log('Generating products...');
-      result.products = await this.generators.products.generate();
+      // Products table removed - products are managed through BOM
+      console.log('Skipping products generation (products table removed)...');
+      result.products = 0;
 
-      console.log('Generating materials...');
+      console.log('Generating materials (5 predefined raw materials only)...');
       result.materials = await this.generators.materials.generate();
 
       console.log('Generating BOM...');

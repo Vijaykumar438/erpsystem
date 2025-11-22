@@ -38,18 +38,7 @@ export async function initializeAllTables() {
     `;
 
     // Tenant Data Tables (with tenant_id for isolation)
-    await sql`
-      CREATE TABLE IF NOT EXISTS products (
-        product_code VARCHAR(50) PRIMARY KEY,
-        tenant_id VARCHAR(50) REFERENCES tenants(tenant_id),
-        product_name VARCHAR(100) NOT NULL,
-        description TEXT,
-        standard_price DECIMAL(10,2),
-        status VARCHAR(20) NOT NULL DEFAULT 'active',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        last_updated TIMESTAMP
-      )
-    `;
+    // Products table removed - products are managed through BOM table
 
     await sql`
       CREATE TABLE IF NOT EXISTS inventory (

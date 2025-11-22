@@ -1,13 +1,13 @@
 // Material Generator
-// Generates materials/inventory for the tenant
+// Generates only the 5 predefined raw materials for the tenant
 
 import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
+import { RAW_MATERIALS } from '@/lib/utils/raw-materials';
 
 export class MaterialGenerator extends BaseGenerator {
   async generate(): Promise<number> {
-    // Generate 15-20 materials per tenant
-    const materialCount = this.randomInt(15, 20);
+    // Only generate the 5 predefined raw materials
     const materials: Array<{
       materialCode: string;
       materialDescription: string;
@@ -24,75 +24,84 @@ export class MaterialGenerator extends BaseGenerator {
       suggestedOrderQty: number | null;
     }> = [];
 
-    const categories = ['Raw Material', 'Component', 'Packaging', 'Label', 'Cap', 'Ink'];
-    const units = ['kg', 'pcs', 'liters', 'meters', 'boxes'];
-    const suppliers = [
-      'Plastic Suppliers Inc',
-      'Cap Manufacturers Ltd',
-      'Label Printers Co',
-      'Color Solutions Inc',
-      'Packaging Solutions',
-      'Material Supply Co',
+    // Define the 5 predefined materials with random quantities
+    const predefinedMaterials = [
+      {
+        code: RAW_MATERIALS.BOTTLE.code,
+        description: RAW_MATERIALS.BOTTLE.description,
+        category: 'Raw Material',
+        reorderLevel: 2000,
+        maxStockLevel: 20000,
+        unitOfMeasure: 'pieces',
+        supplierName: 'Bottle Suppliers Inc',
+        leadTimeDays: 7,
+        costPerUnit: 5.00,
+      },
+      {
+        code: RAW_MATERIALS.BALL_GREEN.code,
+        description: RAW_MATERIALS.BALL_GREEN.description,
+        category: 'Raw Material',
+        reorderLevel: 1000,
+        maxStockLevel: 10000,
+        unitOfMeasure: 'pieces',
+        supplierName: 'Ball Manufacturers Ltd',
+        leadTimeDays: 5,
+        costPerUnit: 2.50,
+      },
+      {
+        code: RAW_MATERIALS.BALL_BLUE.code,
+        description: RAW_MATERIALS.BALL_BLUE.description,
+        category: 'Raw Material',
+        reorderLevel: 1000,
+        maxStockLevel: 10000,
+        unitOfMeasure: 'pieces',
+        supplierName: 'Ball Manufacturers Ltd',
+        leadTimeDays: 5,
+        costPerUnit: 2.50,
+      },
+      {
+        code: RAW_MATERIALS.BALL_ORANGE.code,
+        description: RAW_MATERIALS.BALL_ORANGE.description,
+        category: 'Raw Material',
+        reorderLevel: 1000,
+        maxStockLevel: 10000,
+        unitOfMeasure: 'pieces',
+        supplierName: 'Ball Manufacturers Ltd',
+        leadTimeDays: 5,
+        costPerUnit: 2.50,
+      },
+      {
+        code: RAW_MATERIALS.CAP.code,
+        description: RAW_MATERIALS.CAP.description,
+        category: 'Raw Material',
+        reorderLevel: 2000,
+        maxStockLevel: 20000,
+        unitOfMeasure: 'pieces',
+        supplierName: 'Cap Manufacturers Ltd',
+        leadTimeDays: 5,
+        costPerUnit: 1.50,
+      },
     ];
 
-    for (let i = 1; i <= materialCount; i++) {
-      const category = this.randomElement(categories);
-      const unit = this.randomElement(units);
-      const supplier = this.randomElement(suppliers);
-      const materialCode = `MAT-${this.tenantId}-${String(i).padStart(3, '0')}`;
-      
-      let description = '';
-      if (category === 'Raw Material') {
-        const types = ['PET Resin', 'HDPE Resin', 'PP Resin', 'PVC Resin'];
-        description = `${this.randomElement(types)} Grade ${this.randomElement(['A', 'B', 'Premium'])}`;
-      } else if (category === 'Component') {
-        const types = ['Screw Cap', 'Flip Cap', 'Spout', 'Handle'];
-        const sizes = ['28mm', '32mm', '38mm', '48mm'];
-        description = `${this.randomElement(types)} ${this.randomElement(sizes)}`;
-      } else if (category === 'Packaging') {
-        description = `Packaging ${this.randomElement(['Box', 'Carton', 'Wrapper'])}`;
-      } else if (category === 'Label') {
-        description = `Product Label ${this.randomElement(['500ml', '1000ml', '2000ml'])}`;
-      } else if (category === 'Cap') {
-        description = `Cap ${this.randomElement(['Type A', 'Type B', 'Type C'])}`;
-      } else {
-        const colors = ['Orange', 'Blue', 'Green', 'Red', 'Yellow'];
-        description = `${this.randomElement(colors)} Color Ink`;
-      }
-
-      const reorderLevel = this.randomInt(100, 2000);
-      const maxStockLevel = reorderLevel * this.randomInt(3, 5);
-      const availableQty = this.randomInt(0, maxStockLevel);
+    for (const material of predefinedMaterials) {
+      const reorderLevel = material.reorderLevel;
+      const maxStockLevel = material.maxStockLevel;
+      const availableQty = this.randomInt(reorderLevel, maxStockLevel);
       const lowStockFlag = availableQty <= reorderLevel;
       const shortageQty = availableQty < reorderLevel ? (reorderLevel - availableQty) : 0;
       const suggestedOrderQty = maxStockLevel - availableQty;
 
-      let costPerUnit = 0;
-      if (category === 'Raw Material') {
-        costPerUnit = this.randomDecimal(50, 150, 2);
-      } else if (category === 'Component') {
-        costPerUnit = this.randomDecimal(1, 10, 2);
-      } else if (category === 'Packaging') {
-        costPerUnit = this.randomDecimal(5, 25, 2);
-      } else if (category === 'Label') {
-        costPerUnit = this.randomDecimal(0.5, 3, 2);
-      } else if (category === 'Cap') {
-        costPerUnit = this.randomDecimal(2, 8, 2);
-      } else {
-        costPerUnit = this.randomDecimal(200, 600, 2);
-      }
-
       materials.push({
-        materialCode,
-        materialDescription: description,
-        category,
+        materialCode: material.code,
+        materialDescription: material.description,
+        category: material.category,
         availableQty,
         reorderLevel,
         maxStockLevel,
-        unitOfMeasure: unit,
-        supplierName: supplier,
-        leadTimeDays: this.randomInt(3, 14),
-        costPerUnit,
+        unitOfMeasure: material.unitOfMeasure,
+        supplierName: material.supplierName,
+        leadTimeDays: material.leadTimeDays,
+        costPerUnit: material.costPerUnit,
         lowStockFlag,
         shortageQty,
         suggestedOrderQty: suggestedOrderQty > 0 ? suggestedOrderQty : null,
