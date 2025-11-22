@@ -67,8 +67,9 @@ export class TenantDataGenerator {
     this.tenantId = tenantId;
 
     // Initialize all generators with months parameter
+    // Note: ProductGenerator is no longer used (products table removed)
     this.generators = {
-      products: new ProductGenerator(connection, tenantId, months),
+      products: new ProductGenerator(connection, tenantId, months), // Kept for compatibility but not used
       materials: new MaterialGenerator(connection, tenantId, months),
       bom: new BOMGenerator(connection, tenantId, months),
       customerOrders: new CustomerOrderGenerator(connection, tenantId, months),

@@ -23,13 +23,27 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { tenantId, clearExisting = false } = body;
+    const { tenantId, clearExisting = false, months: monthsParam } = body;
 
     if (!tenantId) {
       return NextResponse.json({
         success: false,
         message: 'Tenant ID is required',
       }, { status: 400 });
+    }
+
+    // Parse and validate months parameter
+    let months = 6; // Default to 6 months
+    if (monthsParam !== undefined && monthsParam !== null) {
+      const parsed = typeof monthsParam === 'number' ? monthsParam : parseInt(String(monthsParam), 10);
+      if (!isNaN(parsed) && [6, 12, 18].includes(parsed)) {
+        months = parsed;
+      } else {
+        return NextResponse.json({
+          success: false,
+          message: 'Months must be 6, 12, or 18',
+        }, { status: 400 });
+      }
     }
 
     if (!process.env.POSTGRES_URL) {
@@ -59,8 +73,8 @@ export async function POST(request: NextRequest) {
       connectTimeout: 30000,
     });
 
-    // Initialize generator
-    const generator = new TenantDataGenerator(connection, tenantId);
+    // Initialize generator with months parameter
+    const generator = new TenantDataGenerator(connection, tenantId, months);
 
     // Clear existing data if requested
     if (clearExisting) {
