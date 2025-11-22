@@ -181,11 +181,10 @@ interface TutorialStep {
    - Sales Order: Dropdown from Sales Orders (`/api/orders/sales-orders`)
    - Product: Auto-filled or manual selection
    - Planned Quantity: Number input
-   - Production Line: Dropdown (Line 1, Line 2, etc.)
    - Production Schedule: Date range picker (Start/End)
-   - TACT Time: Seconds input
+   - TACT Time: Minutes input (decimal format, e.g., 0.5 = 30 seconds)
    - Priority: Dropdown
-   - Shift ID: Text input
+   - Shift ID: Dropdown (Shift A, B, C - static shifts)
    - Operator Name: Text input
    - Actual Cycle Time: Only when editing
    - Production Notes: Text area

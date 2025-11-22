@@ -235,7 +235,7 @@ export default function OperationsTutorial() {
           size="small"
           dataSource={[
             'At least one Production Order created (optional, but recommended for linking)',
-            'Station IDs identified for your production line',
+            'Production flows through all 6 fixed stations sequentially',
             'Operator names assigned (optional)',
             'Understanding of planned cycle times for operations',
           ]}
@@ -261,7 +261,7 @@ export default function OperationsTutorial() {
           dataSource={[
             'Record individual operations performed during production',
             'Link operations to specific Production Orders for traceability',
-            'Track operations by Station ID (workstation or machine)',
+            'Track operations as production flows through all 6 fixed stations',
             'Assign operators to specific operations',
             'Monitor start and end times for each operation',
             'Compare planned vs. actual cycle times for performance analysis',
@@ -309,12 +309,12 @@ export default function OperationsTutorial() {
               ),
             },
             {
-              title: 'Enter Station ID',
+              title: 'Note: Station ID Removed',
               description: (
                 <div className="space-y-2">
-                  <Text>Enter the Station ID where this operation is performed.</Text>
+                  <Text>Station ID field has been removed. Production flows sequentially through all 6 fixed stations:</Text>
                   <br />
-                  <Text type="secondary">Examples: STATION-01, MACHINE-A, LINE-1-OP-1, etc.</Text>
+                  <Text type="secondary">1. Bottle Feeding Station, 2. Sorting and Filling Station, 3. Capping Station, 4. Inspection Station, 5. Storing Station, 6. COBOT Station</Text>
                 </div>
               ),
             },
@@ -326,9 +326,9 @@ export default function OperationsTutorial() {
               title: 'Set Planned Cycle Time',
               description: (
                 <div className="space-y-2">
-                  <Text>Enter the planned cycle time in seconds (e.g., 30.5 seconds).</Text>
+                  <Text>Enter the planned cycle time in mm:ss format (e.g., 1:30 for 1 minute 30 seconds).</Text>
                   <br />
-                  <Text type="secondary">This is the expected time to complete one cycle of this operation.</Text>
+                  <Text type="secondary">This is the expected time to complete one cycle of this operation. Format: minutes:seconds (e.g., 0:30 for 30 seconds, 2:15 for 2 min 15 sec).</Text>
                 </div>
               ),
             },
@@ -388,8 +388,8 @@ export default function OperationsTutorial() {
         <List
           dataSource={[
             {
-              field: 'Station ID',
-              description: 'Identifier for the workstation or machine where the operation is performed (e.g., STATION-01, MACHINE-A).',
+              field: 'Note: Station ID Removed',
+              description: 'Station ID field has been removed. Production flows sequentially through all 6 fixed stations.',
             },
             {
               field: 'Status',
@@ -426,11 +426,11 @@ export default function OperationsTutorial() {
             },
             {
               field: 'Planned Cycle Time',
-              description: 'Expected cycle time in seconds for one cycle of this operation. Used for performance comparison.',
+              description: 'Expected cycle time in mm:ss format (e.g., 1:30) for one cycle of this operation. Used for performance comparison.',
             },
             {
               field: 'Actual Cycle Time',
-              description: 'Measured cycle time in seconds. Enter this when the operation is completed to compare with planned time.',
+              description: 'Measured cycle time in mm:ss format (e.g., 1:28). Enter this when the operation is completed to compare with planned time.',
             },
             {
               field: 'Downtime Minutes',
@@ -593,8 +593,8 @@ export default function OperationsTutorial() {
               description: 'The Production Order ID this operation is linked to (if linked).',
             },
             {
-              column: 'Station ID',
-              description: 'Workstation or machine identifier where the operation is performed.',
+              column: 'Note: Station ID Removed',
+              description: 'Station ID column has been removed. Production flows through all 6 fixed stations sequentially.',
             },
             {
               column: 'Operator',
@@ -610,13 +610,13 @@ export default function OperationsTutorial() {
             },
             {
               column: 'Planned Cycle Time',
-              description: 'Expected cycle time in seconds for one cycle.',
+              description: 'Expected cycle time in mm:ss format (e.g., 1:30) for one cycle.',
             },
             {
               column: 'Actual Cycle Time',
               description: (
                 <div>
-                  <Text>Measured cycle time in seconds. Shows comparison tag:</Text>
+                  <Text>Measured cycle time in mm:ss format (e.g., 1:28). Shows comparison tag:</Text>
                   <br />
                   <Tag color="green" className="mt-1">UNDER</Tag> if actual {'<'} planned
                   <br />
@@ -781,7 +781,7 @@ export default function OperationsTutorial() {
             'Set realistic planned cycle times based on historical data',
             'Record actual cycle times when operations complete',
             'Track downtime accurately to identify production issues',
-            'Use consistent Station ID naming conventions',
+            'Production flows through all 6 fixed stations sequentially',
             'Assign operators to operations for performance tracking',
             'Update operation status in real-time as work progresses',
             'Review cycle time comparisons regularly to optimize processes',

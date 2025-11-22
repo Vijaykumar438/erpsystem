@@ -299,7 +299,7 @@ export default function ProductionOrdersTutorial() {
                 <div className="space-y-2">
                   <Text strong>Planned Quantity:</Text> The quantity to produce (auto-filled with 10% buffer, but editable)
                   <br />
-                  <Text strong>Production Line:</Text> Select the production line (Line 1, 2, 3, or 4)
+                  <Text strong>Production Line:</Text> Production lines are managed centrally from Station Mapping module (not set at order level)
                   <br />
                   <Text strong>Production Schedule:</Text> Select start and end dates/times for production
                 </div>
@@ -309,11 +309,11 @@ export default function ProductionOrdersTutorial() {
               title: 'Configure Production Parameters',
               description: (
                 <div className="space-y-2">
-                  <Text strong>TACT Time:</Text> Standard cycle time per unit in seconds (e.g., 30 seconds per unit)
+                  <Text strong>TACT Time:</Text> Standard cycle time per unit in minutes (e.g., 0.5 minutes = 30 seconds per unit)
                   <br />
                   <Text strong>Priority:</Text> Set priority as Low, Normal, or High
                   <br />
-                  <Text strong>Shift ID (Optional):</Text> Enter shift identifier (e.g., SHIFT-A, SHIFT-B)
+                  <Text strong>Shift ID (Required):</Text> Select from static shifts: Shift A (06:00-14:00), Shift B (14:00-22:00), or Shift C (22:00-06:00)
                   <br />
                   <Text strong>Operator Name (Optional):</Text> Enter the operator's name who will handle production
                 </div>
@@ -355,7 +355,7 @@ export default function ProductionOrdersTutorial() {
             },
             {
               field: 'Production Line',
-              description: 'Select production line (Line 1, 2, 3, or 4) where production will occur.',
+              description: 'Production lines are managed centrally from Station Mapping module (not set at order level).',
             },
             {
               field: 'Production Schedule',

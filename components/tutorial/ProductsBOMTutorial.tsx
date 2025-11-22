@@ -79,7 +79,7 @@ export default function ProductsBOMTutorial() {
                     <Tag color="cyan" className="ml-2">CURRENT STEP</Tag>
                   </div>
                 ),
-                description: 'Create products and configure recipes (BOM) using inventory materials',
+                description: 'Configure recipes (BOM) using the 5 allowed raw materials. Products are defined through BOM entries.',
                 status: 'process',
                 icon: <AppstoreAddOutlined className="text-teal-600" />,
               },
@@ -285,8 +285,8 @@ export default function ProductsBOMTutorial() {
           size="small"
           items={[
             {
-              title: 'Click "Add Product"',
-              description: 'Click the blue "Add Product" button in the Product Master tab.',
+              title: 'Note: Products Table Removed',
+              description: 'The products table has been removed. Products are now managed through BOM entries. Product information (product_code, product_description) is stored in the BOM table.',
             },
             {
               title: 'Enter Product Code',
@@ -329,7 +329,7 @@ export default function ProductsBOMTutorial() {
             },
             {
               title: 'Save Product',
-              description: `Click "Add Product" to save. You can then configure BOM for this product.`,
+              description: `Products are defined through BOM entries. Configure BOM for your products using the 5 allowed raw materials (BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD).`,
             },
           ]}
         />

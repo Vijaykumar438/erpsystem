@@ -53,9 +53,7 @@ A table showing all your production orders with these columns:
 - Blue when still in progress
 - Updates in real-time
 
-**Line**: Which production line is handling this
-- Options: Line 1, Line 2, Line 3, Line 4
-- Shows where production happens
+**Note**: Production Line column has been removed. Production lines are now managed centrally from the Station Mapping module.
 
 **Start Date**: When production is scheduled to start
 - Format: "Jan 15, 2024"
@@ -68,9 +66,10 @@ A table showing all your production orders with these columns:
 - You can filter by status
 - Statuses: Draft, Scheduled, In Progress, Quality Check, Completed, Cancelled
 
-**Shift ID**: Which shift is assigned (e.g., "SHIFT-A")
+**Shift ID**: Which shift is assigned
+- Options: Shift A (06:00-14:00), Shift B (14:00-22:00), Shift C (22:00-06:00)
+- Static shifts only - select from dropdown
 - Shows "-" if not assigned
-- Optional information
 
 **Operator**: Who is operating the production
 - Shows operator name
@@ -166,10 +165,7 @@ A table showing all your production orders with these columns:
 - You can change it
 - Must be at least 1
 
-**Production Line** (required):
-- Select which production line will handle this
-- Options: Line 1, Line 2, Line 3, Line 4
-- Choose based on capacity or specialization
+**Note**: Production Line field has been removed. Production lines are now managed centrally from the Station Mapping module.
 
 **Production Schedule** (required):
 - Select start and end dates with times
@@ -179,10 +175,11 @@ A table showing all your production orders with these columns:
 - Shows both date and time
 
 **TACT Time** (required):
-- Standard time per unit in seconds
-- Default is 30 seconds
+- Standard time per unit in minutes
+- Default is 0.5 minutes (30 seconds)
 - This is your target time per unit
-- Example: "30" means 30 seconds per unit
+- Example: "0.5" means 0.5 minutes (30 seconds) per unit
+- Stored as decimal minutes (e.g., 1.5 = 1 min 30 sec)
 
 **Priority** (required):
 - How urgent this order is
@@ -615,7 +612,7 @@ A table showing all your production orders with these columns:
 - Popup shows all information:
   - **Basic Information**: PO ID, Sales Order, Product, Status, Priority
   - **Production Metrics**: Planned Qty, Produced Qty, Good Count, Reject Count, TACT Time, Actual Cycle Time, Progress Bar
-  - **Schedule Information**: Start Date, End Date, Production Line, Shift ID, Operator Name
+  - **Schedule Information**: Start Date, End Date, Shift ID, Operator Name
   - **Production Notes**: Your notes (if any)
   - **Audit Information**: Who created it, when, last updated
 
@@ -631,7 +628,7 @@ A table showing all your production orders with these columns:
 
 **What It Is**: Standard time per unit (your target)
 
-**Example**: 30 seconds per unit
+**Example**: 0.5 minutes (30 seconds) per unit
 
 **Where You Set It**: When creating production order
 
@@ -644,7 +641,7 @@ A table showing all your production orders with these columns:
 
 **What It Is**: How long it actually takes per unit (measured during production)
 
-**Example**: 28.5 seconds per unit
+**Example**: 0.475 minutes (28.5 seconds) per unit
 
 **Where You Enter It**: When editing production order (only visible when editing)
 
@@ -658,18 +655,18 @@ A table showing all your production orders with these columns:
 **If Actual < TACT**: 
 - Production is faster than expected
 - Good! You're ahead of schedule
-- Example: TACT = 30s, Actual = 28.5s (faster)
+- Example: TACT = 0.5 min (30s), Actual = 0.475 min (28.5s) (faster)
 
 **If Actual = TACT**:
 - Production is on target
 - Perfect! Meeting expectations
-- Example: TACT = 30s, Actual = 30s (on target)
+- Example: TACT = 0.5 min (30s), Actual = 0.5 min (30s) (on target)
 
 **If Actual > TACT**:
 - Production is slower than expected
 - Behind schedule
 - Investigate why (equipment issues, material problems, etc.)
-- Example: TACT = 30s, Actual = 35s (slower)
+- Example: TACT = 0.5 min (30s), Actual = 0.583 min (35s) (slower)
 
 ---
 
@@ -840,10 +837,7 @@ A table showing all your production orders with these columns:
 - Account for setup time
 - Leave buffer for quality checks
 
-**Choose Right Production Line**:
-- Consider line capacity
-- Consider line specialization
-- Balance workload across lines
+**Note**: Production Line selection has been removed. Production lines are managed centrally from the Station Mapping module.
 
 **Set Appropriate TACT Time**:
 - Based on historical data

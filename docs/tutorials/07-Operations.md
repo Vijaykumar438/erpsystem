@@ -45,9 +45,7 @@ A table showing all operations with these columns:
 - Shows "-" if not linked
 - Helps see which operations are part of which production
 
-**Station ID**: Which work station this happened at (e.g., "STN-001")
-- Shows "-" if not set
-- Identifies the physical location
+**Note**: Station ID column has been removed. Production flows sequentially through all 6 fixed stations (Bottle Feeding, Sorting and Filling, Capping, Inspection, Storing, COBOT Station).
 
 **Operator**: Who performed this operation
 - Shows operator name
@@ -64,13 +62,14 @@ A table showing all operations with these columns:
 - Shows "-" if not set
 - Duration = End Time - Start Time
 
-**Planned Cycle Time**: How long it should take (in seconds)
-- Format: "30.00s"
+**Planned Cycle Time**: How long it should take (in mm:ss format)
+- Format: "1:30" (1 minute 30 seconds)
 - Shows "-" if not set
 - Your target time
+- Stored as decimal minutes (e.g., 1.5 = 1 min 30 sec)
 
-**Actual Cycle Time**: How long it actually took (in seconds)
-- Format: "28.50s"
+**Actual Cycle Time**: How long it actually took (in mm:ss format)
+- Format: "1:28" (1 minute 28 seconds)
 - Shows "-" if not measured
 - **Color indicator**:
   - Green "Under" tag if faster than planned
@@ -119,10 +118,7 @@ A table showing all operations with these columns:
 
 **Step 3: Enter Station and Operator Information**
 
-**Station ID** (optional):
-- Enter work station identifier
-- Example: "STN-001", "Station-A", "Line-1-Station-2"
-- Identifies where the work happened
+**Note**: Station ID field has been removed. Production flows sequentially through all 6 fixed stations (Bottle Feeding, Sorting and Filling, Capping, Inspection, Storing, COBOT Station).
 
 **Operator Name** (optional):
 - Enter name of operator who performed the operation
@@ -146,15 +142,17 @@ A table showing all operations with these columns:
 **Step 5: Enter Cycle Times**
 
 **Planned Cycle Time** (optional):
-- How long the operation should take (in seconds)
+- How long the operation should take (in mm:ss format)
 - Your target time
-- Example: "30.00" (30 seconds)
-- Can include decimals (e.g., "28.5")
+- Example: "1:30" (1 minute 30 seconds)
+- Format: minutes:seconds (e.g., "0:30" for 30 seconds, "2:15" for 2 min 15 sec)
+- Stored as decimal minutes (e.g., 1.5 = 1 min 30 sec)
 
 **Actual Cycle Time** (optional):
-- How long it actually took (in seconds)
+- How long it actually took (in mm:ss format)
 - Measured time
-- Example: "28.50" (28.5 seconds)
+- Example: "1:28" (1 minute 28 seconds)
+- Format: minutes:seconds
 - System compares this to planned time
 - Shows "Under" (green) if faster, "Over" (red) if slower
 
@@ -250,7 +248,7 @@ A table showing all operations with these columns:
 
 **What It Is**: How long the operation should take (your target)
 
-**Example**: 30 seconds per unit
+**Example**: 1:30 (1 minute 30 seconds) per unit
 
 **Purpose**:
 - Planning: Estimate how long production will take
@@ -263,7 +261,7 @@ A table showing all operations with these columns:
 
 **What It Is**: How long it actually took (measured)
 
-**Example**: 28.5 seconds per unit
+**Example**: 1:28 (1 minute 28 seconds) per unit
 
 **Purpose**:
 - Performance tracking: See if you're meeting targets
@@ -278,19 +276,19 @@ A table showing all operations with these columns:
 - Operation is faster than expected
 - Green "Under" tag appears
 - Good! Ahead of schedule
-- Example: Planned 30s, Actual 28.5s
+- Example: Planned 1:30, Actual 1:28
 
 **If Actual = Planned**:
 - Operation is on target
 - Perfect! Meeting expectations
-- Example: Planned 30s, Actual 30s
+- Example: Planned 1:30, Actual 1:30
 
 **If Actual > Planned**:
 - Operation is slower than expected
 - Red "Over" tag appears
 - Behind schedule
 - Investigate why (equipment issues, material problems, etc.)
-- Example: Planned 30s, Actual 35s
+- Example: Planned 1:30, Actual 1:35
 
 ---
 
