@@ -342,12 +342,6 @@ export default function InventoryManagementPage() {
         <h1 className="text-3xl font-bold text-gray-800">Inventory Management</h1>
       </div>
 
-      <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded">
-        <p className="text-sm text-blue-800">
-          <strong>Note:</strong> Only 5 predefined raw materials are available: BTL-EMPTY (Bottle), BALL-GREEN, BALL-BLUE, BALL-ORANGE, and CAP-STD (Bottle Cap). 
-          Only admin users can modify stock quantities (Available Quantity and Reorder Level). New materials cannot be added.
-        </p>
-      </div>
 
       {lowStockCount > 0 && (
         <Alert

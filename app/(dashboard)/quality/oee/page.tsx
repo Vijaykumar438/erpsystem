@@ -383,9 +383,6 @@ export default function OEEDashboardPage() {
                 />
               </div>
             ))}
-            <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded text-xs text-yellow-800">
-              <strong>Note:</strong> Downtime breakdown is estimated. For accurate breakdown by reason, downtime reasons need to be tracked in operations or a dedicated downtime tracking system.
-            </div>
           </div>
         ) : (
           <div className="text-center py-8 text-gray-500">

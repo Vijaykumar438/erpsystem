@@ -951,12 +951,12 @@ export default function ProductionOrdersPage() {
                 </div>
                 <div>
                   <label className="text-sm text-gray-500">TACT Time</label>
-                  <p className="font-medium">{viewingOrder.tactTime}s</p>
+                  <p className="font-medium">{viewingOrder.tactTime} min</p>
                 </div>
                 <div>
                   <label className="text-sm text-gray-500">Actual Cycle Time</label>
                   <p className="font-medium">
-                    {viewingOrder.actualCycleTime ? `${viewingOrder.actualCycleTime}s` : '-'}
+                    {viewingOrder.actualCycleTime ? `${viewingOrder.actualCycleTime} min` : '-'}
                   </p>
                 </div>
                 <div className="col-span-2">

@@ -5,9 +5,8 @@ import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, S
 import type { ColumnsType } from 'antd/es/table';
 import {
   PlusOutlined,
-  EditOutlined,
-  DeleteOutlined,
   AppstoreAddOutlined,
+  DeleteOutlined,
 } from '@ant-design/icons';
 import { Product, BOM, Inventory } from '@/lib/types';
 import dayjs from 'dayjs';
@@ -17,18 +16,13 @@ import { useTutorialStore } from '@/lib/store/tutorialStore';
 import ProductsBOMTutorial from '@/components/tutorial/ProductsBOMTutorial';
 import { MAX_BOM_MATERIALS, RAW_MATERIAL_CODES } from '@/lib/utils/raw-materials';
 
-const { TextArea } = Input;
-
 export default function ProductMasterPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [boms, setBoms] = useState<BOM[]>([]);
   const [inventory, setInventory] = useState<Inventory[]>([]);
   const [loading, setLoading] = useState(false);
-  const [productModalOpen, setProductModalOpen] = useState(false);
   const [bomModalOpen, setBomModalOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
-  const [productForm] = Form.useForm();
   const [bomForm] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
@@ -97,79 +91,15 @@ export default function ProductMasterPage() {
     }
   };
 
-  const handleAddProduct = () => {
-    setEditingProduct(null);
-    productForm.resetFields();
-    productForm.setFieldsValue({ status: 'active' });
-    setProductModalOpen(true);
-  };
-
-  const handleEditProduct = (product: Product) => {
-    setEditingProduct(product);
-    productForm.setFieldsValue(product);
-    setProductModalOpen(true);
-  };
-
-  const handleDeleteProduct = (product: Product) => {
-    Modal.confirm({
-      title: 'Delete Product',
-      content: `Are you sure you want to delete ${product.productName}?`,
-      okText: 'Yes, Delete',
-      okType: 'danger',
-      onOk: async () => {
-        try {
-          if (!tenantId) {
-            message.error('Please select a tenant');
-            return;
-          }
-          const response = await api.delete(`/api/products/${product.productCode}?tenantId=${tenantId}`);
-          const data = await response.json();
-          if (data.success) {
-            message.success('Product deleted successfully');
-            fetchProducts();
-          } else {
-            message.error(data.message || 'Failed to delete product');
-          }
-        } catch (error) {
-          message.error('Failed to delete product');
-        }
-      },
-    });
-  };
-
-  const handleProductSubmit = async (values: any) => {
-    if (!tenantId) {
-      message.error('Please select a tenant');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const url = editingProduct
-        ? `/api/products/${editingProduct.productCode}?tenantId=${tenantId}`
-        : '/api/products';
-      
-      const response = editingProduct
-        ? await api.put(url, { ...values, tenantId })
-        : await api.post(url, { ...values, tenantId });
-
-      const data = await response.json();
-      if (data.success) {
-        message.success(`Product ${editingProduct ? 'updated' : 'created'} successfully`);
-        setProductModalOpen(false);
-        fetchProducts();
-      } else {
-        message.error(data.message || 'Operation failed');
-      }
-    } catch (error) {
-      message.error('Failed to save product');
-    } finally {
-      setLoading(false);
-    }
+  const handleAddBOM = () => {
+    setSelectedProduct(null);
+    bomForm.resetFields();
+    setBomModalOpen(true);
   };
 
   const handleManageBOM = (productCode: string) => {
     setSelectedProduct(productCode);
+    bomForm.resetFields();
     setBomModalOpen(true);
   };
 
@@ -179,8 +109,8 @@ export default function ProductMasterPage() {
       return;
     }
 
-    if (!selectedProduct) {
-      message.error('No product selected. Please close and reopen the BOM configuration.');
+    if (!values.productCode || !values.productCode.trim()) {
+      message.error('Product code is required');
       return;
     }
 
@@ -195,16 +125,13 @@ export default function ProductMasterPage() {
     }
 
     try {
-      const product = products.find(p => p.productCode === selectedProduct);
-      if (!product) {
-        message.error('Product not found. Please refresh the page.');
-        return;
-      }
+      const productCode = values.productCode.trim();
+      const productDescription = values.productDescription?.trim() || productCode;
 
       const bomData = {
         tenantId,
-        productCode: selectedProduct,
-        productDescription: product?.productName || product?.description,
+        productCode,
+        productDescription,
         materialCode: values.materialCode,
         componentDescription: values.componentDescription || inventory.find(i => i.materialCode === values.materialCode)?.materialDescription || '',
         quantityPerUnit: values.quantityPerUnit,
@@ -222,6 +149,11 @@ export default function ProductMasterPage() {
         message.success('BOM item added successfully');
         bomForm.resetFields();
         fetchBOMs();
+        fetchProducts();
+        // If this was a new product, update selectedProduct to the new product code
+        if (!selectedProduct) {
+          setSelectedProduct(productCode);
+        }
       } else {
         // Check if this is a maximum materials limit error
         if (response.status === 400 && data.message?.includes('Maximum')) {
@@ -330,6 +262,7 @@ export default function ProductMasterPage() {
       if (data.success) {
         message.success('BOM item deleted');
         fetchBOMs();
+        fetchProducts();
       }
     } catch (error) {
       message.error('Failed to delete BOM item');
@@ -391,28 +324,15 @@ export default function ProductMasterPage() {
     {
       title: 'Actions',
       key: 'actions',
-      width: 200,
+      width: 120,
       render: (_, record) => (
-        <Space>
-          <Button
-            size="small"
-            icon={<AppstoreAddOutlined />}
-            onClick={() => handleManageBOM(record.productCode)}
-          >
-            BOM
-          </Button>
-          <Button
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => handleEditProduct(record)}
-          />
-          <Button
-            size="small"
-            danger
-            icon={<DeleteOutlined />}
-            onClick={() => handleDeleteProduct(record)}
-          />
-        </Space>
+        <Button
+          size="small"
+          icon={<AppstoreAddOutlined />}
+          onClick={() => handleManageBOM(record.productCode)}
+        >
+          BOM
+        </Button>
       ),
     },
   ];
@@ -486,18 +406,11 @@ export default function ProductMasterPage() {
         <Button
           type="primary"
           icon={<PlusOutlined />}
-          onClick={handleAddProduct}
+          onClick={handleAddBOM}
           size="large"
         >
-          Add Product
+          Add BOM
         </Button>
-      </div>
-
-      <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded">
-        <p className="text-sm text-blue-800">
-          <strong>Note:</strong> Product management has been removed. Products are now managed through BOM configuration. 
-          Each product can have a maximum of {MAX_BOM_MATERIALS} raw materials: BTL-EMPTY (Bottle), BALL-GREEN, BALL-BLUE, BALL-ORANGE, and CAP-STD (Bottle Cap).
-        </p>
       </div>
 
       <div className="bg-white rounded-lg shadow">
@@ -513,79 +426,9 @@ export default function ProductMasterPage() {
         />
       </div>
 
-      {/* Add/Edit Product Modal */}
-      <Modal
-        title={editingProduct ? 'Edit Product' : 'Add New Product'}
-        open={productModalOpen}
-        onCancel={() => setProductModalOpen(false)}
-        footer={null}
-        width={700}
-      >
-        <Form
-          form={productForm}
-          layout="vertical"
-          onFinish={handleProductSubmit}
-          className="mt-6"
-        >
-          <Form.Item
-            name="productCode"
-            label="Product Code"
-            rules={[{ required: true, message: 'Product code is required' }]}
-          >
-            <Input placeholder="e.g., BOTTLE-ORANGE-500ML" disabled={!!editingProduct} />
-          </Form.Item>
-
-          <Form.Item
-            name="productName"
-            label="Product Name"
-            rules={[{ required: true, message: 'Product name is required' }]}
-          >
-            <Input placeholder="Enter product name" />
-          </Form.Item>
-
-          <Form.Item
-            name="description"
-            label="Description"
-          >
-            <TextArea rows={2} placeholder="Product description" />
-          </Form.Item>
-
-          <Space className="w-full" size="large">
-            <Form.Item
-              name="standardPrice"
-              label="Standard Price"
-              className="flex-1"
-            >
-              <InputNumber className="w-full" placeholder="Price" min={0.01} step={0.01} prefix="₹" />
-            </Form.Item>
-
-            <Form.Item
-              name="status"
-              label="Status"
-              rules={[{ required: true }]}
-              className="flex-1"
-            >
-              <Select>
-                <Select.Option value="active">Active</Select.Option>
-                <Select.Option value="inactive">Inactive</Select.Option>
-              </Select>
-            </Form.Item>
-          </Space>
-
-          <Form.Item className="mb-0 mt-6">
-            <Space className="w-full justify-end">
-              <Button onClick={() => setProductModalOpen(false)}>Cancel</Button>
-              <Button type="primary" htmlType="submit" loading={loading}>
-                {editingProduct ? 'Update Product' : 'Add Product'}
-              </Button>
-            </Space>
-          </Form.Item>
-        </Form>
-      </Modal>
-
       {/* BOM Configuration Modal */}
       <Modal
-        title={`BOM Configuration - ${selectedProduct || 'Select Product'}`}
+        title={selectedProduct ? `BOM Configuration - ${selectedProduct}` : 'Add BOM Item'}
         open={bomModalOpen}
         onCancel={() => {
           setBomModalOpen(false);
@@ -596,74 +439,70 @@ export default function ProductMasterPage() {
         width={800}
       >
         <div className="mt-4">
-          <h3 className="text-lg font-semibold mb-4">Current BOM Items</h3>
-          {(() => {
-            const currentBOMs = getProductBOMs(selectedProduct || '');
-            const materialCount = currentBOMs.length;
-            const isMaxReached = materialCount >= MAX_BOM_MATERIALS;
-            
-            return (
-              <>
-                <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded">
-                  <p className="text-sm text-blue-800">
-                    <strong>Materials Count:</strong> {materialCount} / {MAX_BOM_MATERIALS}
-                    {isMaxReached && (
-                      <span className="ml-2 text-orange-600 font-semibold">
-                        (Maximum reached - Cannot add more materials)
-                      </span>
-                    )}
-                  </p>
-                </div>
-                {inventory.length === 0 && (
-                  <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded">
-                    <p className="text-sm text-yellow-800">
-                      <strong>Note:</strong> No materials found in inventory. Please add materials in{' '}
-                      <a href="/inventory/management" className="underline font-semibold">Inventory Management</a> first.
-                    </p>
-                  </div>
-                )}
-                <Table
-                  columns={bomColumns}
-                  dataSource={currentBOMs}
-                  rowKey="bomId"
-                  pagination={false}
-                  size="small"
-                />
-              </>
-            );
-          })()}
+          {selectedProduct && (
+            <>
+              <h3 className="text-lg font-semibold mb-4">Current BOM Items</h3>
+              {(() => {
+                const currentBOMs = getProductBOMs(selectedProduct);
+                const materialCount = currentBOMs.length;
+                
+                return (
+                  <>
+                    <Table
+                      columns={bomColumns}
+                      dataSource={currentBOMs}
+                      rowKey="bomId"
+                      pagination={false}
+                      size="small"
+                    />
+                  </>
+                );
+              })()}
+            </>
+          )}
 
-          <h3 className="text-lg font-semibold mt-6 mb-4">Add BOM Item</h3>
-          {(() => {
-            const materialCount = getProductMaterialCount(selectedProduct || '');
-            const isMaxReached = materialCount >= MAX_BOM_MATERIALS;
-            
-            if (isMaxReached) {
-              return (
-                <div className="p-4 bg-orange-50 border border-orange-200 rounded">
-                  <p className="text-sm text-orange-800">
-                    <strong>Maximum Materials Reached:</strong> This product already has {materialCount} materials. 
-                    Remove an existing material before adding a new one.
-                  </p>
-                </div>
-              );
-            }
-            
-            return null;
-          })()}
+          <h3 className="text-lg font-semibold mt-6 mb-4">{selectedProduct ? 'Add BOM Item' : 'Create New Product & Add BOM Item'}</h3>
           <Form
             form={bomForm}
             layout="vertical"
             onFinish={handleAddBOMItem}
-            disabled={getProductMaterialCount(selectedProduct || '') >= MAX_BOM_MATERIALS}
+            initialValues={{
+              productCode: selectedProduct || '',
+            }}
           >
+            {!selectedProduct && (
+              <>
+                <Form.Item
+                  name="productCode"
+                  label="Product Code"
+                  rules={[{ required: true, message: 'Product code is required' }]}
+                >
+                  <Input placeholder="e.g., BOTTLE-ORANGE-500ML" />
+                </Form.Item>
+
+                <Form.Item
+                  name="productDescription"
+                  label="Product Description"
+                >
+                  <Input placeholder="Enter product description (optional)" />
+                </Form.Item>
+              </>
+            )}
+
+            {selectedProduct && (
+              <Form.Item
+                name="productCode"
+                hidden
+              >
+                <Input />
+              </Form.Item>
+            )}
             <Space className="w-full" size="large">
               <Form.Item
                 name="materialCode"
                 label="Material"
                 rules={[{ required: true, message: 'Material required' }]}
                 className="flex-1"
-                help={inventory.length === 0 ? 'No materials found. Please add materials in Inventory Management first.' : undefined}
               >
                 <Select
                   placeholder="Select material"
@@ -674,14 +513,15 @@ export default function ProductMasterPage() {
                   options={inventory
                     .filter(i => {
                       // Filter out materials already in BOM for this product
-                      const existingBOMs = getProductBOMs(selectedProduct || '');
+                      const productCode = selectedProduct || bomForm.getFieldValue('productCode') || '';
+                      const existingBOMs = getProductBOMs(productCode);
                       return !existingBOMs.some(bom => bom.materialCode === i.materialCode);
                     })
                     .map(i => ({
                       value: i.materialCode,
                       label: `${i.materialDescription} (${i.materialCode})`,
                     }))}
-                  notFoundContent={inventory.length === 0 ? 'No materials available. Add materials in Inventory Management.' : 'No materials found'}
+                  notFoundContent="No materials available"
                   onChange={(value) => {
                     const material = inventory.find(i => i.materialCode === value);
                     if (material) {
@@ -749,8 +589,17 @@ export default function ProductMasterPage() {
             </Form.Item>
 
             <Form.Item className="mb-0">
-              <Button type="primary" htmlType="submit">
-                Add to BOM
+              <Button 
+                type="primary" 
+                htmlType="submit" 
+                loading={loading}
+                disabled={(() => {
+                  const productCode = selectedProduct || bomForm.getFieldValue('productCode') || '';
+                  const materialCount = getProductMaterialCount(productCode);
+                  return materialCount >= MAX_BOM_MATERIALS && !!selectedProduct;
+                })()}
+              >
+                {selectedProduct ? 'Add to BOM' : 'Create Product & Add BOM Item'}
               </Button>
             </Form.Item>
           </Form>

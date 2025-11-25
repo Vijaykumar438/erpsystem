@@ -440,21 +440,6 @@ export default function MaterialOrdersPage() {
             />
           </Form.Item>
 
-          <div className="bg-blue-50 p-4 rounded mb-4">
-            <p className="text-sm text-gray-700">
-              <strong>How it works:</strong>
-            </p>
-            <p className="text-xs text-gray-600 mt-2">
-              1. Select a production order
-              <br />
-              2. System fetches the BOM for the product
-              <br />
-              3. Calculates material requirements based on planned quantity
-              <br />
-              4. Creates material orders automatically
-            </p>
-          </div>
-
           <Form.Item className="mb-0">
             <Space className="w-full justify-end">
               <Button onClick={() => setModalOpen(false)}>Cancel</Button>
