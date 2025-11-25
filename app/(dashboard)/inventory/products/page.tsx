@@ -39,6 +39,15 @@ export default function ProductMasterPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId, tenantLoading, isTutorialMode]);
 
+  // Sync form when selectedProduct changes
+  useEffect(() => {
+    if (bomModalOpen && selectedProduct) {
+      bomForm.setFieldsValue({
+        productCode: selectedProduct,
+      });
+    }
+  }, [selectedProduct, bomModalOpen, bomForm]);
+
   const fetchProducts = async () => {
     if (!tenantId) return;
     setLoading(true);
@@ -147,12 +156,38 @@ export default function ProductMasterPage() {
       const data = await response.json();
       if (data.success) {
         message.success('BOM item added successfully');
-        bomForm.resetFields();
-        fetchBOMs();
-        fetchProducts();
-        // If this was a new product, update selectedProduct to the new product code
+        
+        // Refresh data first
+        await fetchBOMs();
+        await fetchProducts();
+        
+        // If this was a new product, set selectedProduct and preserve productCode in form
         if (!selectedProduct) {
+          // First set the form values to preserve productCode
+          bomForm.setFieldsValue({
+            productCode: productCode,
+            productDescription: productDescription,
+            materialCode: undefined,
+            quantityPerUnit: undefined,
+            componentDescription: undefined,
+            recipeId: undefined,
+            effectiveDate: undefined,
+            expiryDate: undefined,
+            isActive: true,
+          });
+          // Then set selectedProduct (this will trigger re-render and hide productCode field)
           setSelectedProduct(productCode);
+        } else {
+          // For existing product, reset only material fields, preserve productCode
+          bomForm.setFieldsValue({
+            materialCode: undefined,
+            quantityPerUnit: undefined,
+            componentDescription: undefined,
+            recipeId: undefined,
+            effectiveDate: undefined,
+            expiryDate: undefined,
+            isActive: true,
+          });
         }
       } else {
         // Check if this is a maximum materials limit error
@@ -439,27 +474,27 @@ export default function ProductMasterPage() {
         width={800}
       >
         <div className="mt-4">
-          {selectedProduct && (
-            <>
-              <h3 className="text-lg font-semibold mb-4">Current BOM Items</h3>
-              {(() => {
-                const currentBOMs = getProductBOMs(selectedProduct);
-                const materialCount = currentBOMs.length;
-                
-                return (
-                  <>
-                    <Table
-                      columns={bomColumns}
-                      dataSource={currentBOMs}
-                      rowKey="bomId"
-                      pagination={false}
-                      size="small"
-                    />
-                  </>
-                );
-              })()}
-            </>
-          )}
+          {(() => {
+            // Show table if selectedProduct is set OR if form has productCode value
+            const productCode = selectedProduct || bomForm.getFieldValue('productCode') || '';
+            const currentBOMs = productCode ? getProductBOMs(productCode) : [];
+            
+            if (currentBOMs.length > 0) {
+              return (
+                <>
+                  <h3 className="text-lg font-semibold mb-4">Current BOM Items</h3>
+                  <Table
+                    columns={bomColumns}
+                    dataSource={currentBOMs}
+                    rowKey="bomId"
+                    pagination={false}
+                    size="small"
+                  />
+                </>
+              );
+            }
+            return null;
+          })()}
 
           <h3 className="text-lg font-semibold mt-6 mb-4">{selectedProduct ? 'Add BOM Item' : 'Create New Product & Add BOM Item'}</h3>
           <Form
@@ -470,31 +505,31 @@ export default function ProductMasterPage() {
               productCode: selectedProduct || '',
             }}
           >
-            {!selectedProduct && (
-              <>
-                <Form.Item
-                  name="productCode"
-                  label="Product Code"
-                  rules={[{ required: true, message: 'Product code is required' }]}
-                >
-                  <Input placeholder="e.g., BOTTLE-ORANGE-500ML" />
-                </Form.Item>
+            {/* Always keep productCode field in form, but show/hide based on selectedProduct */}
+            <Form.Item
+              name="productCode"
+              label={!selectedProduct ? "Product Code" : undefined}
+              rules={[{ required: true, message: 'Product code is required' }]}
+              hidden={!!selectedProduct}
+            >
+              <Input placeholder="e.g., BOTTLE-ORANGE-500ML" />
+            </Form.Item>
 
-                <Form.Item
-                  name="productDescription"
-                  label="Product Description"
-                >
-                  <Input placeholder="Enter product description (optional)" />
-                </Form.Item>
-              </>
+            {/* Show product code as display when selectedProduct is set */}
+            {selectedProduct && (
+              <div className="mb-4">
+                <label className="text-sm text-gray-600">Product Code</label>
+                <div className="text-base font-medium">{selectedProduct}</div>
+              </div>
             )}
 
-            {selectedProduct && (
+            {/* Product Description - only show for new products */}
+            {!selectedProduct && (
               <Form.Item
-                name="productCode"
-                hidden
+                name="productDescription"
+                label="Product Description"
               >
-                <Input />
+                <Input placeholder="Enter product description (optional)" />
               </Form.Item>
             )}
             <Space className="w-full" size="large">
