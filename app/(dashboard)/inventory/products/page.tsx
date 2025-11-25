@@ -591,10 +591,9 @@ export default function ProductMasterPage() {
 
             <Form.Item
               name="recipeId"
-              label="Recipe ID"
-              tooltip="Optional: Unique identifier for this recipe version"
+              hidden
             >
-              <Input placeholder="e.g., REC-001" />
+              <Input />
             </Form.Item>
 
             <Space className="w-full" size="large">
