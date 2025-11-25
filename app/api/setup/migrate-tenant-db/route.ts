@@ -48,7 +48,7 @@ const MIGRATION_STATEMENTS = {
     {
       table: 'bom',
       columns: [
-        { name: 'recipe_id', type: 'VARCHAR(50) UNIQUE', nullable: true },
+        { name: 'recipe_id', type: 'VARCHAR(50)', nullable: true },
         { name: 'product_description', type: 'VARCHAR(255)', nullable: true },
         { name: 'component_description', type: 'VARCHAR(255)', nullable: true },
         { name: 'effective_date', type: 'DATE', nullable: true },

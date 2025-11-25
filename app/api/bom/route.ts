@@ -180,13 +180,14 @@ export async function POST(request: NextRequest) {
     }
 
     // Recipe Versioning: Prevent overlapping active recipes for the same product_code
-    // Two recipes overlap if: (newStart <= existingEnd) AND (existingStart <= newEnd)
-    // Handle NULL dates: NULL means "no limit" (infinite range)
+    // A recipe is the complete set of materials for a product with the same date range
+    // When adding materials to an existing recipe (same dates), allow it
+    // Only check overlap when creating a NEW recipe version (different dates)
     if (body.isActive !== false) {
       const effectiveDate = body.effectiveDate ? new Date(body.effectiveDate).toISOString().slice(0, 10) : null;
       const expiryDate = body.expiryDate ? new Date(body.expiryDate).toISOString().slice(0, 10) : null;
 
-      // Query all active recipes for this product
+      // Query all active BOM items for this product
       const [allActive]: any = await connection.execute(
         `SELECT bom_id, recipe_id, effective_date, expiry_date 
          FROM bom 
@@ -194,31 +195,67 @@ export async function POST(request: NextRequest) {
         [body.productCode]
       );
 
-      // Check for date overlap with each active recipe
-      for (const existing of allActive) {
-        const existingStart = existing.effective_date;
-        const existingEnd = existing.expiry_date;
+      // Check if there are existing materials with the same date range (same recipe)
+      // Normalize dates to strings for comparison (MySQL returns dates as strings or Date objects)
+      const normalizeDate = (date: any): string | null => {
+        if (!date) return null;
+        if (date instanceof Date) return date.toISOString().slice(0, 10);
+        if (typeof date === 'string') {
+          // If it's already in YYYY-MM-DD format, return as is
+          if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+          // Otherwise try to parse it
+          try {
+            return new Date(date).toISOString().slice(0, 10);
+          } catch {
+            return null;
+          }
+        }
+        return null;
+      };
 
-        // Check if date ranges overlap
-        // Overlap condition: (newStart <= existingEnd OR existingEnd IS NULL OR newStart IS NULL)
-        //                AND (existingStart <= newEnd OR newEnd IS NULL OR existingStart IS NULL)
-        const startOverlaps = !effectiveDate || !existingEnd || effectiveDate <= existingEnd;
-        const endOverlaps = !expiryDate || !existingStart || existingStart <= expiryDate;
+      const normalizedEffectiveDate = normalizeDate(effectiveDate);
+      const normalizedExpiryDate = normalizeDate(expiryDate);
 
-        if (startOverlaps && endOverlaps) {
-          return NextResponse.json(
-            {
-              success: false,
-              message: 'Cannot create overlapping active recipe. Deactivate existing recipe first or adjust date ranges.',
-              conflictingRecipe: {
-                bomId: existing.bom_id,
-                recipeId: existing.recipe_id,
-                effectiveDate: existing.effective_date,
-                expiryDate: existing.expiry_date,
+      const sameRecipeExists = allActive.some((existing: any) => {
+        const existingStart = normalizeDate(existing.effective_date);
+        const existingEnd = normalizeDate(existing.expiry_date);
+        // Same recipe if dates match exactly (both NULL or both same values)
+        const sameStart = (normalizedEffectiveDate === null && existingStart === null) || 
+                          (normalizedEffectiveDate && existingStart && normalizedEffectiveDate === existingStart);
+        const sameEnd = (normalizedExpiryDate === null && existingEnd === null) || 
+                        (normalizedExpiryDate && existingEnd && normalizedExpiryDate === existingEnd);
+        return sameStart && sameEnd;
+      });
+
+      // If same recipe exists (same dates), allow adding materials to it
+      // Only check overlap if this is a NEW recipe version (different dates)
+      if (!sameRecipeExists && allActive.length > 0) {
+        // Check for date overlap with existing recipes (different date ranges)
+        for (const existing of allActive) {
+          const existingStart = normalizeDate(existing.effective_date);
+          const existingEnd = normalizeDate(existing.expiry_date);
+
+          // Check if date ranges overlap
+          // Overlap condition: (newStart <= existingEnd OR existingEnd IS NULL OR newStart IS NULL)
+          //                AND (existingStart <= newEnd OR newEnd IS NULL OR existingStart IS NULL)
+          const startOverlaps = !normalizedEffectiveDate || !existingEnd || normalizedEffectiveDate <= existingEnd;
+          const endOverlaps = !normalizedExpiryDate || !existingStart || existingStart <= normalizedExpiryDate;
+
+          if (startOverlaps && endOverlaps) {
+            return NextResponse.json(
+              {
+                success: false,
+                message: 'Cannot create overlapping active recipe. Deactivate existing recipe first or adjust date ranges.',
+                conflictingRecipe: {
+                  bomId: existing.bom_id,
+                  recipeId: existing.recipe_id,
+                  effectiveDate: existing.effective_date,
+                  expiryDate: existing.expiry_date,
+                },
               },
-            },
-            { status: 409 }
-          );
+              { status: 409 }
+            );
+          }
         }
       }
     }

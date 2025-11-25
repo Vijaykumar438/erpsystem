@@ -355,7 +355,7 @@ The system uses a **multi-tenant architecture** with two separate databases:
 | Column Name | Data Type | Constraints | Default | Description |
 |------------|-----------|------------|---------|-------------|
 | bom_id | INT | PRIMARY KEY, AUTO_INCREMENT | - | Unique BOM identifier |
-| recipe_id | VARCHAR(50) | UNIQUE | - | Recipe identifier |
+| recipe_id | VARCHAR(50) | NULL | - | Recipe identifier (optional, can be shared by multiple materials in same recipe) |
 | product_code | VARCHAR(50) | NOT NULL | - | Product code |
 | product_description | VARCHAR(255) | NULL | - | Product description |
 | material_code | VARCHAR(50) | NOT NULL | - | Material code |
@@ -372,7 +372,7 @@ The system uses a **multi-tenant architecture** with two separate databases:
 - **RESTRICTION:** Maximum 5 raw materials per product (BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD)
 - **RESTRICTION:** Only the 5 predefined raw material codes are allowed
 - `bom_id` uses AUTO_INCREMENT (MySQL) vs SERIAL (PostgreSQL)
-- `recipe_id` has UNIQUE constraint
+- `recipe_id` is optional and can be shared by multiple materials in the same recipe version
 - Used for calculating material requirements for production orders
 - Stock validation is performed during order creation to ensure all 5 materials are available
 

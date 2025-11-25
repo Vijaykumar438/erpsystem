@@ -182,7 +182,7 @@ entity "inventory" as inventory <<T>> {
 entity "bom" as bom <<T>> {
   primary_key(bom_id) : INT [PK, AUTO_INCREMENT]
   --
-  column(recipe_id) : VARCHAR(50) [UNIQUE]
+  column(recipe_id) : VARCHAR(50)
   column(product_code) : VARCHAR(50) [NOT NULL]
   column(product_description) : VARCHAR(255)
   column(material_code) : VARCHAR(50) [NOT NULL]

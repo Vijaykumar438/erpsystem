@@ -139,7 +139,7 @@ export async function initTenantDatabase(config: TenantConfig) {
     await db.execute(`
       CREATE TABLE IF NOT EXISTS bom (
         bom_id INT AUTO_INCREMENT PRIMARY KEY,
-        recipe_id VARCHAR(50) UNIQUE,
+        recipe_id VARCHAR(50),
         product_code VARCHAR(50) NOT NULL,
         product_description VARCHAR(255),
         material_code VARCHAR(50) NOT NULL,

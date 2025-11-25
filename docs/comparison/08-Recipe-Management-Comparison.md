@@ -51,7 +51,7 @@ This document provides a detailed comparison between Vijay's documentation requi
 ```sql
 CREATE TABLE IF NOT EXISTS bom (
   bom_id INT AUTO_INCREMENT PRIMARY KEY,
-  recipe_id VARCHAR(50) UNIQUE,
+  recipe_id VARCHAR(50),
   product_code VARCHAR(50) NOT NULL,
   product_description VARCHAR(255),
   material_code VARCHAR(50) NOT NULL,
@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS bom (
 
 | Column | Vijay Expected | Current Implementation | Match Status | Notes |
 |--------|----------------|----------------------|--------------|-------|
-| RecipeID | VARCHAR(50) PK | recipe_id VARCHAR(50) UNIQUE | ✅ Match | Same |
+| RecipeID | VARCHAR(50) PK | recipe_id VARCHAR(50) | ✅ Match | UNIQUE constraint removed to allow multiple materials per recipe |
 | ProductCode | VARCHAR(50) | product_code VARCHAR(50) | ✅ Match | Same |
 | ProductDescription | VARCHAR(255) | product_description VARCHAR(255) | ✅ Match | Same |
 | ComponentMaterialCode | VARCHAR(50) FK | material_code VARCHAR(50) | ✅ Match | Same (different name) |
