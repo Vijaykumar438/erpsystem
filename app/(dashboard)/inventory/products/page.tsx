@@ -374,12 +374,6 @@ export default function ProductMasterPage() {
 
   const bomColumns: ColumnsType<BOM> = [
     {
-      title: 'Recipe ID',
-      dataIndex: 'recipeId',
-      key: 'recipeId',
-      render: (id) => id || '-',
-    },
-    {
       title: 'Material Code',
       dataIndex: 'materialCode',
       key: 'materialCode',
