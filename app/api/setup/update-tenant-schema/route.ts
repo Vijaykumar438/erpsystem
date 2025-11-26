@@ -9,9 +9,10 @@ type OperationStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'ski
 
 interface Operation {
   id: string;
-  type: 'create_table' | 'alter_table';
+  type: 'create_table' | 'alter_table' | 'drop_constraint';
   table: string;
   column?: string;
+  constraint?: string;
   sql: string;
   status: OperationStatus;
   error?: string;
@@ -306,6 +307,46 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Execute DROP CONSTRAINT operations (e.g., remove UNIQUE constraint from recipe_id)
+    const dropConstraintOperations = operationsToExecute.filter(
+      op => op.type === 'drop_constraint' && op.status === 'pending'
+    );
+
+    for (const operation of dropConstraintOperations) {
+      try {
+        operation.status = 'in_progress';
+        executedOperations.push({ ...operation });
+
+        // Execute the SQL statement to drop the constraint/index
+        await connection.execute(operation.sql);
+        
+        // Update operation status
+        operation.status = 'completed';
+        const existingOp = executedOperations.find(op => op.id === operation.id);
+        if (existingOp) {
+          existingOp.status = 'completed';
+          existingOp.error = undefined; // Clear any previous errors
+        } else {
+          // If not found in executedOperations, add it
+          executedOperations.push({ ...operation, status: 'completed' });
+        }
+      } catch (error: any) {
+        operation.status = 'failed';
+        operation.error = error.message || 'Failed to drop constraint';
+        operation.retryCount = (operation.retryCount || 0) + 1;
+        
+        const existingOp = executedOperations.find(op => op.id === operation.id);
+        if (existingOp) {
+          existingOp.status = 'failed';
+          existingOp.error = operation.error;
+          existingOp.retryCount = operation.retryCount;
+        } else {
+          // If not found in executedOperations, add it with failed status
+          executedOperations.push({ ...operation, status: 'failed' });
+        }
+      }
+    }
+
     // Calculate summary
     const completed = executedOperations.filter(op => op.status === 'completed').length;
     const failed = executedOperations.filter(op => op.status === 'failed').length;
@@ -331,6 +372,7 @@ export async function POST(request: NextRequest) {
         tablesCreated: tablesCreated.length,
         tablesAltered: executedOperations.filter(op => op.type === 'alter_table' && op.status === 'completed').length,
         totalColumnsAdded: executedOperations.filter(op => op.type === 'alter_table' && op.status === 'completed').length,
+        constraintsDropped: executedOperations.filter(op => op.type === 'drop_constraint' && op.status === 'completed').length,
         errors: failed,
       },
       canResume: failed > 0 || pending > 0,

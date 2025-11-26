@@ -82,9 +82,11 @@ export async function POST(request: NextRequest) {
     const changes: {
       createTables: Array<{ table: string; sql: string }>;
       alterTables: Array<{ table: string; columns: Array<{ column: string; sql: string }> }>;
+      dropConstraints: Array<{ table: string; constraint: string; sql: string }>;
     } = {
       createTables: [],
       alterTables: [],
+      dropConstraints: [],
     };
 
     // Get current table structures using original table names
@@ -97,6 +99,15 @@ export async function POST(request: NextRequest) {
         [config.dbName, originalName]
       );
 
+      // Get indexes/constraints for this table
+      const [indexes]: any = await connection.execute(
+        `SELECT INDEX_NAME, COLUMN_NAME, NON_UNIQUE
+         FROM information_schema.STATISTICS 
+         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
+         ORDER BY INDEX_NAME, SEQ_IN_INDEX`,
+        [config.dbName, originalName]
+      );
+
       currentStructure[lowercaseName] = {
         exists: true,
         originalName, // Store original name for reference
@@ -106,6 +117,11 @@ export async function POST(request: NextRequest) {
           nullable: c.IS_NULLABLE === 'YES',
           default: c.COLUMN_DEFAULT,
           isPrimaryKey: c.COLUMN_KEY === 'PRI',
+        })),
+        indexes: indexes.map((i: any) => ({
+          name: i.INDEX_NAME,
+          column: i.COLUMN_NAME,
+          isUnique: i.NON_UNIQUE === 0,
         })),
       };
     }
@@ -165,6 +181,20 @@ export async function POST(request: NextRequest) {
               });
             }
           }
+
+          // Check for UNIQUE constraint on recipe_id in bom table that needs to be removed
+          if (tableName === 'bom' && currentTable.indexes) {
+            const recipeIdUniqueIndex = currentTable.indexes.find(
+              (idx: any) => idx.column.toLowerCase() === 'recipe_id' && idx.isUnique && idx.name !== 'PRIMARY'
+            );
+            if (recipeIdUniqueIndex) {
+              changes.dropConstraints.push({
+                table: tableName,
+                constraint: recipeIdUniqueIndex.name,
+                sql: `ALTER TABLE ${tableName} DROP INDEX ${recipeIdUniqueIndex.name}`,
+              });
+            }
+          }
         }
       }
     }
@@ -172,9 +202,10 @@ export async function POST(request: NextRequest) {
     // Build operations list for execution
     const operations: Array<{
       id: string;
-      type: 'create_table' | 'alter_table';
+      type: 'create_table' | 'alter_table' | 'drop_constraint';
       table: string;
       column?: string;
+      constraint?: string;
       sql: string;
       status: 'pending';
     }> = [];
@@ -204,6 +235,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Add DROP CONSTRAINT operations (e.g., remove UNIQUE constraint from recipe_id)
+    for (const dropOp of changes.dropConstraints) {
+      operations.push({
+        id: `drop_constraint_${dropOp.table}_${dropOp.constraint}`,
+        type: 'drop_constraint',
+        table: dropOp.table,
+        constraint: dropOp.constraint,
+        sql: dropOp.sql,
+        status: 'pending',
+      });
+    }
+
     // Build summary
     const summary = {
       totalRequiredTables: requiredTableNames.length,
@@ -211,7 +254,8 @@ export async function POST(request: NextRequest) {
       missingTables: changes.createTables.length,
       tablesNeedingAlter: changes.alterTables.length,
       totalColumnsToAdd: changes.alterTables.reduce((sum, alt) => sum + alt.columns.length, 0),
-      hasChanges: changes.createTables.length > 0 || changes.alterTables.length > 0,
+      constraintsToDrop: changes.dropConstraints.length,
+      hasChanges: changes.createTables.length > 0 || changes.alterTables.length > 0 || changes.dropConstraints.length > 0,
       totalOperations: operations.length,
     };
 
@@ -225,7 +269,7 @@ export async function POST(request: NextRequest) {
       operations, // Include operations for execution
       summary,
       message: summary.hasChanges
-        ? `Schema validation complete. ${summary.missingTables} table(s) need to be created, ${summary.tablesNeedingAlter} table(s) need column updates.`
+        ? `Schema validation complete. ${summary.missingTables} table(s) need to be created, ${summary.tablesNeedingAlter} table(s) need column updates, ${summary.constraintsToDrop} constraint(s) need to be removed.`
         : 'Schema is up to date. No changes needed.',
     });
   } catch (error: any) {
