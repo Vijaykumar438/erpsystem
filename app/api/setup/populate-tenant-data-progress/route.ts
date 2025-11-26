@@ -37,6 +37,12 @@ export async function GET(request: NextRequest) {
         endTime: progress?.endTime || null,
         result: progress?.result || null,
         error: progress?.error || null,
+        // Real-time progress fields
+        currentOperation: progress?.currentOperation || null,
+        recordsGenerated: progress?.recordsGenerated || null,
+        totalRecords: progress?.totalRecords || null,
+        progressPercentage: progress?.progressPercentage || null,
+        estimatedTimeRemaining: progress?.estimatedTimeRemaining || null,
       };
     });
 

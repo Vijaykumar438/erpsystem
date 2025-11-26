@@ -10,6 +10,12 @@ export interface StageProgress {
   endTime?: string;
   result?: any;
   error?: string;
+  // Real-time progress tracking
+  currentOperation?: string; // e.g., "Generating customer order 500 of 2000..."
+  recordsGenerated?: number; // Current count of records generated
+  totalRecords?: number; // Total expected records (if known)
+  progressPercentage?: number; // 0-100
+  estimatedTimeRemaining?: number; // in seconds
 }
 
 export function getProgress(tenantId: string, stageId: string): StageProgress | null {

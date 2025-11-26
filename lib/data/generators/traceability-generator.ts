@@ -18,9 +18,10 @@ export class TraceabilityGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Scale count based on months: 6 months = 500-800, 12 months = 1000-1600, 18 months = 1500-2400
-    const baseMin = 500;
-    const baseMax = 800;
+    // Scale count based on months: 6 months = 5000-10000, 12 months = 10000-20000, 18 months = 15000-30000
+    // Increased for load testing
+    const baseMin = 5000;
+    const baseMax = 10000;
     const multiplier = this.months / 6;
     const totalBottles = this.randomInt(
       Math.floor(baseMin * multiplier),
@@ -70,6 +71,16 @@ export class TraceabilityGenerator extends BaseGenerator {
       }
 
       for (let i = 0; i < bottlesForPO; i++) {
+        // Update progress periodically (every 100 bottles or at end)
+        if (bottlesGenerated % 100 === 0 || bottlesGenerated === totalBottles - 1) {
+          this.updateProgress({
+            currentOperation: `Generating bottle ${bottlesGenerated + 1} of ${totalBottles}...`,
+            recordsGenerated: bottlesGenerated,
+            totalRecords: totalBottles,
+            progressPercentage: Math.round((bottlesGenerated / totalBottles) * 100),
+          });
+        }
+        
         try {
           const bottleId = `BTL-${this.tenantId}-${String(bottleCounter).padStart(6, '0')}`;
           bottleCounter++;

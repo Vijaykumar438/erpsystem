@@ -19,9 +19,10 @@ export class OEEGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Scale count based on months: 6 months = 50-70, 12 months = 100-140, 18 months = 150-210
-    const baseMin = 50;
-    const baseMax = 70;
+    // Scale count based on months: 6 months = 400-800, 12 months = 800-1600, 18 months = 1200-2400
+    // Increased for load testing
+    const baseMin = 400;
+    const baseMax = 800;
     const multiplier = this.months / 6;
     const oeeCount = Math.min(
       this.randomInt(
@@ -38,7 +39,7 @@ export class OEEGenerator extends BaseGenerator {
     for (let i = 0; i < selectedOrders.length; i++) {
       try {
         const po = selectedOrders[i];
-        const oeeId = `OEE-${this.tenantId}-${String(i + 1).padStart(3, '0')}`;
+        const oeeId = `OEE-${this.tenantId}-${String(i + 1).padStart(5, '0')}`;
         
         const calculationDate = this.randomDateInPast(); // Uses this.months from constructor
         const shiftId = this.randomElement(shifts);

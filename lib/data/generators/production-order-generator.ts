@@ -18,9 +18,10 @@ export class ProductionOrderGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Scale order count based on months: 6 months = 45-65, 12 months = 90-130, 18 months = 135-195
-    const baseMin = 45;
-    const baseMax = 65;
+    // Scale order count based on months: 6 months = 600-1200, 12 months = 1200-2400, 18 months = 1800-3600
+    // Increased for load testing
+    const baseMin = 600;
+    const baseMax = 1200;
     const multiplier = this.months / 6;
     const productionOrderCount = Math.min(
       this.randomInt(
@@ -46,10 +47,23 @@ export class ProductionOrderGenerator extends BaseGenerator {
     const shifts = ['A', 'B', 'C']; // Static shifts only
 
     let count = 0;
+    const totalOrders = selectedSalesOrders.length;
+    const updateInterval = Math.max(1, Math.floor(totalOrders / 100)); // Update every 1%
+    
     for (let i = 0; i < selectedSalesOrders.length; i++) {
+      // Update progress periodically
+      if (i % updateInterval === 0 || i === totalOrders - 1) {
+        this.updateProgress({
+          currentOperation: `Generating production order ${i + 1} of ${totalOrders}...`,
+          recordsGenerated: count,
+          totalRecords: totalOrders,
+          progressPercentage: Math.round(((i + 1) / totalOrders) * 100),
+        });
+      }
+      
       try {
         const so = selectedSalesOrders[i];
-        const productionOrderId = `PO-${this.tenantId}-${String(i + 1).padStart(3, '0')}`;
+        const productionOrderId = `PO-${this.tenantId}-${String(i + 1).padStart(5, '0')}`;
         
         const plannedQty = so.quantity;
         const status = this.selectByWeight(statusDistribution);

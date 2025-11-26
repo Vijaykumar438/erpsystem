@@ -16,9 +16,24 @@ export class MaterialOrderGenerator extends BaseGenerator {
     }
 
     let count = 0;
+    const totalPOs = productionOrders.length;
+    let processedPOs = 0;
+    const estimatedMaterialOrdersPerPO = 5; // Average 5 materials per product
+    const totalEstimated = totalPOs * estimatedMaterialOrdersPerPO;
 
     // For each production order, generate material orders from BOM
     for (const po of productionOrders) {
+      processedPOs++;
+      // Update progress periodically
+      if (processedPOs % 10 === 0 || processedPOs === totalPOs) {
+        this.updateProgress({
+          currentOperation: `Processing production order ${processedPOs} of ${totalPOs}...`,
+          recordsGenerated: count,
+          totalRecords: totalEstimated,
+          progressPercentage: Math.round((processedPOs / totalPOs) * 100),
+        });
+      }
+      
       try {
         // Get BOM items for this product
         const [bomItems]: any = await this.connection.execute(

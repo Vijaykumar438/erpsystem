@@ -148,11 +148,27 @@ export async function POST(request: NextRequest) {
       user: config.dbUsername,
       password: config.dbPassword,
       database: config.dbName,
-      connectTimeout: 30000,
+      connectTimeout: 30000, // 30 seconds for connection
+      // Note: No query timeout - queries can run for hours if needed
+      // MySQL default timeout is 28800 seconds (8 hours), which is sufficient
     });
 
-    // Initialize generator with months parameter
-    const generator = new TenantDataGenerator(connection, tenantId, months);
+    // Create progress callback to update progress store in real-time
+    const progressCallback = (stageId: string, progress: any) => {
+      const currentProgress = getProgress(tenantId, stageId);
+      if (currentProgress) {
+        setProgress(tenantId, stageId, {
+          ...currentProgress,
+          currentOperation: progress.currentOperation,
+          recordsGenerated: progress.recordsGenerated,
+          totalRecords: progress.totalRecords,
+          progressPercentage: progress.progressPercentage,
+        });
+      }
+    };
+
+    // Initialize generator with months parameter and progress callback
+    const generator = new TenantDataGenerator(connection, tenantId, months, progressCallback);
 
     // Clear existing data only on first stage of a fresh run (not when resuming)
     // Only clear if clearExisting is true AND we're not resuming

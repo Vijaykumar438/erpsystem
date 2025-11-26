@@ -18,9 +18,10 @@ export class ShippingGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Scale count based on months: 6 months = 35-50, 12 months = 70-100, 18 months = 105-150
-    const baseMin = 35;
-    const baseMax = 50;
+    // Scale count based on months: 6 months = 300-600, 12 months = 600-1200, 18 months = 900-1800
+    // Increased for load testing
+    const baseMin = 300;
+    const baseMax = 600;
     const multiplier = this.months / 6;
     const shippingCount = Math.min(
       this.randomInt(
@@ -46,7 +47,7 @@ export class ShippingGenerator extends BaseGenerator {
     for (let i = 0; i < selectedOrders.length; i++) {
       try {
         const so = selectedOrders[i];
-        const shippingId = `SHIP-${this.tenantId}-${String(i + 1).padStart(3, '0')}`;
+        const shippingId = `SHIP-${this.tenantId}-${String(i + 1).padStart(5, '0')}`;
         
         const status = this.selectByWeight(statusDistribution);
         const dispatchDate = this.randomDateInPast(); // Uses this.months from constructor

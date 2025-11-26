@@ -48,9 +48,10 @@ export class CustomerOrderGenerator extends BaseGenerator {
       this.deliveryLocations.push(`${address}, ${city}, ${state} ${this.randomInt(100000, 999999)}`);
     }
 
-    // Scale order count based on months: 6 months = 60-80, 12 months = 120-160, 18 months = 180-240
-    const baseMin = 60;
-    const baseMax = 80;
+    // Scale order count based on months: 6 months = 1000-2000, 12 months = 2000-4000, 18 months = 3000-6000
+    // Increased for load testing
+    const baseMin = 1000;
+    const baseMax = 2000;
     const multiplier = this.months / 6;
     const minCount = Math.max(1, Math.floor(baseMin * multiplier)); // Ensure at least 1
     const maxCount = Math.max(minCount, Math.floor(baseMax * multiplier)); // Ensure max >= min
@@ -63,7 +64,19 @@ export class CustomerOrderGenerator extends BaseGenerator {
     ];
 
     let count = 0;
+    const updateInterval = Math.max(1, Math.floor(orderCount / 100)); // Update every 1% or at least every record
+    
     for (let i = 1; i <= orderCount; i++) {
+      // Update progress periodically
+      if (i % updateInterval === 0 || i === orderCount) {
+        this.updateProgress({
+          currentOperation: `Generating customer order ${i} of ${orderCount}...`,
+          recordsGenerated: count,
+          totalRecords: orderCount,
+          progressPercentage: Math.round((i / orderCount) * 100),
+        });
+      }
+      
       try {
         const orderDate = this.randomDateInPast(); // Uses this.months from constructor
         const deliveryDate = new Date(orderDate);
@@ -79,7 +92,7 @@ export class CustomerOrderGenerator extends BaseGenerator {
         // Select status based on distribution
         const status = this.selectByWeight(statusDistribution);
 
-        const customerOrderId = `CO-${this.tenantId}-${String(i).padStart(3, '0')}`;
+        const customerOrderId = `CO-${this.tenantId}-${String(i).padStart(5, '0')}`;
         const customerName = this.randomElement(this.customerNames);
         const deliveryLocation = this.randomElement(this.deliveryLocations);
         const paymentTerms = this.randomElement([

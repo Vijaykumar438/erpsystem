@@ -15,10 +15,11 @@ export class SPCGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Generate 100-150 SPC records (multiple per production order)
-    // Scale count based on months: 6 months = 100-150, 12 months = 200-300, 18 months = 300-450
-    const baseMin = 100;
-    const baseMax = 150;
+    // Generate SPC records (multiple per production order)
+    // Scale count based on months: 6 months = 1000-2000, 12 months = 2000-4000, 18 months = 3000-6000
+    // Increased for load testing
+    const baseMin = 1000;
+    const baseMax = 2000;
     const multiplier = this.months / 6;
     const spcCount = this.randomInt(
       Math.floor(baseMin * multiplier),
@@ -39,7 +40,7 @@ export class SPCGenerator extends BaseGenerator {
       try {
         const po = this.randomElement(productionOrders) as any;
         const param = this.randomElement(parameters);
-        const spcId = `SPC-${this.tenantId}-${String(i).padStart(3, '0')}`;
+        const spcId = `SPC-${this.tenantId}-${String(i).padStart(5, '0')}`;
         
         // Generate recorded value (usually within control limits, sometimes out)
         let recordedValue = this.randomDecimal(param.lcl, param.ucl);

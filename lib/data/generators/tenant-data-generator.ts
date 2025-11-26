@@ -62,28 +62,40 @@ export class TenantDataGenerator {
     users: UserGenerator; // Note: UserGenerator now uses SAAS database, not tenant connection
   };
 
-  constructor(connection: mysql.Connection, tenantId: string, months: number = 6) {
+  private progressCallback?: (stageId: string, progress: any) => void;
+
+  constructor(connection: mysql.Connection, tenantId: string, months: number = 6, progressCallback?: (stageId: string, progress: any) => void) {
     this.connection = connection;
     this.tenantId = tenantId;
+    this.progressCallback = progressCallback;
 
-    // Initialize all generators with months parameter
+    // Create stage-specific progress callbacks
+    const createStageProgressCallback = (stageId: string) => {
+      return (progress: any) => {
+        if (this.progressCallback) {
+          this.progressCallback(stageId, progress);
+        }
+      };
+    };
+
+    // Initialize all generators with months parameter and progress callbacks
     // Note: ProductGenerator is no longer used (products table removed)
     this.generators = {
-      products: new ProductGenerator(connection, tenantId, months), // Kept for compatibility but not used
-      materials: new MaterialGenerator(connection, tenantId, months),
-      bom: new BOMGenerator(connection, tenantId, months),
-      customerOrders: new CustomerOrderGenerator(connection, tenantId, months),
-      salesOrders: new SalesOrderGenerator(connection, tenantId, months),
-      productionOrders: new ProductionOrderGenerator(connection, tenantId, months),
-      materialOrders: new MaterialOrderGenerator(connection, tenantId, months),
-      quality: new QualityGenerator(connection, tenantId, months),
-      shipping: new ShippingGenerator(connection, tenantId, months),
-      oee: new OEEGenerator(connection, tenantId, months),
-      spc: new SPCGenerator(connection, tenantId, months),
-      operations: new OperationsGenerator(connection, tenantId, months),
-      maintenance: new MaintenanceGenerator(connection, tenantId, months),
-      sops: new SOPGenerator(connection, tenantId, months),
-      traceability: new TraceabilityGenerator(connection, tenantId, months),
+      products: new ProductGenerator(connection, tenantId, months, createStageProgressCallback('products_materials')),
+      materials: new MaterialGenerator(connection, tenantId, months, createStageProgressCallback('products_materials')),
+      bom: new BOMGenerator(connection, tenantId, months, createStageProgressCallback('bom')),
+      customerOrders: new CustomerOrderGenerator(connection, tenantId, months, createStageProgressCallback('customer_orders')),
+      salesOrders: new SalesOrderGenerator(connection, tenantId, months, createStageProgressCallback('sales_orders')),
+      productionOrders: new ProductionOrderGenerator(connection, tenantId, months, createStageProgressCallback('production_orders')),
+      materialOrders: new MaterialOrderGenerator(connection, tenantId, months, createStageProgressCallback('material_orders')),
+      quality: new QualityGenerator(connection, tenantId, months, createStageProgressCallback('quality_inspections')),
+      shipping: new ShippingGenerator(connection, tenantId, months, createStageProgressCallback('shipping_schedules')),
+      oee: new OEEGenerator(connection, tenantId, months, createStageProgressCallback('oee_records')),
+      spc: new SPCGenerator(connection, tenantId, months, createStageProgressCallback('spc_records')),
+      operations: new OperationsGenerator(connection, tenantId, months, createStageProgressCallback('operations')),
+      maintenance: new MaintenanceGenerator(connection, tenantId, months, createStageProgressCallback('maintenance')),
+      sops: new SOPGenerator(connection, tenantId, months, createStageProgressCallback('sops')),
+      traceability: new TraceabilityGenerator(connection, tenantId, months, createStageProgressCallback('traceability')),
       users: new UserGenerator(tenantId), // UserGenerator doesn't need tenant DB connection
     };
   }

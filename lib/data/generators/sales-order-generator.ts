@@ -18,9 +18,10 @@ export class SalesOrderGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Scale order count based on months: 6 months = 50-70, 12 months = 100-140, 18 months = 150-210
-    const baseMin = 50;
-    const baseMax = 70;
+    // Scale order count based on months: 6 months = 800-1500, 12 months = 1600-3000, 18 months = 2400-4500
+    // Increased for load testing
+    const baseMin = 800;
+    const baseMax = 1500;
     const multiplier = this.months / 6;
     const salesOrderCount = Math.min(
       this.randomInt(
@@ -44,10 +45,23 @@ export class SalesOrderGenerator extends BaseGenerator {
     const priorities = ['low', 'normal', 'high'];
 
     let count = 0;
+    const totalOrders = selectedCustomerOrders.length;
+    const updateInterval = Math.max(1, Math.floor(totalOrders / 100)); // Update every 1%
+    
     for (let i = 0; i < selectedCustomerOrders.length; i++) {
+      // Update progress periodically
+      if (i % updateInterval === 0 || i === totalOrders - 1) {
+        this.updateProgress({
+          currentOperation: `Generating sales order ${i + 1} of ${totalOrders}...`,
+          recordsGenerated: count,
+          totalRecords: totalOrders,
+          progressPercentage: Math.round(((i + 1) / totalOrders) * 100),
+        });
+      }
+      
       try {
         const co = selectedCustomerOrders[i];
-        const salesOrderId = `SO-${this.tenantId}-${String(i + 1).padStart(3, '0')}`;
+        const salesOrderId = `SO-${this.tenantId}-${String(i + 1).padStart(5, '0')}`;
         
         // Get product description from BOM (products table removed)
         let productDescription = co.product_code;

@@ -3,15 +3,38 @@
 
 import mysql from 'mysql2/promise';
 
+export type ProgressCallback = (progress: {
+  currentOperation?: string;
+  recordsGenerated?: number;
+  totalRecords?: number;
+  progressPercentage?: number;
+}) => void;
+
 export abstract class BaseGenerator {
   protected connection: mysql.Connection;
   protected tenantId: string;
   protected months: number; // Data range in months (6, 12, or 18)
+  protected progressCallback?: ProgressCallback;
 
-  constructor(connection: mysql.Connection, tenantId: string, months: number = 6) {
+  constructor(connection: mysql.Connection, tenantId: string, months: number = 6, progressCallback?: ProgressCallback) {
     this.connection = connection;
     this.tenantId = tenantId;
     this.months = months;
+    this.progressCallback = progressCallback;
+  }
+
+  /**
+   * Update progress if callback is available
+   */
+  protected updateProgress(progress: {
+    currentOperation?: string;
+    recordsGenerated?: number;
+    totalRecords?: number;
+    progressPercentage?: number;
+  }): void {
+    if (this.progressCallback) {
+      this.progressCallback(progress);
+    }
   }
 
   /**

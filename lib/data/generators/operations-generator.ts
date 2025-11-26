@@ -18,9 +18,10 @@ export class OperationsGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Scale count based on months: 6 months = 60-80, 12 months = 120-160, 18 months = 180-240
-    const baseMin = 60;
-    const baseMax = 80;
+    // Scale count based on months: 6 months = 500-1000, 12 months = 1000-2000, 18 months = 1500-3000
+    // Increased for load testing
+    const baseMin = 500;
+    const baseMax = 1000;
     const multiplier = this.months / 6;
     const operationCount = Math.min(
       this.randomInt(
@@ -39,7 +40,7 @@ export class OperationsGenerator extends BaseGenerator {
     for (let i = 0; i < selectedOrders.length; i++) {
       try {
         const po = selectedOrders[i];
-        const operationId = `OP-${this.tenantId}-${String(i + 1).padStart(3, '0')}`;
+        const operationId = `OP-${this.tenantId}-${String(i + 1).padStart(5, '0')}`;
         
         // station_id removed
         const operatorName = this.randomElement(operators);

@@ -1753,7 +1753,7 @@ export default function TenantManagementPage() {
                   {populateProgress.progress.completed || 0} of {populateProgress.progress.total || 0} stages completed
                 </span>
               </div>
-              <div className="flex gap-4 text-xs text-blue-800">
+              <div className="flex gap-4 text-xs text-blue-800 mb-2">
                 <span>✓ Completed: {populateProgress.progress.completed || 0}</span>
                 <span className="text-red-600">✗ Failed: {populateProgress.progress.failed || 0}</span>
                 <span className="text-yellow-600">⏳ Pending: {populateProgress.progress.pending || 0}</span>
@@ -1761,6 +1761,36 @@ export default function TenantManagementPage() {
                   <span className="text-blue-600">⟳ In Progress: {populateProgress.progress.inProgress}</span>
                 )}
               </div>
+              {/* Overall statistics */}
+              {populateProgress.stages && (
+                <div className="mt-2 pt-2 border-t border-blue-200 text-xs text-blue-700">
+                  <div className="flex gap-4 flex-wrap">
+                    {(() => {
+                      const totalRecords = populateProgress.stages
+                        .filter((s: any) => s.status === 'completed' && s.result)
+                        .reduce((sum: number, s: any) => {
+                          if (s.result) {
+                            return sum + Object.values(s.result)
+                              .filter((v: any) => typeof v === 'number')
+                              .reduce((s: number, v: any) => s + v, 0);
+                          }
+                          return sum;
+                        }, 0);
+                      const inProgressStage = populateProgress.stages.find((s: any) => s.status === 'in_progress');
+                      return (
+                        <>
+                          <span>📊 Total Records: {totalRecords.toLocaleString()}</span>
+                          {inProgressStage?.currentOperation && (
+                            <span className="text-blue-600 font-medium">
+                              ⟳ {inProgressStage.currentOperation}
+                            </span>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Progress Bar */}
@@ -1838,24 +1868,63 @@ export default function TenantManagementPage() {
                                 {stageInfo.description}
                               </div>
                             )}
-                            {stage.result && (
+                            
+                            {/* Real-time progress for in-progress stages */}
+                            {stage.status === 'in_progress' && (
+                              <div className="mt-2 space-y-1">
+                                {stage.currentOperation && (
+                                  <div className="text-xs text-blue-600 font-medium">
+                                    {stage.currentOperation}
+                                  </div>
+                                )}
+                                {(stage.recordsGenerated !== undefined || stage.totalRecords !== undefined) && (
+                                  <div className="text-xs text-gray-600">
+                                    Records: {stage.recordsGenerated || 0}
+                                    {stage.totalRecords && ` / ${stage.totalRecords.toLocaleString()}`}
+                                    {stage.progressPercentage !== undefined && ` (${stage.progressPercentage}%)`}
+                                  </div>
+                                )}
+                                {stage.progressPercentage !== undefined && (
+                                  <div className="w-full bg-gray-200 rounded-full h-1.5 mt-1">
+                                    <div
+                                      className="bg-blue-500 h-1.5 rounded-full transition-all duration-300"
+                                      style={{ width: `${stage.progressPercentage}%` }}
+                                    ></div>
+                                  </div>
+                                )}
+                                {stage.startTime && (
+                                  <div className="text-xs text-gray-500">
+                                    Elapsed: {Math.round((new Date().getTime() - new Date(stage.startTime).getTime()) / 1000)}s
+                                    {stage.estimatedTimeRemaining && ` • ETA: ${Math.round(stage.estimatedTimeRemaining)}s`}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            
+                            {/* Completed stage results */}
+                            {stage.result && stage.status === 'completed' && (
                               <div className="text-xs text-green-700 mt-1">
                                 {Object.entries(stage.result)
                                   .filter(([_, count]) => typeof count === 'number' && count > 0)
                                   .map(([key, count]) => (
                                     <span key={key} className="mr-3">
-                                      {key.replace(/([A-Z])/g, ' $1').trim()}: {String(count)}
+                                      {key.replace(/([A-Z])/g, ' $1').trim()}: {String(count).toLocaleString()}
                                     </span>
                                   ))
                                 }
                               </div>
                             )}
+                            
+                            {/* Error details */}
                             {stage.error && (
                               <div className="mt-1 text-xs text-red-600">
-                                Error: {stage.error}
+                                <div className="font-medium">Error:</div>
+                                <div className="mt-0.5">{stage.error}</div>
                               </div>
                             )}
-                            {stage.startTime && stage.endTime && (
+                            
+                            {/* Duration for completed stages */}
+                            {stage.startTime && stage.endTime && stage.status === 'completed' && (
                               <div className="mt-1 text-xs text-gray-500">
                                 Duration: {Math.round((new Date(stage.endTime).getTime() - new Date(stage.startTime).getTime()) / 1000)}s
                               </div>
