@@ -173,19 +173,8 @@ export async function PUT(
     }
 
     // Only allow updates to availableQty and reorderLevel
-    const allowedFields = ['availableQty', 'reorderLevel'];
-    const providedFields = Object.keys(body).filter(key => body[key] !== undefined);
-    const disallowedFields = providedFields.filter(field => !allowedFields.includes(field));
-    
-    if (disallowedFields.length > 0) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: `Only availableQty and reorderLevel can be updated. Cannot update: ${disallowedFields.join(', ')}`,
-        },
-        { status: 400 }
-      );
-    }
+    // Ignore any other fields in the request body (like tenantId, updatedBy) instead of rejecting
+    // tenantId is already validated from query params, updatedBy is set from authenticated user
 
     // Build dynamic UPDATE query - only update fields that are provided and allowed
     const updateFields: string[] = [];

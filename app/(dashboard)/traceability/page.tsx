@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Input, Button, Timeline, Tag, Descriptions, Empty, message, Space, Collapse, Spin } from 'antd';
+import { Card, Input, Button, Timeline, Tag, Descriptions, Empty, message, Space, Collapse, Spin, Select } from 'antd';
 import {
   SearchOutlined,
   CheckCircleOutlined,
@@ -23,6 +23,7 @@ export default function TraceabilityPage() {
   const [allBottles, setAllBottles] = useState<BottleTraceability[]>([]);
   const [selectedBottle, setSelectedBottle] = useState<BottleTraceability | null>(null);
   const [loading, setLoading] = useState(false);
+  const [bottleIdsFromQuality, setBottleIdsFromQuality] = useState<string[]>([]);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
 
@@ -32,6 +33,7 @@ export default function TraceabilityPage() {
     
     if (!tenantLoading && tenantId) {
       fetchBottles();
+      fetchBottleIdsFromQuality();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId, tenantLoading, isTutorialMode]);
@@ -50,6 +52,26 @@ export default function TraceabilityPage() {
       message.error('Failed to load traceability data');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchBottleIdsFromQuality = async () => {
+    if (!tenantId) return;
+    try {
+      const response = await api.get(`/api/quality/inspections?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success && Array.isArray(data.data)) {
+        // Extract unique bottle IDs from quality inspections
+        const bottleIds: string[] = data.data
+          .map((inspection: any) => inspection.bottleId)
+          .filter((id: any): id is string => id && typeof id === 'string' && id.length > 0);
+        // Remove duplicates
+        const uniqueBottleIds: string[] = Array.from(new Set<string>(bottleIds));
+        setBottleIdsFromQuality(uniqueBottleIds);
+      }
+    } catch (error) {
+      console.error('Failed to load bottle IDs from quality inspections');
+      // Silently fail - this is optional data
     }
   };
 
@@ -203,31 +225,70 @@ export default function TraceabilityPage() {
       <h1 className="text-3xl font-bold text-gray-800 mb-6">Traceability</h1>
 
       <Card className="mb-6">
-        <Search
-          placeholder="Enter ID (e.g., BOT-20241108-001)"
-          enterButton={
-            <Button type="primary" icon={<SearchOutlined />}>
-              Search
-            </Button>
-          }
-          size="large"
-          onSearch={handleSearch}
-          loading={loading}
-        />
-        <div className="mt-3 text-sm text-gray-500">
-          <p>Example IDs to try:</p>
-          <div className="flex gap-2 mt-2">
-            {allBottles.slice(0, 4).map((bottle) => (
-              <Tag
-                key={bottle.bottleId}
-                className="cursor-pointer"
-                onClick={() => handleSearch(bottle.bottleId)}
-              >
-                {bottle.bottleId}
-              </Tag>
-            ))}
+        <Space direction="vertical" className="w-full" size="middle">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Select Bottle ID from Quality Inspection
+            </label>
+            <Select
+              placeholder="Select or type to search Bottle ID from Quality Inspection"
+              size="large"
+              className="w-full"
+              showSearch
+              allowClear
+              filterOption={(input, option) =>
+                (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+              }
+              options={bottleIdsFromQuality.map(id => ({
+                value: id,
+                label: id,
+              }))}
+              onChange={(value) => {
+                if (value) {
+                  handleSearch(value);
+                } else {
+                  setSelectedBottle(null);
+                }
+              }}
+              notFoundContent={
+                bottleIdsFromQuality.length === 0
+                  ? 'No Bottle IDs found. Create quality inspections first.'
+                  : 'No matching Bottle IDs'
+              }
+            />
           </div>
-        </div>
+          <div className="text-center text-gray-400 text-sm">OR</div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Enter Bottle ID Manually
+            </label>
+            <Search
+              placeholder="Enter ID (e.g., BOT-20241108-001)"
+              enterButton={
+                <Button type="primary" icon={<SearchOutlined />}>
+                  Search
+                </Button>
+              }
+              size="large"
+              onSearch={handleSearch}
+              loading={loading}
+            />
+          </div>
+          <div className="mt-3 text-sm text-gray-500">
+            <p>Example IDs to try:</p>
+            <div className="flex gap-2 mt-2">
+              {allBottles.slice(0, 4).map((bottle) => (
+                <Tag
+                  key={bottle.bottleId}
+                  className="cursor-pointer"
+                  onClick={() => handleSearch(bottle.bottleId)}
+                >
+                  {bottle.bottleId}
+                </Tag>
+              ))}
+            </div>
+          </div>
+        </Space>
       </Card>
 
       {selectedBottle ? (

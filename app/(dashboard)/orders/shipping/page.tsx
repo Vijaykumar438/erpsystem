@@ -52,13 +52,17 @@ export default function ShippingPage() {
   const fetchBottleIds = async () => {
     if (!tenantId) return;
     try {
-      const response = await api.get(`/api/traceability?tenantId=${tenantId}`);
+      // Fetch bottle IDs from Quality Inspections where they are entered
+      const response = await api.get(`/api/quality/inspections?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success && Array.isArray(data.data)) {
-        const ids = data.data
-          .map((b: any) => b?.bottleId)
-          .filter((id: any) => id && typeof id === 'string' && id.length > 0);
-        setBottleIds(ids);
+        // Extract unique bottle IDs from quality inspections
+        const ids: string[] = data.data
+          .map((inspection: any) => inspection.bottleId)
+          .filter((id: any): id is string => id && typeof id === 'string' && id.length > 0);
+        // Remove duplicates
+        const uniqueIds: string[] = Array.from(new Set<string>(ids));
+        setBottleIds(uniqueIds);
       }
     } catch (error) {
       // Silently fail - bottle IDs are optional
@@ -629,21 +633,21 @@ export default function ShippingPage() {
 
           <Space className="w-full" size="large">
             <Form.Item
+              name="customerOrderId"
               label="Customer Order ID"
               className="flex-1"
             >
               <Input 
-                value={form.getFieldValue('customerOrderId') || '-'} 
                 disabled 
                 placeholder="Auto-filled from Sales Order"
               />
             </Form.Item>
             <Form.Item
+              name="productCode"
               label="Product Code"
               className="flex-1"
             >
               <Input 
-                value={form.getFieldValue('productCode') || '-'} 
                 disabled 
                 placeholder="Auto-filled from Sales Order"
               />
