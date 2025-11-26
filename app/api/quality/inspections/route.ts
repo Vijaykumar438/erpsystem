@@ -191,6 +191,29 @@ export async function POST(request: NextRequest) {
       ]
     );
 
+    // Update bottle_traceability table with quality inspection results
+    if (bottleId) {
+      // Determine quality status based on inspection result
+      let qualityStatus = 'pending';
+      if (inspectionResult === 'pass' || approvedForShipping) {
+        qualityStatus = 'passed';
+      } else if (inspectionResult === 'fail' || disposition === 'reject') {
+        qualityStatus = 'failed';
+      } else if (disposition === 'accept' || disposition === 'conditional_accept') {
+        qualityStatus = 'passed';
+      }
+
+      // Update the bottle_traceability record
+      await connection.execute(
+        `UPDATE bottle_traceability 
+         SET quality_status = ?,
+             quality_inspection_id = ?,
+             last_updated = CURRENT_TIMESTAMP
+         WHERE bottle_id = ?`,
+        [qualityStatus, qualityId, bottleId]
+      );
+    }
+
     const [newInspection]: any = await connection.execute(
       'SELECT * FROM quality_inspections ORDER BY created_at DESC LIMIT 1'
     );
