@@ -51,7 +51,7 @@ export const STAGES: Stage[] = [
   {
     id: 'customer_orders',
     name: 'Customer Orders',
-    description: 'Generate customer orders (6 months of data)',
+    description: 'Generate customer orders', // Will be dynamically updated with months
     estimatedTime: 8,
     estimatedCount: { min: 60, max: 80 },
   },
@@ -133,4 +133,36 @@ export const STAGES: Stage[] = [
     estimatedCount: { min: 10, max: 15 },
   },
 ];
+
+/**
+ * Get stage description with dynamic months parameter
+ * For stages that generate time-based data, include months in description
+ */
+export function getStageDescription(stageId: StageId, months: number = 6): string {
+  const stage = STAGES.find(s => s.id === stageId);
+  if (!stage) return '';
+
+  // Stages that generate time-based data should show months
+  const timeBasedStages: StageId[] = [
+    'customer_orders',
+    'sales_orders',
+    'production_orders',
+    'material_orders',
+    'quality_inspections',
+    'shipping_schedules',
+    'oee_records',
+    'spc_records',
+    'operations',
+    'traceability',
+    'maintenance',
+  ];
+
+  if (timeBasedStages.includes(stageId)) {
+    // For time-based stages, update description with months
+    const baseDescription = stage.description.replace(/\s*\(\d+\s+months?\s+of\s+data\)/i, '').trim();
+    return `${baseDescription} (${months} months of data)`;
+  }
+
+  return stage.description;
+}
 

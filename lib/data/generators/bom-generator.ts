@@ -34,11 +34,21 @@ export class BOMGenerator extends BaseGenerator {
     const sizes = ['250ML', '500ML', '750ML', '1000ML', '1500ML', '2000ML'];
     const types = ['Bottle', 'Container', 'Jar', 'Can'];
 
+    // Estimate total BOM entries (products * average 3.5 materials per product)
+    const estimatedTotalEntries = Math.floor(productCount * 3.5);
+    
     let count = 0;
     let productIndex = existingProductCodes.size + 1;
 
     // Create products by creating BOM entries
     for (let i = 0; i < productCount; i++) {
+      // Update progress for each product
+      this.updateProgress({
+        currentOperation: `Generating BOM for product ${i + 1} of ${productCount}...`,
+        recordsGenerated: count,
+        totalRecords: estimatedTotalEntries,
+        progressPercentage: Math.round(((i * 3.5) / estimatedTotalEntries) * 100),
+      });
       // Generate unique product code
       let productCode: string;
       do {
@@ -101,6 +111,14 @@ export class BOMGenerator extends BaseGenerator {
             ]
           );
           count++;
+          
+          // Update progress after each BOM entry
+          this.updateProgress({
+            currentOperation: `Generating BOM entry ${count} for product ${i + 1} of ${productCount}...`,
+            recordsGenerated: count,
+            totalRecords: estimatedTotalEntries,
+            progressPercentage: Math.round((count / estimatedTotalEntries) * 100),
+          });
         } catch (error: any) {
           // Check if it's a duplicate error (product_code + material_code)
           if (error.code === 'ER_DUP_ENTRY' || error.message?.includes('Duplicate')) {
@@ -111,6 +129,14 @@ export class BOMGenerator extends BaseGenerator {
         }
       }
     }
+
+    // Final progress update
+    this.updateProgress({
+      currentOperation: `Completed generating ${count} BOM entries`,
+      recordsGenerated: count,
+      totalRecords: count,
+      progressPercentage: 100,
+    });
 
     return count;
   }

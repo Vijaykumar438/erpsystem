@@ -4,7 +4,7 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { saasDb } from '@/lib/db/saas-db';
 import { TenantDataGenerator } from '@/lib/data/generators/tenant-data-generator';
 import { getProgress, setProgress } from '@/lib/utils/populate-progress-store';
-import { STAGES } from '@/lib/utils/populate-stages';
+import { STAGES, getStageDescription } from '@/lib/utils/populate-stages';
 import mysql from 'mysql2/promise';
 
 const STAGES_LIST = STAGES;
@@ -56,9 +56,10 @@ export async function GET(request: NextRequest) {
       max: Math.floor(STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedCount.max, 0) * multiplier),
     };
 
-    // Scale individual stage estimates
+    // Scale individual stage estimates and update descriptions with months
     const scaledStages = STAGES_LIST.map(stage => ({
       ...stage,
+      description: getStageDescription(stage.id, months),
       estimatedCount: {
         min: Math.floor(stage.estimatedCount.min * multiplier),
         max: Math.floor(stage.estimatedCount.max * multiplier),
@@ -157,8 +158,25 @@ export async function POST(request: NextRequest) {
     const progressCallback = (stageId: string, progress: any) => {
       const currentProgress = getProgress(tenantId, stageId);
       if (currentProgress) {
+        // Preserve status and other important fields when updating progress
         setProgress(tenantId, stageId, {
           ...currentProgress,
+          // Only update these fields if they're provided in progress
+          currentOperation: progress.currentOperation ?? currentProgress.currentOperation,
+          recordsGenerated: progress.recordsGenerated ?? currentProgress.recordsGenerated,
+          totalRecords: progress.totalRecords ?? currentProgress.totalRecords,
+          progressPercentage: progress.progressPercentage ?? currentProgress.progressPercentage,
+          // Preserve status - don't overwrite 'completed' or 'failed' status
+          status: currentProgress.status === 'completed' || currentProgress.status === 'failed' 
+            ? currentProgress.status 
+            : (progress.status ?? currentProgress.status),
+        });
+      } else {
+        // If progress doesn't exist, initialize it
+        setProgress(tenantId, stageId, {
+          stageId,
+          status: 'in_progress',
+          startTime: new Date().toISOString(),
           currentOperation: progress.currentOperation,
           recordsGenerated: progress.recordsGenerated,
           totalRecords: progress.totalRecords,
@@ -169,6 +187,17 @@ export async function POST(request: NextRequest) {
 
     // Initialize generator with months parameter and progress callback
     const generator = new TenantDataGenerator(connection, tenantId, months, progressCallback);
+    
+    // Ensure progress is initialized before execution
+    // This prevents completed stages from showing as pending
+    const existingProgress = getProgress(tenantId, stageId);
+    if (!existingProgress || existingProgress.status === 'pending') {
+      setProgress(tenantId, stageId, {
+        stageId,
+        status: 'in_progress',
+        startTime: new Date().toISOString(),
+      });
+    }
 
     // Clear existing data only on first stage of a fresh run (not when resuming)
     // Only clear if clearExisting is true AND we're not resuming
@@ -258,7 +287,7 @@ export async function POST(request: NextRequest) {
           throw new Error(`Unknown stage: ${stageId}`);
       }
 
-      // Update progress to completed
+      // Update progress to completed - preserve real-time progress fields
       const currentProgress = getProgress(tenantId, stageId);
       setProgress(tenantId, stageId, {
         stageId,
@@ -266,6 +295,11 @@ export async function POST(request: NextRequest) {
         startTime: currentProgress?.startTime || new Date().toISOString(),
         endTime: new Date().toISOString(),
         result,
+        // Preserve real-time progress fields if they exist
+        currentOperation: currentProgress?.currentOperation || `Completed generating ${stage.name}`,
+        recordsGenerated: currentProgress?.recordsGenerated,
+        totalRecords: currentProgress?.totalRecords,
+        progressPercentage: 100, // Always 100% when completed
       });
 
       return NextResponse.json({

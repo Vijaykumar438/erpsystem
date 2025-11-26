@@ -1879,16 +1879,16 @@ export default function TenantManagementPage() {
                                 )}
                                 {(stage.recordsGenerated !== undefined || stage.totalRecords !== undefined) && (
                                   <div className="text-xs text-gray-600">
-                                    Records: {stage.recordsGenerated || 0}
-                                    {stage.totalRecords && ` / ${stage.totalRecords.toLocaleString()}`}
-                                    {stage.progressPercentage !== undefined && ` (${stage.progressPercentage}%)`}
+                                    Records: {stage.recordsGenerated ?? 0}
+                                    {stage.totalRecords !== undefined && stage.totalRecords !== null && ` / ${stage.totalRecords.toLocaleString()}`}
+                                    {stage.progressPercentage !== undefined && stage.progressPercentage !== null && ` (${stage.progressPercentage}%)`}
                                   </div>
                                 )}
-                                {stage.progressPercentage !== undefined && (
+                                {stage.progressPercentage !== undefined && stage.progressPercentage !== null && (
                                   <div className="w-full bg-gray-200 rounded-full h-1.5 mt-1">
                                     <div
                                       className="bg-blue-500 h-1.5 rounded-full transition-all duration-300"
-                                      style={{ width: `${stage.progressPercentage}%` }}
+                                      style={{ width: `${Math.max(0, Math.min(100, stage.progressPercentage))}%` }}
                                     ></div>
                                   </div>
                                 )}
