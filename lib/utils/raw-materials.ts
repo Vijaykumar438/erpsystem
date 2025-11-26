@@ -5,27 +5,27 @@ export const RAW_MATERIALS = {
   BOTTLE: {
     code: 'BTL-EMPTY',
     name: 'Bottle',
-    description: 'Empty Bottle',
+    description: 'Bottle',
   },
   BALL_GREEN: {
     code: 'BALL-GREEN',
     name: 'Ball-Green',
-    description: 'Green Balls',
+    description: 'Ball-Green',
   },
   BALL_BLUE: {
     code: 'BALL-BLUE',
     name: 'Ball-Blue',
-    description: 'Blue Balls',
+    description: 'Ball-Blue',
   },
   BALL_ORANGE: {
     code: 'BALL-ORANGE',
     name: 'Ball-Orange',
-    description: 'Orange Balls',
+    description: 'Ball-Orange',
   },
   CAP: {
     code: 'CAP-STD',
     name: 'Bottle Cap',
-    description: 'Standard Bottle Cap',
+    description: 'Bottle Cap',
   },
 } as const;
 

@@ -5,7 +5,6 @@ import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, S
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
-  PlusOutlined,
   MoreOutlined,
   EditOutlined,
   WarningOutlined,

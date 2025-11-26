@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware';
+import { RAW_MATERIALS } from '@/lib/utils/raw-materials';
 import mysql from 'mysql2/promise';
 
 // Seed initial data for a tenant (products, inventory, etc.)
@@ -59,8 +60,8 @@ export async function POST(request: NextRequest) {
       consumptionRate?: number;
     }> = [
       {
-        materialCode: 'BTL-EMPTY',
-        materialDescription: 'Empty Bottle',
+        materialCode: RAW_MATERIALS.BOTTLE.code,
+        materialDescription: RAW_MATERIALS.BOTTLE.description,
         category: 'Raw Material',
         availableQty: 10000,
         reorderLevel: 2000,
@@ -71,8 +72,8 @@ export async function POST(request: NextRequest) {
         maxStockLevel: 20000,
       },
       {
-        materialCode: 'BALL-GREEN',
-        materialDescription: 'Green Ball',
+        materialCode: RAW_MATERIALS.BALL_GREEN.code,
+        materialDescription: RAW_MATERIALS.BALL_GREEN.description,
         category: 'Raw Material',
         availableQty: 5000,
         reorderLevel: 1000,
@@ -83,8 +84,8 @@ export async function POST(request: NextRequest) {
         maxStockLevel: 10000,
       },
       {
-        materialCode: 'BALL-BLUE',
-        materialDescription: 'Blue Ball',
+        materialCode: RAW_MATERIALS.BALL_BLUE.code,
+        materialDescription: RAW_MATERIALS.BALL_BLUE.description,
         category: 'Raw Material',
         availableQty: 5000,
         reorderLevel: 1000,
@@ -95,8 +96,8 @@ export async function POST(request: NextRequest) {
         maxStockLevel: 10000,
       },
       {
-        materialCode: 'BALL-ORANGE',
-        materialDescription: 'Orange Ball',
+        materialCode: RAW_MATERIALS.BALL_ORANGE.code,
+        materialDescription: RAW_MATERIALS.BALL_ORANGE.description,
         category: 'Raw Material',
         availableQty: 5000,
         reorderLevel: 1000,
@@ -107,8 +108,8 @@ export async function POST(request: NextRequest) {
         maxStockLevel: 10000,
       },
       {
-        materialCode: 'CAP-STD',
-        materialDescription: 'Standard Bottle Cap',
+        materialCode: RAW_MATERIALS.CAP.code,
+        materialDescription: RAW_MATERIALS.CAP.description,
         category: 'Raw Material',
         availableQty: 10000,
         reorderLevel: 2000,
