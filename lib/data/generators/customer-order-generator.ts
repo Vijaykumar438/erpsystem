@@ -11,7 +11,7 @@ export class CustomerOrderGenerator extends BaseGenerator {
 
   async generate(): Promise<number> {
     // Get products from BOM table (products table removed)
-    const [bomItems]: any = await this.connection.execute(
+    const [bomItems]: any = await this.executeQuery(
       `SELECT DISTINCT product_code, product_description 
        FROM bom 
        WHERE is_active = TRUE
@@ -106,13 +106,13 @@ export class CustomerOrderGenerator extends BaseGenerator {
         const userEmail = await this.getRandomUserEmail();
 
         // Check if order exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM customer_orders WHERE customer_order_id = ?',
           [customerOrderId]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO customer_orders (
               customer_order_id, customer_name, order_date, delivery_date,
               delivery_location, product_code, quantity, price, tax, total,
@@ -138,7 +138,7 @@ export class CustomerOrderGenerator extends BaseGenerator {
 
           // Add delivery location if not exists
           try {
-            await this.connection.execute(
+            await this.executeQuery(
               `INSERT INTO delivery_locations (location, usage_count)
                VALUES (?, 1)
                ON DUPLICATE KEY UPDATE usage_count = usage_count + 1`,

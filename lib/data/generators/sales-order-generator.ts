@@ -7,7 +7,7 @@ import { BaseGenerator } from './base-generator';
 export class SalesOrderGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get customer orders with status 'submitted' or 'completed'
-    const [customerOrders]: any = await this.connection.execute(
+    const [customerOrders]: any = await this.executeQuery(
       `SELECT customer_order_id, product_code, quantity, delivery_date
        FROM customer_orders
        WHERE status IN ('submitted', 'completed')
@@ -66,7 +66,7 @@ export class SalesOrderGenerator extends BaseGenerator {
         // Get product description from BOM (products table removed)
         let productDescription = co.product_code;
         try {
-          const [bomItem]: any = await this.connection.execute(
+          const [bomItem]: any = await this.executeQuery(
             'SELECT product_description FROM bom WHERE product_code = ? LIMIT 1',
             [co.product_code]
           );
@@ -95,13 +95,13 @@ export class SalesOrderGenerator extends BaseGenerator {
         const userEmail = await this.getRandomUserEmail();
 
         // Check if sales order exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM sales_orders WHERE sales_order_id = ?',
           [salesOrderId]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO sales_orders (
               sales_order_id, customer_order_id, product_code, product_description,
               quantity, manufacturing_plant, due_date, transport_mode, priority,

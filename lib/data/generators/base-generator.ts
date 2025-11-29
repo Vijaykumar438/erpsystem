@@ -2,6 +2,7 @@
 // Provides common utilities for all data generators
 
 import { DatabaseConnection } from '@/lib/db/tenant-db';
+import { translateQuery } from '@/lib/db/query-translator';
 
 export type ProgressCallback = (progress: {
   currentOperation?: string;
@@ -135,11 +136,28 @@ export abstract class BaseGenerator {
   }
 
   /**
-   * Execute query and return result
+   * Translate query for the current database type
+   */
+  protected translateQuery(query: string): string {
+    return translateQuery(query, this.connection.dbType);
+  }
+
+  /**
+   * Execute query and return result (with automatic translation)
    */
   protected async execute(query: string, params: any[] = []): Promise<any> {
-    const result = await this.connection.query(query, params);
+    const translatedQuery = this.translateQuery(query);
+    const result = await this.connection.query(translatedQuery, params);
     return result;
+  }
+
+  /**
+   * Execute query and return result in MySQL format [rows, fields]
+   * This is for compatibility with existing code that expects [rows, fields] format
+   */
+  protected async executeQuery(query: string, params: any[] = []): Promise<[any[], any]> {
+    const translatedQuery = this.translateQuery(query);
+    return await this.connection.execute(translatedQuery, params);
   }
 }
 

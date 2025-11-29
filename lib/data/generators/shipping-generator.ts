@@ -7,7 +7,7 @@ import { BaseGenerator } from './base-generator';
 export class ShippingGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get sales orders that are completed or released
-    const [salesOrders]: any = await this.connection.execute(
+    const [salesOrders]: any = await this.executeQuery(
       `SELECT sales_order_id, customer_order_id, product_code, quantity, due_date
        FROM sales_orders
        WHERE status IN ('completed', 'released')
@@ -74,13 +74,13 @@ export class ShippingGenerator extends BaseGenerator {
         const userEmail = await this.getRandomUserEmail();
 
         // Check if shipping schedule exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM shipping_schedules WHERE shipping_id = ?',
           [shippingId]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO shipping_schedules (
               shipping_id, sales_order_id, customer_order_id, product_code,
               dispatch_date, expected_delivery_date, vehicle_number, driver_name,

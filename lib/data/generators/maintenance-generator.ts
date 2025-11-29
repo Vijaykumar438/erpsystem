@@ -74,13 +74,13 @@ export class MaintenanceGenerator extends BaseGenerator {
         const userEmail = await this.getRandomUserEmail();
 
         // Check if maintenance exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM maintenance WHERE maintenance_id = ?',
           [maintenanceId]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO maintenance (
               maintenance_id, equipment_name, maintenance_type,
               planned_start_date, planned_end_date, actual_start_date, actual_end_date,

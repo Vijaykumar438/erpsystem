@@ -16,6 +16,7 @@ export interface DatabaseConnection {
   execute: (query: string, params?: any[]) => Promise<[any[], any]>;
   query: (query: string, params?: any[]) => Promise<any>;
   end?: () => Promise<void>;
+  dbType: DatabaseType; // Expose database type for query translation
 }
 
 /**
@@ -91,6 +92,7 @@ export async function getTenantDb(config: TenantConfig): Promise<DatabaseConnect
   if (dbType === 'mssql') {
     const pool = await getMSSQLPool(config);
     return {
+      dbType: 'mssql' as DatabaseType,
       execute: async (query: string, params: any[] = []) => {
         const request = pool.request();
         // SQL Server requires named parameters (@param0, @param1, etc.)
@@ -161,6 +163,7 @@ export async function getTenantDb(config: TenantConfig): Promise<DatabaseConnect
   } else {
     const pool = getMySQLPool(config);
     return {
+      dbType: 'mysql' as DatabaseType,
       execute: async (query: string, params: any[] = []) => {
         return await pool.execute(query, params);
       },

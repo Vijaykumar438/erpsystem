@@ -112,13 +112,13 @@ export class MaterialGenerator extends BaseGenerator {
     for (const material of materials) {
       try {
         // Check if material exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM inventory WHERE material_code = ?',
           [material.materialCode]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO inventory (
               material_code, material_description, category, available_qty,
               reorder_level, max_stock_level, unit_of_measure, supplier_name,

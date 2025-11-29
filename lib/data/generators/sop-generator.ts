@@ -41,13 +41,13 @@ export class SOPGenerator extends BaseGenerator {
         const userEmail = await this.getRandomUserEmail();
 
         // Check if SOP exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM sop_library WHERE sop_code = ?',
           [sopCode]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO sop_library (
               sop_code, title, category, linked_entity, version,
               file_name, file_path, file_size, description, status, uploaded_by

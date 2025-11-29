@@ -7,7 +7,7 @@ import { BaseGenerator } from './base-generator';
 export class TraceabilityGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get production orders with good_count > 0
-    const [productionOrders]: any = await this.connection.execute(
+    const [productionOrders]: any = await this.executeQuery(
       `SELECT production_order_id, product_code, good_count
        FROM production_orders
        WHERE status IN ('completed', 'quality_check')
@@ -44,7 +44,7 @@ export class TraceabilityGenerator extends BaseGenerator {
       );
 
       // Get quality inspection for this PO
-      const [quality]: any = await this.connection.execute(
+      const [quality]: any = await this.executeQuery(
         'SELECT quality_id FROM quality_inspections WHERE production_order_id = ? LIMIT 1',
         [po.production_order_id]
       );
@@ -53,12 +53,12 @@ export class TraceabilityGenerator extends BaseGenerator {
       // Get shipping schedule for this PO's sales order
       let shippingScheduleId = null;
       try {
-        const [salesOrder]: any = await this.connection.execute(
+        const [salesOrder]: any = await this.executeQuery(
           'SELECT sales_order_id FROM production_orders WHERE production_order_id = ?',
           [po.production_order_id]
         );
         if (salesOrder.length > 0 && salesOrder[0].sales_order_id) {
-          const [shipping]: any = await this.connection.execute(
+          const [shipping]: any = await this.executeQuery(
             'SELECT shipping_id FROM shipping_schedules WHERE sales_order_id = ? LIMIT 1',
             [salesOrder[0].sales_order_id]
           );
@@ -114,13 +114,13 @@ export class TraceabilityGenerator extends BaseGenerator {
             : 'Warehouse';
 
           // Check if bottle exists
-          const [existing]: any = await this.connection.execute(
+          const [existing]: any = await this.executeQuery(
             'SELECT * FROM bottle_traceability WHERE bottle_id = ?',
             [bottleId]
           );
 
           if (existing.length === 0) {
-            await this.connection.execute(
+            await this.executeQuery(
               `INSERT INTO bottle_traceability (
                 bottle_id, production_order_id, product_code, production_date,
                 shift_id, operator_name, production_station, quality_status,

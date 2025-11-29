@@ -7,7 +7,7 @@ import { BaseGenerator } from './base-generator';
 export class QualityGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get production orders that are completed or in progress
-    const [productionOrders]: any = await this.connection.execute(
+    const [productionOrders]: any = await this.executeQuery(
       `SELECT production_order_id, produced_qty, good_count, reject_count
        FROM production_orders
        WHERE status IN ('completed', 'quality_check', 'in_progress')
@@ -91,13 +91,13 @@ export class QualityGenerator extends BaseGenerator {
         const userEmail = await this.getRandomUserEmail();
 
         // Check if inspection exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM quality_inspections WHERE quality_id = ?',
           [qualityId]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO quality_inspections (
               quality_id, production_order_id, inspection_date, inspector,
               inspected_qty, passed, failed, pass_rate, cap_tightness,

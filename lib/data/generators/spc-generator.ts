@@ -7,7 +7,7 @@ import { BaseGenerator } from './base-generator';
 export class SPCGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get production orders
-    const [productionOrders]: any = await this.connection.execute(
+    const [productionOrders]: any = await this.executeQuery(
       'SELECT production_order_id FROM production_orders WHERE status IN ("completed", "in_progress")'
     );
 
@@ -59,13 +59,13 @@ export class SPCGenerator extends BaseGenerator {
         const measuredBy = await this.getRandomUserEmail();
 
         // Check if SPC record exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM spc WHERE spc_id = ?',
           [spcId]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO spc (
               spc_id, production_order_id, parameter_id, parameter_name,
               target_value, ucl, lcl, recorded_value, out_of_control,

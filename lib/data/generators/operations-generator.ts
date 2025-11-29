@@ -8,7 +8,7 @@ export class OperationsGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get production orders
     // production_line removed - production lines are managed centrally from Station Mapping module
-    const [productionOrders]: any = await this.connection.execute(
+    const [productionOrders]: any = await this.executeQuery(
       `SELECT production_order_id, tact_time, actual_cycle_time
        FROM production_orders
        WHERE status IN ('completed', 'in_progress')`
@@ -54,13 +54,13 @@ export class OperationsGenerator extends BaseGenerator {
         const downtimeMinutes = status === 'completed' ? this.randomInt(0, 30) : this.randomInt(0, 60);
 
         // Check if operation exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM operations WHERE operation_id = ?',
           [operationId]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO operations (
               operation_id, production_order_id, operator_name,
               start_time, end_time, planned_cycle_time, actual_cycle_time,

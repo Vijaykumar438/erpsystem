@@ -7,7 +7,7 @@ import { BaseGenerator } from './base-generator';
 export class OEEGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get production orders that are completed or in progress
-    const [productionOrders]: any = await this.connection.execute(
+    const [productionOrders]: any = await this.executeQuery(
       `SELECT production_order_id, planned_qty, produced_qty, good_count,
               start_date, end_date, tact_time, actual_cycle_time
        FROM production_orders
@@ -61,13 +61,13 @@ export class OEEGenerator extends BaseGenerator {
         const oeeValue = (availability * performance * quality) / 10000;
 
         // Check if OEE record exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM oee WHERE oee_id = ?',
           [oeeId]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO oee (
               oee_id, production_order_id, shift_id, calculation_date,
               planned_production_time, downtime, operating_time, availability,

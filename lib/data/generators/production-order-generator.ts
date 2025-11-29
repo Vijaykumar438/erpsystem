@@ -7,7 +7,7 @@ import { BaseGenerator } from './base-generator';
 export class ProductionOrderGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get sales orders with status 'released' or 'completed'
-    const [salesOrders]: any = await this.connection.execute(
+    const [salesOrders]: any = await this.executeQuery(
       `SELECT sales_order_id, product_code, quantity, due_date
        FROM sales_orders
        WHERE status IN ('released', 'completed')
@@ -107,13 +107,13 @@ export class ProductionOrderGenerator extends BaseGenerator {
         const userEmail = await this.getRandomUserEmail();
 
         // Check if production order exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM production_orders WHERE production_order_id = ?',
           [productionOrderId]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO production_orders (
               production_order_id, sales_order_id, product_code, planned_qty,
               produced_qty, good_count, reject_count, start_date, end_date,
