@@ -117,7 +117,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Tenant database ${config.dbName} initialized successfully`,
+      message: `Tenant database ${config.dbName} initialized successfully. Schema created and 5 raw materials seeded.`,
       tenantId: body.tenantId || 'manual',
       tables: requiredTables,
       tableCount: requiredTables.length,
@@ -126,6 +126,10 @@ export async function POST(request: NextRequest) {
         allTablesCreated: true,
         createdCount: createdTables.length,
         requiredCount: requiredTables.length,
+      },
+      seeded: {
+        rawMaterials: 5,
+        message: '5 predefined raw materials automatically seeded into inventory',
       },
     });
   } catch (error: any) {

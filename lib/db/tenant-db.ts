@@ -4,6 +4,7 @@
 import mysql from 'mysql2/promise';
 import sql from 'mssql';
 import { TenantConfig, detectDatabaseType, getDefaultPort, DatabaseType } from './db-types';
+import { RAW_MATERIALS } from '@/lib/utils/raw-materials';
 
 // Connection pool cache for MySQL
 const mysqlPools: Record<string, mysql.Pool> = {};
@@ -222,10 +223,143 @@ export async function initTenantDatabase(config: TenantConfig) {
     await db.execute(generateScadaDataSchema(dbType));
 
     console.log(`✅ Tenant database schema initialized (${dbType.toUpperCase()}) - ALL 18 tables created`);
+
+    // Seed the 5 predefined raw materials automatically
+    await seedRawMaterials(db, dbType);
+
     return true;
   } catch (error) {
     console.error('Failed to initialize tenant database:', error);
     throw error;
+  }
+}
+
+/**
+ * Seed the 5 predefined raw materials into the inventory table
+ * This is called automatically when creating the database schema
+ */
+export async function seedRawMaterials(db: DatabaseConnection, dbType: DatabaseType): Promise<void> {
+  const inventory = [
+    {
+      materialCode: RAW_MATERIALS.BOTTLE.code,
+      materialDescription: RAW_MATERIALS.BOTTLE.description,
+      category: 'Raw Material',
+      availableQty: 10000,
+      reorderLevel: 2000,
+      unitOfMeasure: 'pieces',
+      supplierName: 'Bottle Suppliers Inc',
+      leadTimeDays: 7,
+      costPerUnit: 5.00,
+      maxStockLevel: 20000,
+    },
+    {
+      materialCode: RAW_MATERIALS.BALL_GREEN.code,
+      materialDescription: RAW_MATERIALS.BALL_GREEN.description,
+      category: 'Raw Material',
+      availableQty: 5000,
+      reorderLevel: 1000,
+      unitOfMeasure: 'pieces',
+      supplierName: 'Ball Manufacturers Ltd',
+      leadTimeDays: 5,
+      costPerUnit: 2.50,
+      maxStockLevel: 10000,
+    },
+    {
+      materialCode: RAW_MATERIALS.BALL_BLUE.code,
+      materialDescription: RAW_MATERIALS.BALL_BLUE.description,
+      category: 'Raw Material',
+      availableQty: 5000,
+      reorderLevel: 1000,
+      unitOfMeasure: 'pieces',
+      supplierName: 'Ball Manufacturers Ltd',
+      leadTimeDays: 5,
+      costPerUnit: 2.50,
+      maxStockLevel: 10000,
+    },
+    {
+      materialCode: RAW_MATERIALS.BALL_ORANGE.code,
+      materialDescription: RAW_MATERIALS.BALL_ORANGE.description,
+      category: 'Raw Material',
+      availableQty: 5000,
+      reorderLevel: 1000,
+      unitOfMeasure: 'pieces',
+      supplierName: 'Ball Manufacturers Ltd',
+      leadTimeDays: 5,
+      costPerUnit: 2.50,
+      maxStockLevel: 10000,
+    },
+    {
+      materialCode: RAW_MATERIALS.CAP.code,
+      materialDescription: RAW_MATERIALS.CAP.description,
+      category: 'Raw Material',
+      availableQty: 10000,
+      reorderLevel: 2000,
+      unitOfMeasure: 'pieces',
+      supplierName: 'Cap Manufacturers Ltd',
+      leadTimeDays: 5,
+      costPerUnit: 1.50,
+      maxStockLevel: 20000,
+    },
+  ];
+
+  let seededCount = 0;
+  for (const item of inventory) {
+    try {
+      // Check if material exists
+      const existing: any = await db.query(
+        'SELECT * FROM inventory WHERE material_code = ?',
+        [item.materialCode]
+      );
+
+      if (Array.isArray(existing) && existing.length === 0) {
+        // Calculate low_stock_flag and shortage_qty
+        const availableQty = item.availableQty || 0;
+        const reorderLevel = item.reorderLevel || 0;
+        const lowStockFlag = availableQty <= reorderLevel;
+        const shortageQty = availableQty < reorderLevel ? (reorderLevel - availableQty) : 0;
+        const maxStockLevel = item.maxStockLevel || (item.availableQty * 2);
+        const suggestedOrderQty = maxStockLevel - availableQty;
+
+        // Handle boolean values for SQL Server
+        const lowStockValue = dbType === 'mssql' ? (lowStockFlag ? 1 : 0) : lowStockFlag;
+
+        await db.query(
+          `INSERT INTO inventory (
+            material_code, material_description, category, available_qty,
+            reorder_level, max_stock_level, unit_of_measure, consumption_rate,
+            low_stock_flag, shortage_qty, suggested_order_qty,
+            supplier_name, lead_time_days, cost_per_unit, updated_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            item.materialCode,
+            item.materialDescription,
+            item.category,
+            availableQty,
+            reorderLevel,
+            maxStockLevel,
+            item.unitOfMeasure,
+            null, // consumption_rate
+            lowStockValue,
+            shortageQty,
+            suggestedOrderQty > 0 ? suggestedOrderQty : null,
+            item.supplierName,
+            item.leadTimeDays,
+            item.costPerUnit,
+            'system',
+          ]
+        );
+        seededCount++;
+      }
+    } catch (error: any) {
+      console.warn(`Could not seed material ${item.materialCode}:`, error.message);
+      // Continue with other materials even if one fails
+    }
+  }
+
+  if (seededCount > 0) {
+    console.log(`✅ Seeded ${seededCount} raw materials into inventory`);
+  } else {
+    console.log(`ℹ️  Raw materials already exist in inventory (skipped seeding)`);
   }
 }
 
