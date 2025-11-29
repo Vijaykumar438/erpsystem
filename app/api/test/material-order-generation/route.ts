@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
-import mysql from 'mysql2/promise';
 
 // Test Material Order Auto-Generation
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -34,14 +34,8 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     const { productionOrderId, productCode, plannedQty } = body;
 
@@ -52,13 +46,16 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Get BOM/Recipe for the product
-    const [bomItems]: any = await connection.execute(
+    // Get BOM/Recipe for the product (database-specific date function)
+    const dateFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURDATE()';
+    const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+    
+    const bomItems: any = await db.query(
       `SELECT * FROM bom 
        WHERE product_code = ? 
-       AND is_active = TRUE 
-       AND (effective_date IS NULL OR effective_date <= CURDATE())
-       AND (expiry_date IS NULL OR expiry_date >= CURDATE())`,
+       AND is_active = ${booleanValue}
+       AND (effective_date IS NULL OR effective_date <= ${dateFunction})
+       AND (expiry_date IS NULL OR expiry_date >= ${dateFunction})`,
       [productCode]
     );
 
@@ -84,7 +81,7 @@ export async function POST(request: NextRequest) {
       const quantityRequired = plannedQty * bomItem.quantity_per_unit;
 
       // Check inventory
-      const [inventory]: any = await connection.execute(
+      const inventory: any = await db.query(
         'SELECT * FROM inventory WHERE material_code = ?',
         [bomItem.material_code]
       );
@@ -94,7 +91,7 @@ export async function POST(request: NextRequest) {
       const shortageQty = shortageFlag ? quantityRequired - availableQty : 0;
 
       // Check if Material Order exists
-      const [existingMO]: any = await connection.execute(
+      const existingMO: any = await db.query(
         `SELECT * FROM material_orders 
          WHERE production_order_id = ? AND material_code = ?`,
         [productionOrderId, bomItem.material_code]
@@ -138,8 +135,6 @@ export async function POST(request: NextRequest) {
       message: error.message || 'Failed to test material order generation',
       error: error.code,
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

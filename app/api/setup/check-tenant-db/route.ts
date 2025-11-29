@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
-import mysql from 'mysql2/promise';
 
 // Required tables for tenant database
 const REQUIRED_TABLES = [
@@ -29,7 +30,6 @@ const REQUIRED_TABLES = [
 
 // Check tenant database status - lists all tables and identifies missing ones
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -56,23 +56,31 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
-    // Get all tables in the database
-    const [tables]: any = await connection.execute(
-      `SELECT TABLE_NAME, TABLE_ROWS, CREATE_TIME, UPDATE_TIME 
-       FROM information_schema.TABLES 
-       WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'
-       ORDER BY TABLE_NAME`,
-      [config.dbName]
-    );
+    // Get all tables in the database (database-specific query)
+    let tables: any[];
+    if (dbType === 'mssql') {
+      tables = await db.query(
+        `SELECT TABLE_NAME, 
+         (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_CATALOG = ? AND TABLE_NAME = t.TABLE_NAME) as TABLE_ROWS,
+         CREATE_DATE as CREATE_TIME, 
+         MODIFY_DATE as UPDATE_TIME
+         FROM INFORMATION_SCHEMA.TABLES t
+         WHERE TABLE_CATALOG = ? AND TABLE_TYPE = 'BASE TABLE'
+         ORDER BY TABLE_NAME`,
+        [config.dbName, config.dbName]
+      );
+    } else {
+      tables = await db.query(
+        `SELECT TABLE_NAME, TABLE_ROWS, CREATE_TIME, UPDATE_TIME 
+         FROM information_schema.TABLES 
+         WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'
+         ORDER BY TABLE_NAME`,
+        [config.dbName]
+      );
+    }
 
     const existingTableNames = tables.map((t: any) => t.TABLE_NAME);
     const missingTables = REQUIRED_TABLES.filter((t: string) => !existingTableNames.includes(t));
@@ -122,8 +130,6 @@ export async function GET(request: NextRequest) {
       message: error.message || 'Failed to check tenant database status',
       error: error.code,
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

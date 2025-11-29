@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapProductionOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
-import mysql from 'mysql2/promise';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -36,16 +36,9 @@ export async function GET(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
-    const [orders]: any = await connection.execute(
+    const orders: any = await db.query(
       'SELECT * FROM production_orders WHERE production_order_id = ?',
       [params.id]
     );
@@ -67,8 +60,6 @@ export async function GET(
       { success: false, message: error.message || 'Failed to fetch production order' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
@@ -76,7 +67,6 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -103,17 +93,11 @@ export async function PUT(
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Get current production order for audit log
-    const [current]: any = await connection.execute(
+    const current: any = await db.query(
       'SELECT * FROM production_orders WHERE production_order_id = ?',
       [params.id]
     );
@@ -130,10 +114,11 @@ export async function PUT(
 
     // Production Blocking Logic: Check for material shortages before starting production
     if (newStatus === 'in_progress' && currentStatus !== 'in_progress') {
-      const [materialOrders]: any = await connection.execute(
+      const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+      const materialOrders: any = await db.query(
         `SELECT material_order_id, material_code, shortage_flag, quantity_required, quantity_issued
          FROM material_orders 
-         WHERE production_order_id = ? AND shortage_flag = TRUE`,
+         WHERE production_order_id = ? AND shortage_flag = ${booleanValue}`,
         [params.id]
       );
 
@@ -190,8 +175,9 @@ export async function PUT(
       updateValues.push(body.actualCycleTime || null);
     }
 
-    // Always update last_updated
-    updateFields.push('last_updated = CURRENT_TIMESTAMP');
+    // Always update last_updated (database-specific)
+    const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+    updateFields.push(`last_updated = ${timestampFunction}`);
 
     if (updateFields.length === 1) {
       // Only last_updated, no other fields to update
@@ -204,22 +190,22 @@ export async function PUT(
     // Add the production_order_id for the WHERE clause
     updateValues.push(params.id);
 
-    const [result]: any = await connection.execute(
+    await db.query(
       `UPDATE production_orders SET ${updateFields.join(', ')} WHERE production_order_id = ?`,
       updateValues
     );
 
-    if (result.affectedRows === 0) {
+    const updated: any = await db.query(
+      'SELECT * FROM production_orders WHERE production_order_id = ?',
+      [params.id]
+    );
+
+    if (!updated || updated.length === 0) {
       return NextResponse.json(
         { success: false, message: 'Production order not found' },
         { status: 404 }
       );
     }
-
-    const [updated]: any = await connection.execute(
-      'SELECT * FROM production_orders WHERE production_order_id = ?',
-      [params.id]
-    );
 
     // Log audit event
     await logAuditEvent({
@@ -245,8 +231,6 @@ export async function PUT(
       { success: false, message: error.message || 'Failed to update production order' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
@@ -254,7 +238,6 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -281,17 +264,10 @@ export async function DELETE(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     // Get current order for audit log
-    const [current]: any = await connection.execute(
+    const current: any = await db.query(
       'SELECT * FROM production_orders WHERE production_order_id = ?',
       [params.id]
     );
@@ -303,7 +279,7 @@ export async function DELETE(
       );
     }
 
-    const [result]: any = await connection.execute(
+    await db.query(
       'DELETE FROM production_orders WHERE production_order_id = ?',
       [params.id]
     );
@@ -330,7 +306,5 @@ export async function DELETE(
       { success: false, message: error.message || 'Failed to delete production order' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }

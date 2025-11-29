@@ -5,7 +5,7 @@ import { saasDb } from '@/lib/db/saas-db';
 import { TenantDataGenerator } from '@/lib/data/generators/tenant-data-generator';
 import { getProgress, setProgress } from '@/lib/utils/populate-progress-store';
 import { STAGES, getStageDescription } from '@/lib/utils/populate-stages';
-import mysql from 'mysql2/promise';
+import { getTenantDb } from '@/lib/db/tenant-db';
 
 const STAGES_LIST = STAGES;
 
@@ -143,16 +143,7 @@ export async function POST(request: NextRequest) {
 
     // Get tenant database config
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000, // 30 seconds for connection
-      // Note: No query timeout - queries can run for hours if needed
-      // MySQL default timeout is 28800 seconds (8 hours), which is sufficient
-    });
+    connection = await getTenantDb(config);
 
     // Create progress callback to update progress store in real-time
     const progressCallback = (stageId: string, progress: any) => {
@@ -336,7 +327,7 @@ export async function POST(request: NextRequest) {
       error: process.env.NODE_ENV === 'development' ? error.stack : undefined,
     }, { status: 500 });
   } finally {
-    if (connection) await connection.end();
+    // Connection pooling handles cleanup automatically
   }
 }
 

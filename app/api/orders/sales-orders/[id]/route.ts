@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapSalesOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { RAW_MATERIAL_CODES } from '@/lib/utils/raw-materials';
-import mysql from 'mysql2/promise';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -37,16 +37,9 @@ export async function GET(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
-    const [orders]: any = await connection.execute(
+    const orders: any = await db.query(
       'SELECT * FROM sales_orders WHERE sales_order_id = ?',
       [params.id]
     );
@@ -68,8 +61,6 @@ export async function GET(
       { success: false, message: error.message || 'Failed to fetch sales order' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
@@ -77,7 +68,6 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -104,17 +94,11 @@ export async function PUT(
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Get current order to check status change
-    const [current]: any = await connection.execute(
+    const current: any = await db.query(
       'SELECT status, product_code, quantity, due_date FROM sales_orders WHERE sales_order_id = ?',
       [params.id]
     );
@@ -179,8 +163,9 @@ export async function PUT(
       updateValues.push(approvalDate || null);
     }
 
-    // Always update last_updated
-    updateFields.push('last_updated = CURRENT_TIMESTAMP');
+    // Always update last_updated (database-specific)
+    const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+    updateFields.push(`last_updated = ${timestampFunction}`);
 
     if (updateFields.length === 1) {
       return NextResponse.json({
@@ -192,7 +177,7 @@ export async function PUT(
     // Add the sales_order_id for the WHERE clause
     updateValues.push(params.id);
 
-    const [result]: any = await connection.execute(
+    await db.query(
       `UPDATE sales_orders SET ${updateFields.join(', ')} WHERE sales_order_id = ?`,
       updateValues
     );
@@ -203,14 +188,18 @@ export async function PUT(
         const salesOrder = current[0];
         
         // Stock Validation: Check inventory availability for all 5 raw materials
-        const [bomItems]: any = await connection.execute(
+        // Use database-specific date function and boolean
+        const dateFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURDATE()';
+        const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+        
+        const bomItems: any = await db.query(
           `SELECT bom.material_code, bom.quantity_per_unit, bom.component_description,
                   inv.material_description, inv.unit_of_measure, inv.available_qty
            FROM bom
            LEFT JOIN inventory inv ON bom.material_code = inv.material_code
-           WHERE bom.product_code = ? AND bom.is_active = TRUE
-           AND (bom.effective_date IS NULL OR bom.effective_date <= CURDATE())
-           AND (bom.expiry_date IS NULL OR bom.expiry_date >= CURDATE())`,
+           WHERE bom.product_code = ? AND bom.is_active = ${booleanValue}
+           AND (bom.effective_date IS NULL OR bom.effective_date <= ${dateFunction})
+           AND (bom.expiry_date IS NULL OR bom.expiry_date >= ${dateFunction})`,
           [salesOrder.product_code]
         );
 
@@ -260,7 +249,7 @@ export async function PUT(
         }
         
         // Generate production order ID
-        const [existing]: any = await connection.execute('SELECT COUNT(*) as count FROM production_orders');
+        const existing: any = await db.query('SELECT COUNT(*) as count FROM production_orders');
         const count = existing[0]?.count || 0;
         const productionOrderId = `PO-${String(count + 1).padStart(3, '0')}`;
 
@@ -269,7 +258,7 @@ export async function PUT(
         const startDate = new Date();
         const endDate = new Date(dueDate);
 
-        await connection.execute(
+        await db.query(
           `INSERT INTO production_orders (
             production_order_id, sales_order_id, product_code, planned_qty,
             start_date, end_date, tact_time, status, created_by
@@ -294,7 +283,10 @@ export async function PUT(
           const shortageFlag = availableQty < quantityRequired;
           const materialOrderId = `MO-${productionOrderId}-${bomItem.material_code}`;
 
-          await connection.execute(
+          // Handle boolean for database type
+          const shortageValue = dbType === 'mssql' ? (shortageFlag ? 1 : 0) : shortageFlag;
+
+          await db.query(
             `INSERT INTO material_orders (
               material_order_id, production_order_id, material_code,
               material_name, material_description, unit_of_measure,
@@ -309,7 +301,7 @@ export async function PUT(
               bomItem.unit_of_measure || 'pcs',
               quantityRequired,
               0,
-              shortageFlag,
+              shortageValue,
               shortageFlag ? 'shortage' : 'draft',
               user.email,
             ]
@@ -324,7 +316,7 @@ export async function PUT(
         }
 
         // Include production order info in response
-        const [updated]: any = await connection.execute(
+        const updated: any = await db.query(
           'SELECT * FROM sales_orders WHERE sales_order_id = ?',
           [params.id]
         );
@@ -345,17 +337,17 @@ export async function PUT(
       }
     }
 
-    if (result.affectedRows === 0) {
+    const updated: any = await db.query(
+      'SELECT * FROM sales_orders WHERE sales_order_id = ?',
+      [params.id]
+    );
+
+    if (!updated || updated.length === 0) {
       return NextResponse.json(
         { success: false, message: 'Sales order not found' },
         { status: 404 }
       );
     }
-
-    const [updated]: any = await connection.execute(
-      'SELECT * FROM sales_orders WHERE sales_order_id = ?',
-      [params.id]
-    );
 
     // Log audit event
     await logAuditEvent({
@@ -381,8 +373,6 @@ export async function PUT(
       { success: false, message: error.message || 'Failed to update sales order' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
@@ -390,7 +380,6 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -417,17 +406,10 @@ export async function DELETE(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     // Get current order for audit log
-    const [current]: any = await connection.execute(
+    const current: any = await db.query(
       'SELECT * FROM sales_orders WHERE sales_order_id = ?',
       [params.id]
     );
@@ -439,7 +421,7 @@ export async function DELETE(
       );
     }
 
-    const [result]: any = await connection.execute(
+    await db.query(
       'DELETE FROM sales_orders WHERE sales_order_id = ?',
       [params.id]
     );
@@ -466,7 +448,5 @@ export async function DELETE(
       { success: false, message: error.message || 'Failed to delete sales order' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }

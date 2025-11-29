@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapQualityInspectionResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
-import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -33,16 +33,10 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
-    const [inspections]: any = await connection.execute(
+    const inspections: any = await db.query(
       'SELECT * FROM quality_inspections ORDER BY inspection_date DESC'
     );
 
@@ -52,7 +46,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: mappedInspections,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch inspections error:', error);
@@ -60,13 +54,10 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch inspections',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -93,14 +84,8 @@ export async function POST(request: NextRequest) {
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Convert undefined to null for SQL parameters
     const qualityId = body.qualityId !== undefined ? body.qualityId : `QI-${Date.now()}`;
@@ -113,12 +98,15 @@ export async function POST(request: NextRequest) {
     let inspectedQty = body.inspectedQty !== undefined ? body.inspectedQty : null;
     if (!inspectedQty && productionOrderId) {
       try {
-        const [scadaData]: any = await connection.execute(
+        // Translate LIMIT for SQL Server
+        const { translateQuery } = await import('@/lib/db/query-translator');
+        const scadaQuery = translateQuery(
           `SELECT tag_value FROM scada_data 
            WHERE tag_name = 'GoodCount' AND production_order_id = ? 
            ORDER BY timestamp DESC LIMIT 1`,
-          [productionOrderId]
+          dbType
         );
+        const scadaData: any = await db.query(scadaQuery, [productionOrderId]);
         if (scadaData && scadaData.length > 0 && scadaData[0].tag_value) {
           inspectedQty = parseInt(scadaData[0].tag_value);
         }
@@ -150,7 +138,13 @@ export async function POST(request: NextRequest) {
     const status = body.status !== undefined ? (body.status || 'completed') : 'completed';
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
 
-    await connection.execute(
+    // Handle boolean for database type
+    const approvedValue = dbType === 'mssql' ? (approvedForShipping ? 1 : 0) : approvedForShipping;
+    const ballColorMatchValue = dbType === 'mssql' && ballColorMatch !== null 
+      ? (ballColorMatch ? 1 : 0) 
+      : ballColorMatch;
+
+    await db.query(
       `INSERT INTO quality_inspections (
         quality_id, production_order_id, bottle_id, inspection_date, inspector,
         inspected_qty, passed, failed, pass_rate, cap_tightness, ball_count,
@@ -171,7 +165,7 @@ export async function POST(request: NextRequest) {
         passRate,
         capTightness,
         ballCount,
-        ballColorMatch,
+        ballColorMatchValue,
         leakTest,
         visualDefects,
         visualDefectsText,
@@ -183,7 +177,7 @@ export async function POST(request: NextRequest) {
         otherDescription,
         inspectionResult,
         rejectionReason,
-        approvedForShipping,
+        approvedValue,
         remarks,
         disposition,
         status,
@@ -203,20 +197,25 @@ export async function POST(request: NextRequest) {
         qualityStatus = 'passed';
       }
 
-      // Update the bottle_traceability record
-      await connection.execute(
+      // Update the bottle_traceability record (database-specific timestamp)
+      const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+      await db.query(
         `UPDATE bottle_traceability 
          SET quality_status = ?,
              quality_inspection_id = ?,
-             last_updated = CURRENT_TIMESTAMP
+             last_updated = ${timestampFunction}
          WHERE bottle_id = ?`,
         [qualityStatus, qualityId, bottleId]
       );
     }
 
-    const [newInspection]: any = await connection.execute(
-      'SELECT * FROM quality_inspections ORDER BY created_at DESC LIMIT 1'
+    // Translate LIMIT for SQL Server
+    const { translateQuery } = await import('@/lib/db/query-translator');
+    const selectQuery = translateQuery(
+      'SELECT * FROM quality_inspections ORDER BY created_at DESC LIMIT 1',
+      dbType
     );
+    const newInspection: any = await db.query(selectQuery);
 
     // Log audit event
     await logAuditEvent({
@@ -241,8 +240,6 @@ export async function POST(request: NextRequest) {
       { success: false, message: error.message || 'Failed to create inspection' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

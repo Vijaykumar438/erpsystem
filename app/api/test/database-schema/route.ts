@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
-import mysql from 'mysql2/promise';
 
 // Required tables and their expected columns
 const REQUIRED_TABLES_SCHEMA = {
@@ -107,7 +108,6 @@ const REQUIRED_TABLES_SCHEMA = {
 
 // Test database schema - verify all tables and columns exist
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -134,14 +134,8 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     const testResults = {
       tables: {} as any,
@@ -158,11 +152,20 @@ export async function GET(request: NextRequest) {
 
     // Test each required table
     for (const [tableName, expectedColumns] of Object.entries(REQUIRED_TABLES_SCHEMA)) {
-      const [tables]: any = await connection.execute(
-        `SELECT TABLE_NAME FROM information_schema.TABLES 
-         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`,
-        [config.dbName, tableName]
-      );
+      let tables: any[];
+      if (dbType === 'mssql') {
+        tables = await db.query(
+          `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
+           WHERE TABLE_CATALOG = ? AND TABLE_NAME = ?`,
+          [config.dbName, tableName]
+        );
+      } else {
+        tables = await db.query(
+          `SELECT TABLE_NAME FROM information_schema.TABLES 
+           WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`,
+          [config.dbName, tableName]
+        );
+      }
 
       const tableExists = tables.length > 0;
 
@@ -177,14 +180,25 @@ export async function GET(request: NextRequest) {
         continue;
       }
 
-      // Get actual columns
-      const [columns]: any = await connection.execute(
-        `SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, COLUMN_DEFAULT
-         FROM information_schema.COLUMNS 
-         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
-         ORDER BY ORDINAL_POSITION`,
-        [config.dbName, tableName]
-      );
+      // Get actual columns (database-specific query)
+      let columns: any[];
+      if (dbType === 'mssql') {
+        columns = await db.query(
+          `SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, COLUMN_DEFAULT
+           FROM INFORMATION_SCHEMA.COLUMNS 
+           WHERE TABLE_CATALOG = ? AND TABLE_NAME = ?
+           ORDER BY ORDINAL_POSITION`,
+          [config.dbName, tableName]
+        );
+      } else {
+        columns = await db.query(
+          `SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, COLUMN_DEFAULT
+           FROM information_schema.COLUMNS 
+           WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
+           ORDER BY ORDINAL_POSITION`,
+          [config.dbName, tableName]
+        );
+      }
 
       const actualColumnNames = columns.map((c: any) => c.COLUMN_NAME);
       const missingColumns = expectedColumns.filter(col => !actualColumnNames.includes(col));
@@ -236,8 +250,6 @@ export async function GET(request: NextRequest) {
       message: error.message || 'Failed to test database schema',
       error: error.code,
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

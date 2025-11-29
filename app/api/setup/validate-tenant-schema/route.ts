@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType, TenantConfig } from '@/lib/db/db-types';
 import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware';
 import { REQUIRED_TABLES_SCHEMA, COLUMN_TYPE_MAPPINGS } from '@/lib/utils/required-schema';
-import mysql from 'mysql2/promise';
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    let config;
+    let config: TenantConfig;
 
     // Method 1: Use tenantId to get credentials from Neon DB
     if (body.tenantId) {
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
         dbName: body.dbName,
         dbUsername: body.dbUsername,
         dbPassword: body.dbPassword,
-        dbPort: body.dbPort || 3306,
+        dbPort: body.dbPort || (detectDatabaseType(body.dbPort) === 'mssql' ? 1433 : 3306),
       };
     }
     else {
@@ -50,28 +50,33 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Connect to tenant database
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort || 3306,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    // Connect to tenant database using abstraction layer
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
-    // Get existing tables
-    const [tables]: any = await connection.execute(
-      `SELECT TABLE_NAME FROM information_schema.TABLES 
-       WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'
-       ORDER BY TABLE_NAME`,
-      [config.dbName]
-    );
+    // Get existing tables - use database-specific query
+    let tables: any[];
+    if (dbType === 'mssql') {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
+         WHERE TABLE_CATALOG = ? AND TABLE_TYPE = 'BASE TABLE'
+         ORDER BY TABLE_NAME`,
+        [config.dbName]
+      );
+    } else {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM information_schema.TABLES 
+         WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'
+         ORDER BY TABLE_NAME`,
+        [config.dbName]
+      );
+    }
 
     // Store both original and lowercase versions for case-insensitive comparison
     const existingTableMap = new Map<string, string>(); // lowercase -> original
     tables.forEach((t: any) => {
-      existingTableMap.set(t.TABLE_NAME.toLowerCase(), t.TABLE_NAME);
+      const tableName = t.TABLE_NAME || t.table_name || t.TableName;
+      existingTableMap.set(tableName.toLowerCase(), tableName);
     });
     const existingTableNames = Array.from(existingTableMap.keys());
     const requiredTableNames = Object.keys(REQUIRED_TABLES_SCHEMA);
@@ -91,37 +96,65 @@ export async function POST(request: NextRequest) {
 
     // Get current table structures using original table names
     for (const [lowercaseName, originalName] of Array.from(existingTableMap.entries())) {
-      const [columns]: any = await connection.execute(
-        `SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, COLUMN_DEFAULT, COLUMN_KEY
-         FROM information_schema.COLUMNS 
-         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
-         ORDER BY ORDINAL_POSITION`,
-        [config.dbName, originalName]
-      );
+      let columns: any[];
+      let indexes: any[];
 
-      // Get indexes/constraints for this table
-      const [indexes]: any = await connection.execute(
-        `SELECT INDEX_NAME, COLUMN_NAME, NON_UNIQUE
-         FROM information_schema.STATISTICS 
-         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
-         ORDER BY INDEX_NAME, SEQ_IN_INDEX`,
-        [config.dbName, originalName]
-      );
+      if (dbType === 'mssql') {
+        columns = await db.query(
+          `SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, COLUMN_DEFAULT
+           FROM INFORMATION_SCHEMA.COLUMNS 
+           WHERE TABLE_CATALOG = ? AND TABLE_NAME = ?
+           ORDER BY ORDINAL_POSITION`,
+          [config.dbName, originalName]
+        );
+
+        // Get indexes/constraints for SQL Server
+        indexes = await db.query(
+          `SELECT i.name AS INDEX_NAME, c.name AS COLUMN_NAME, i.is_unique AS NON_UNIQUE
+           FROM sys.indexes i
+           INNER JOIN sys.index_columns ic ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+           INNER JOIN sys.columns c ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+           INNER JOIN sys.tables t ON i.object_id = t.object_id
+           WHERE t.name = ? AND OBJECT_SCHEMA_NAME(t.object_id) = 'dbo'
+           ORDER BY i.name, ic.key_ordinal`,
+          [originalName]
+        );
+      } else {
+        columns = await db.query(
+          `SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, COLUMN_DEFAULT, COLUMN_KEY
+           FROM information_schema.COLUMNS 
+           WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
+           ORDER BY ORDINAL_POSITION`,
+          [config.dbName, originalName]
+        );
+
+        indexes = await db.query(
+          `SELECT INDEX_NAME, COLUMN_NAME, NON_UNIQUE
+           FROM information_schema.STATISTICS 
+           WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
+           ORDER BY INDEX_NAME, SEQ_IN_INDEX`,
+          [config.dbName, originalName]
+        );
+      }
 
       currentStructure[lowercaseName] = {
         exists: true,
         originalName, // Store original name for reference
         columns: columns.map((c: any) => ({
-          name: c.COLUMN_NAME,
-          type: c.DATA_TYPE,
-          nullable: c.IS_NULLABLE === 'YES',
-          default: c.COLUMN_DEFAULT,
-          isPrimaryKey: c.COLUMN_KEY === 'PRI',
+          name: c.COLUMN_NAME || c.column_name || c.ColumnName,
+          type: c.DATA_TYPE || c.data_type || c.DataType,
+          nullable: (c.IS_NULLABLE || c.is_nullable || c.IsNullable) === 'YES' || (c.IS_NULLABLE || c.is_nullable || c.IsNullable) === 1,
+          default: c.COLUMN_DEFAULT || c.column_default || c.ColumnDefault,
+          isPrimaryKey: dbType === 'mssql' 
+            ? false // Will check separately for SQL Server
+            : (c.COLUMN_KEY || c.column_key || c.ColumnKey) === 'PRI',
         })),
         indexes: indexes.map((i: any) => ({
-          name: i.INDEX_NAME,
-          column: i.COLUMN_NAME,
-          isUnique: i.NON_UNIQUE === 0,
+          name: i.INDEX_NAME || i.index_name || i.IndexName,
+          column: i.COLUMN_NAME || i.column_name || i.ColumnName,
+          isUnique: dbType === 'mssql'
+            ? (i.NON_UNIQUE === 0 || i.is_unique === 1)
+            : (i.NON_UNIQUE === 0),
         })),
       };
     }
@@ -165,8 +198,11 @@ export async function POST(request: NextRequest) {
                                 !colName.includes('qty');
               
               const nullableClause = isNullable ? '' : ' NOT NULL';
-              const defaultClause = colName === 'created_at' ? ' DEFAULT CURRENT_TIMESTAMP' : '';
-              const sql = `ALTER TABLE ${tableName} ADD COLUMN ${colName} ${colType}${nullableClause}${defaultClause}`;
+              const defaultClause = colName === 'created_at' 
+                ? (dbType === 'mssql' ? ' DEFAULT GETDATE()' : ' DEFAULT CURRENT_TIMESTAMP')
+                : '';
+              const addColumnKeyword = dbType === 'mssql' ? 'ADD' : 'ADD COLUMN';
+              const sql = `ALTER TABLE ${tableName} ${addColumnKeyword} ${colName} ${colType}${nullableClause}${defaultClause}`;
               
               alterStatements.push({
                 column: colName,
@@ -188,10 +224,13 @@ export async function POST(request: NextRequest) {
               (idx: any) => idx.column.toLowerCase() === 'recipe_id' && idx.isUnique && idx.name !== 'PRIMARY'
             );
             if (recipeIdUniqueIndex) {
+              const dropIndexSql = dbType === 'mssql'
+                ? `DROP INDEX ${recipeIdUniqueIndex.name} ON ${tableName}`
+                : `ALTER TABLE ${tableName} DROP INDEX ${recipeIdUniqueIndex.name}`;
               changes.dropConstraints.push({
                 table: tableName,
                 constraint: recipeIdUniqueIndex.name,
-                sql: `ALTER TABLE ${tableName} DROP INDEX ${recipeIdUniqueIndex.name}`,
+                sql: dropIndexSql,
               });
             }
           }
@@ -279,8 +318,6 @@ export async function POST(request: NextRequest) {
       message: error.message || 'Failed to validate schema',
       error: error.code,
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapProductResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
-import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -33,22 +33,20 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Products table removed - get products from BOM table instead
-    const [bomItems]: any = await connection.execute(
+    // Use database-specific date function
+    const dateFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURDATE()';
+    const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+    
+    const bomItems: any = await db.query(
       `SELECT DISTINCT product_code, product_description 
        FROM bom 
-       WHERE is_active = TRUE
-       AND (effective_date IS NULL OR effective_date <= CURDATE())
-       AND (expiry_date IS NULL OR expiry_date >= CURDATE())
+       WHERE is_active = ${booleanValue}
+       AND (effective_date IS NULL OR effective_date <= ${dateFunction})
+       AND (expiry_date IS NULL OR expiry_date >= ${dateFunction})
        ORDER BY product_code`
     );
 
@@ -66,7 +64,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: mappedProducts,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch products error:', error);
@@ -74,8 +72,6 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch products',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

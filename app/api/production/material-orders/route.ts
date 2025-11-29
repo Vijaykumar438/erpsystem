@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapMaterialOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
-import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -33,16 +33,10 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
-    const [orders]: any = await connection.execute(
+    const orders: any = await db.query(
       'SELECT * FROM material_orders ORDER BY created_at DESC'
     );
 
@@ -52,7 +46,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: mappedOrders,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch material orders error:', error);
@@ -60,13 +54,10 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch material orders',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -94,19 +85,13 @@ export async function POST(request: NextRequest) {
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Check inventory availability for shortage detection
     let shortageFlag = false;
     if (body.materialCode && body.quantityRequired) {
-      const [inventory]: any = await connection.execute(
+      const inventory: any = await db.query(
         'SELECT available_qty FROM inventory WHERE material_code = ?',
         [body.materialCode]
       );
@@ -126,7 +111,10 @@ export async function POST(request: NextRequest) {
     const status = shortageFlag ? 'shortage' : (body.status !== undefined ? (body.status || 'draft') : 'draft');
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
 
-    await connection.execute(
+    // Handle boolean for database type
+    const shortageValue = dbType === 'mssql' ? (shortageFlag ? 1 : 0) : shortageFlag;
+
+    await db.query(
       `INSERT INTO material_orders (
         material_order_id, production_order_id, material_code,
         material_name, material_description, unit_of_measure,
@@ -141,15 +129,19 @@ export async function POST(request: NextRequest) {
         unitOfMeasure,
         quantityRequired,
         quantityIssued,
-        shortageFlag,
+        shortageValue,
         status,
         createdBy,
       ]
     );
 
-    const [newOrder]: any = await connection.execute(
-      'SELECT * FROM material_orders ORDER BY created_at DESC LIMIT 1'
+    // Translate LIMIT for SQL Server
+    const { translateQuery } = await import('@/lib/db/query-translator');
+    const selectQuery = translateQuery(
+      'SELECT * FROM material_orders ORDER BY created_at DESC LIMIT 1',
+      dbType
     );
+    const newOrder: any = await db.query(selectQuery);
 
     // Log audit event
     await logAuditEvent({
@@ -174,8 +166,6 @@ export async function POST(request: NextRequest) {
       { success: false, message: error.message || 'Failed to create material order' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

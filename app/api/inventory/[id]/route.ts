@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapInventoryResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { RAW_MATERIAL_CODES, isValidRawMaterialCode } from '@/lib/utils/raw-materials';
-import mysql from 'mysql2/promise';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -37,16 +37,9 @@ export async function GET(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
-    const [items]: any = await connection.execute(
+    const items: any = await db.query(
       'SELECT * FROM inventory WHERE material_code = ?',
       [params.id]
     );
@@ -68,8 +61,6 @@ export async function GET(
       { success: false, message: error.message || 'Failed to fetch material' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
@@ -77,7 +68,6 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -104,14 +94,8 @@ export async function PUT(
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Only admin users can update inventory
     if (user.role !== 'tenant_admin' && user.role !== 'super_admin') {
@@ -136,7 +120,7 @@ export async function PUT(
     }
 
     // Get current inventory for audit log
-    const [current]: any = await connection.execute(
+    const current: any = await db.query(
       'SELECT * FROM inventory WHERE material_code = ?',
       [params.id]
     );
@@ -160,11 +144,15 @@ export async function PUT(
     // Calculate consumption_rate from Material Order history (last 30 days)
     let consumptionRate = body.consumptionRate;
     if (consumptionRate === undefined) {
-      const [consumptionData]: any = await connection.execute(
+      // Use database-specific date function
+      const dateFunction = dbType === 'mssql' 
+        ? 'DATEADD(DAY, -30, GETDATE())'
+        : 'DATE_SUB(CURDATE(), INTERVAL 30 DAY)';
+      const consumptionData: any = await db.query(
         `SELECT SUM(quantity_issued) as total_issued
          FROM material_orders
          WHERE material_code = ? 
-         AND issue_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+         AND issue_date >= ${dateFunction}
          AND status = 'issued'`,
         [params.id]
       );
@@ -211,8 +199,9 @@ export async function PUT(
     updateFields.push('updated_by = ?');
     updateValues.push(user.email);
 
-    // Always update last_updated
-    updateFields.push('last_updated = CURRENT_TIMESTAMP');
+    // Always update last_updated (database-specific)
+    const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+    updateFields.push(`last_updated = ${timestampFunction}`);
 
     // Check if only the auto-appended fields (updated_by, last_updated) are present
     // If length is 2, it means no actual fields (availableQty or reorderLevel) were provided
@@ -226,22 +215,22 @@ export async function PUT(
     // Add the material_code for the WHERE clause
     updateValues.push(params.id);
 
-    const [result]: any = await connection.execute(
+    await db.query(
       `UPDATE inventory SET ${updateFields.join(', ')} WHERE material_code = ?`,
       updateValues
     );
 
-    if (result.affectedRows === 0) {
+    const updated: any = await db.query(
+      'SELECT * FROM inventory WHERE material_code = ?',
+      [params.id]
+    );
+
+    if (!updated || updated.length === 0) {
       return NextResponse.json(
         { success: false, message: 'Material not found' },
         { status: 404 }
       );
     }
-
-    const [updated]: any = await connection.execute(
-      'SELECT * FROM inventory WHERE material_code = ?',
-      [params.id]
-    );
 
     // Log audit event
     await logAuditEvent({
@@ -267,8 +256,6 @@ export async function PUT(
       { success: false, message: error.message || 'Failed to update inventory' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

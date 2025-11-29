@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapShippingScheduleResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
-import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -33,16 +33,10 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
-    const [shipments]: any = await connection.execute(
+    const shipments: any = await db.query(
       'SELECT * FROM shipping_schedules ORDER BY dispatch_date DESC'
     );
 
@@ -52,7 +46,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: mappedShipments,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch shipments error:', error);
@@ -60,13 +54,10 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch shipments',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -94,14 +85,8 @@ export async function POST(request: NextRequest) {
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Convert undefined to null for SQL parameters
     const shippingId = body.shippingId !== undefined ? body.shippingId : `SHIP-${Date.now()}`;
@@ -121,7 +106,7 @@ export async function POST(request: NextRequest) {
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
     const dispatchedAt = body.dispatchNow ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null;
 
-    await connection.execute(
+    await db.query(
       `INSERT INTO shipping_schedules (
         shipping_id, sales_order_id, customer_order_id, product_code,
         dispatch_date, expected_delivery_date, vehicle_number, driver_name,
@@ -148,9 +133,13 @@ export async function POST(request: NextRequest) {
       ]
     );
 
-    const [newShipment]: any = await connection.execute(
-      'SELECT * FROM shipping_schedules ORDER BY created_at DESC LIMIT 1'
+    // Translate LIMIT for SQL Server
+    const { translateQuery } = await import('@/lib/db/query-translator');
+    const selectQuery = translateQuery(
+      'SELECT * FROM shipping_schedules ORDER BY created_at DESC LIMIT 1',
+      dbType
     );
+    const newShipment: any = await db.query(selectQuery);
 
     // Log audit event
     await logAuditEvent({
@@ -175,8 +164,6 @@ export async function POST(request: NextRequest) {
       { success: false, message: error.message || 'Failed to create shipment' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

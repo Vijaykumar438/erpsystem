@@ -1,7 +1,7 @@
 // Main Tenant Data Generator
 // Orchestrates generation of all data for a tenant
 
-import mysql from 'mysql2/promise';
+import { DatabaseConnection } from '@/lib/db/tenant-db';
 import { ProductGenerator } from './product-generator';
 import { MaterialGenerator } from './material-generator';
 import { BOMGenerator } from './bom-generator';
@@ -41,7 +41,7 @@ export interface GenerationResult {
 }
 
 export class TenantDataGenerator {
-  private connection: mysql.Connection;
+  private connection: DatabaseConnection;
   private tenantId: string;
   public generators: {
     products: ProductGenerator;
@@ -64,7 +64,7 @@ export class TenantDataGenerator {
 
   private progressCallback?: (stageId: string, progress: any) => void;
 
-  constructor(connection: mysql.Connection, tenantId: string, months: number = 6, progressCallback?: (stageId: string, progress: any) => void) {
+  constructor(connection: DatabaseConnection, tenantId: string, months: number = 6, progressCallback?: (stageId: string, progress: any) => void) {
     this.connection = connection;
     this.tenantId = tenantId;
     this.progressCallback = progressCallback;
@@ -128,7 +128,7 @@ export class TenantDataGenerator {
 
     for (const table of tables) {
       try {
-        await this.connection.execute(`DELETE FROM ${table}`);
+        await this.connection.query(`DELETE FROM ${table}`);
       } catch (error: any) {
         console.warn(`Could not clear table ${table}:`, error.message);
       }

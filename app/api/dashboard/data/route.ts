@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapDashboardResponse } from '@/lib/utils/data-mapper';
-import mysql from 'mysql2/promise';
 
 // Dashboard Data API - Aggregates KPIs from multiple tables
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -33,33 +33,27 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Calculate KPIs on-the-fly from source tables (no caching)
     // This ensures real-time accuracy and eliminates cache invalidation complexity
-    const [totalOrders]: any = await connection.execute(
+    const totalOrders: any = await db.query(
       'SELECT COUNT(*) as count FROM customer_orders'
     );
-    const [inProgressOrders]: any = await connection.execute(
-      'SELECT COUNT(*) as count FROM customer_orders WHERE status IN ("submitted", "approved", "in_production")'
+    const inProgressOrders: any = await db.query(
+      'SELECT COUNT(*) as count FROM customer_orders WHERE status IN (\'submitted\', \'approved\', \'in_production\')'
     );
-    const [completedOrders]: any = await connection.execute(
-      'SELECT COUNT(*) as count FROM customer_orders WHERE status = "completed"'
+    const completedOrders: any = await db.query(
+      'SELECT COUNT(*) as count FROM customer_orders WHERE status = \'completed\''
     );
-    const [productionTarget]: any = await connection.execute(
-      'SELECT SUM(planned_qty) as total FROM production_orders WHERE status IN ("in_progress", "draft")'
+    const productionTarget: any = await db.query(
+      'SELECT SUM(planned_qty) as total FROM production_orders WHERE status IN (\'in_progress\', \'draft\')'
     );
-    const [productionActual]: any = await connection.execute(
-      'SELECT SUM(produced_qty) as total FROM production_orders WHERE status = "completed"'
+    const productionActual: any = await db.query(
+      'SELECT SUM(produced_qty) as total FROM production_orders WHERE status = \'completed\''
     );
-    const [rejectionRate]: any = await connection.execute(
+    const rejectionRate: any = await db.query(
       `SELECT 
         CASE 
           WHEN SUM(produced_qty) > 0 
@@ -67,14 +61,19 @@ export async function GET(request: NextRequest) {
           ELSE 0 
         END as rate
        FROM production_orders 
-       WHERE status = "completed"`
+       WHERE status = 'completed'`
     );
-    const [inventoryAlerts]: any = await connection.execute(
-      'SELECT COUNT(*) as count FROM inventory WHERE low_stock_flag = TRUE'
+    const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+    const inventoryAlerts: any = await db.query(
+      `SELECT COUNT(*) as count FROM inventory WHERE low_stock_flag = ${booleanValue}`
     );
-    const [latestOEE]: any = await connection.execute(
-      'SELECT oee_value FROM oee ORDER BY created_at DESC LIMIT 1'
+    // Use query translator for LIMIT clause
+    const { translateQuery } = await import('@/lib/db/query-translator');
+    const latestOEEQuery = translateQuery(
+      'SELECT oee_value FROM oee ORDER BY created_at DESC LIMIT 1',
+      dbType
     );
+    const latestOEE: any = await db.query(latestOEEQuery);
 
     // Build dashboard data object (calculated on-the-fly)
     const dashboardData = {
@@ -103,8 +102,6 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch dashboard data',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

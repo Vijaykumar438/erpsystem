@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
-import mysql from 'mysql2/promise';
 
 // Test Inventory Auto-Deduction
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -34,14 +33,7 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     const { materialOrderId } = body;
 
@@ -53,7 +45,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Get Material Order
-    const [materialOrders]: any = await connection.execute(
+    const materialOrders: any = await db.query(
       'SELECT * FROM material_orders WHERE material_order_id = ?',
       [materialOrderId]
     );
@@ -68,7 +60,7 @@ export async function POST(request: NextRequest) {
     const materialOrder = materialOrders[0];
 
     // Get Inventory Before
-    const [inventoryBefore]: any = await connection.execute(
+    const inventoryBefore: any = await db.query(
       'SELECT * FROM inventory WHERE material_code = ?',
       [materialOrder.material_code]
     );
@@ -140,8 +132,6 @@ export async function POST(request: NextRequest) {
       message: error.message || 'Failed to test inventory deduction',
       error: error.code,
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

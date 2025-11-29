@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
 import { mapBottleTraceabilityResponse } from '@/lib/utils/data-mapper';
-import mysql from 'mysql2/promise';
 
 // Generate BottleIDs for a Production Order
 // Format: BOT-YYYYMMDD-SEQ (e.g., BOT-20250117-0001)
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -43,17 +42,10 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     // Get Production Order details
-    const [productionOrder]: any = await connection.execute(
+    const productionOrder: any = await db.query(
       'SELECT product_code, shift_id, operator_name FROM production_orders WHERE production_order_id = ?',
       [body.productionOrderId]
     );
@@ -68,7 +60,7 @@ export async function POST(request: NextRequest) {
     const prodOrder = productionOrder[0];
 
     // Get Material Orders for this Production Order to populate materials_used
-    const [materialOrders]: any = await connection.execute(
+    const materialOrders: any = await db.query(
       'SELECT material_order_id FROM material_orders WHERE production_order_id = ?',
       [body.productionOrderId]
     );
@@ -82,7 +74,7 @@ export async function POST(request: NextRequest) {
     const generatedBottles = [];
 
     // Get existing count for sequence
-    const [existing]: any = await connection.execute(
+    const existing: any = await db.query(
       `SELECT COUNT(*) as count FROM bottle_traceability 
        WHERE bottle_id LIKE ?`,
       [`BOT-${dateStr}-%`]
@@ -93,7 +85,7 @@ export async function POST(request: NextRequest) {
       const seq = String(startSeq + i).padStart(4, '0');
       const bottleId = `BOT-${dateStr}-${seq}`;
 
-      await connection.execute(
+      await db.query(
         `INSERT INTO bottle_traceability (
           bottle_id, production_order_id, product_code,
           materials_used, production_date, shift_id, operator_name,
@@ -117,7 +109,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Fetch created bottles
-    const [bottles]: any = await connection.execute(
+    const bottles: any = await db.query(
       `SELECT * FROM bottle_traceability 
        WHERE bottle_id IN (${generatedBottles.map(() => '?').join(',')})`,
       generatedBottles
@@ -135,8 +127,6 @@ export async function POST(request: NextRequest) {
       { success: false, message: error.message || 'Failed to generate BottleIDs' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

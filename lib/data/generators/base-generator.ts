@@ -1,7 +1,7 @@
 // Base Generator Class
 // Provides common utilities for all data generators
 
-import mysql from 'mysql2/promise';
+import { DatabaseConnection } from '@/lib/db/tenant-db';
 
 export type ProgressCallback = (progress: {
   currentOperation?: string;
@@ -11,12 +11,12 @@ export type ProgressCallback = (progress: {
 }) => void;
 
 export abstract class BaseGenerator {
-  protected connection: mysql.Connection;
+  protected connection: DatabaseConnection;
   protected tenantId: string;
   protected months: number; // Data range in months (6, 12, or 18)
   protected progressCallback?: ProgressCallback;
 
-  constructor(connection: mysql.Connection, tenantId: string, months: number = 6, progressCallback?: ProgressCallback) {
+  constructor(connection: DatabaseConnection, tenantId: string, months: number = 6, progressCallback?: ProgressCallback) {
     this.connection = connection;
     this.tenantId = tenantId;
     this.months = months;
@@ -57,14 +57,14 @@ export abstract class BaseGenerator {
   }
 
   /**
-   * Format date for MySQL DATETIME
+   * Format date for DATETIME/DATETIME2 (works for both MySQL and SQL Server)
    */
   protected formatDateTime(date: Date): string {
     return date.toISOString().slice(0, 19).replace('T', ' ');
   }
 
   /**
-   * Format date for MySQL DATE
+   * Format date for DATE (works for both MySQL and SQL Server)
    */
   protected formatDate(date: Date): string {
     return date.toISOString().slice(0, 10);
@@ -100,6 +100,14 @@ export abstract class BaseGenerator {
   }
 
   /**
+   * Format boolean for database (MySQL: TRUE/FALSE, SQL Server: 1/0)
+   * Note: This is handled at the query level, but kept for compatibility
+   */
+  protected formatBoolean(value: boolean): any {
+    return value; // Let the database driver handle conversion
+  }
+
+  /**
    * Generate ID with prefix and sequential number
    */
   protected generateId(prefix: string, count: number): string {
@@ -130,7 +138,7 @@ export abstract class BaseGenerator {
    * Execute query and return result
    */
   protected async execute(query: string, params: any[] = []): Promise<any> {
-    const [result]: any = await this.connection.execute(query, params);
+    const result = await this.connection.query(query, params);
     return result;
   }
 }

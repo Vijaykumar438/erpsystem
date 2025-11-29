@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
 import { mapMaintenanceResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { isValidStation, STATION_OPTIONS } from '@/lib/utils/stations';
-import mysql from 'mysql2/promise';
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -37,17 +36,10 @@ export async function PUT(
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     // Get current maintenance to check status change
-    const [current]: any = await connection.execute(
+    const current: any = await db.query(
       'SELECT status FROM maintenance WHERE maintenance_id = ?',
       [params.id]
     );
@@ -154,22 +146,22 @@ export async function PUT(
     // Add the maintenance_id for the WHERE clause
     updateValues.push(params.id);
 
-    const [result]: any = await connection.execute(
+    await db.query(
       `UPDATE maintenance SET ${updateFields.join(', ')} WHERE maintenance_id = ?`,
       updateValues
     );
 
-    if (result.affectedRows === 0) {
+    const updated: any = await db.query(
+      'SELECT * FROM maintenance WHERE maintenance_id = ?',
+      [params.id]
+    );
+
+    if (!updated || updated.length === 0) {
       return NextResponse.json(
         { success: false, message: 'Maintenance not found' },
         { status: 404 }
       );
     }
-
-    const [updated]: any = await connection.execute(
-      'SELECT * FROM maintenance WHERE maintenance_id = ?',
-      [params.id]
-    );
 
     return NextResponse.json({
       success: true,
@@ -182,8 +174,6 @@ export async function PUT(
       { success: false, message: error.message || 'Failed to update maintenance' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
@@ -191,7 +181,6 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -218,23 +207,22 @@ export async function DELETE(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
-    const [result]: any = await connection.execute(
+    await db.query(
       'DELETE FROM maintenance WHERE maintenance_id = ?',
       [params.id]
     );
 
-    if (result.affectedRows === 0) {
+    // Verify deletion
+    const check: any = await db.query(
+      'SELECT maintenance_id FROM maintenance WHERE maintenance_id = ?',
+      [params.id]
+    );
+
+    if (check && check.length > 0) {
       return NextResponse.json(
-        { success: false, message: 'Maintenance not found' },
+        { success: false, message: 'Maintenance not found or could not be deleted' },
         { status: 404 }
       );
     }
@@ -249,7 +237,5 @@ export async function DELETE(
       { success: false, message: error.message || 'Failed to delete maintenance' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }

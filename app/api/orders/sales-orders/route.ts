@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapSalesOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
-import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -33,16 +33,10 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
-    const [orders]: any = await connection.execute(
+    const orders: any = await db.query(
       'SELECT * FROM sales_orders ORDER BY created_at DESC'
     );
 
@@ -52,7 +46,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: mappedOrders,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch sales orders error:', error);
@@ -60,13 +54,10 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch sales orders',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -94,17 +85,11 @@ export async function POST(request: NextRequest) {
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Generate sales order ID if not provided
-    const [existing]: any = await connection.execute('SELECT COUNT(*) as count FROM sales_orders');
+    const existing: any = await db.query('SELECT COUNT(*) as count FROM sales_orders');
     const count = existing[0]?.count || 0;
     const salesOrderId = body.salesOrderId || `SO-${String(count + 1).padStart(3, '0')}`;
 
@@ -123,7 +108,7 @@ export async function POST(request: NextRequest) {
     const approvalDate = body.approvalDate !== undefined ? (body.approvalDate || null) : null;
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
 
-    await connection.execute(
+    await db.query(
       `INSERT INTO sales_orders (
         sales_order_id, customer_order_id, product_code, product_description, quantity,
         manufacturing_plant, due_date, transport_mode, priority,
@@ -147,9 +132,13 @@ export async function POST(request: NextRequest) {
       ]
     );
 
-    const [newOrder]: any = await connection.execute(
-      'SELECT * FROM sales_orders ORDER BY created_at DESC LIMIT 1'
+    // Translate LIMIT for SQL Server
+    const { translateQuery } = await import('@/lib/db/query-translator');
+    const selectQuery = translateQuery(
+      'SELECT * FROM sales_orders ORDER BY created_at DESC LIMIT 1',
+      dbType
     );
+    const newOrder: any = await db.query(selectQuery);
 
     // Log audit event
     await logAuditEvent({
@@ -174,8 +163,6 @@ export async function POST(request: NextRequest) {
       { success: false, message: error.message || 'Failed to create sales order' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

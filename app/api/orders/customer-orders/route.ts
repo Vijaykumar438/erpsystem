@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapCustomerOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
-import mysql from 'mysql2/promise';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     // Verify authentication
     const user = authenticate(request);
@@ -35,20 +35,12 @@ export async function GET(request: NextRequest) {
       }, { status: 500 });
     }
 
-    // Get tenant's MySQL config from Neon
+    // Get tenant's database config from Neon
     const config = await getTenantDbConfig(tenantId);
-    
-    // Create fresh connection (better for free MySQL hosts)
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
-    const [orders]: any = await connection.execute(
+    const orders: any = await db.query(
       'SELECT * FROM customer_orders ORDER BY created_at DESC'
     );
 
@@ -58,7 +50,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: mappedOrders,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch orders error:', error);
@@ -66,13 +58,10 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch orders',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     // Verify authentication
     const user = authenticate(request);
@@ -102,21 +91,12 @@ export async function POST(request: NextRequest) {
       }, { status: 500 });
     }
 
-    // Get tenant's MySQL config
+    // Get tenant's database config
     const config = await getTenantDbConfig(tenantId);
-    
-    // Create fresh connection
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     // Get existing count for ID generation
-    const [existing]: any = await connection.execute('SELECT COUNT(*) as count FROM customer_orders');
+    const existing: any = await db.query('SELECT COUNT(*) as count FROM customer_orders');
     const count = existing[0]?.count || 0;
     const orderId = `CO-${String(count + 1).padStart(3, '0')}`;
 
@@ -134,8 +114,8 @@ export async function POST(request: NextRequest) {
     const internalNotes = body.internalNotes !== undefined ? (body.internalNotes || null) : null;
     const createdBy = body.createdBy !== undefined ? body.createdBy : null;
 
-    // Insert into tenant's MySQL
-    await connection.execute(
+    // Insert into tenant's database
+    await db.query(
       `INSERT INTO customer_orders (
         customer_order_id, customer_name, order_date, delivery_date,
         delivery_location, product_code, quantity, price, tax, total,
@@ -160,7 +140,7 @@ export async function POST(request: NextRequest) {
     );
 
     // Fetch the created order
-    const [newOrder]: any = await connection.execute(
+    const newOrder: any = await db.query(
       'SELECT * FROM customer_orders WHERE customer_order_id = ?',
       [orderId]
     );
@@ -188,8 +168,6 @@ export async function POST(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to create order',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

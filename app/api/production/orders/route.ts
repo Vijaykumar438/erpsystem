@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapProductionOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
-import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -33,14 +33,8 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Get optional date range parameters
     const startDate = request.nextUrl.searchParams.get('startDate');
@@ -55,16 +49,16 @@ export async function GET(request: NextRequest) {
       
       if (startDate) {
         conditions.push('start_date >= ?');
-        // Convert ISO string to MySQL datetime format
-        const mysqlStartDate = new Date(startDate).toISOString().slice(0, 19).replace('T', ' ');
-        params.push(mysqlStartDate);
+        // Convert ISO string to datetime format (works for both MySQL and SQL Server)
+        const dbStartDate = new Date(startDate).toISOString().slice(0, 19).replace('T', ' ');
+        params.push(dbStartDate);
       }
       
       if (endDate) {
         conditions.push('start_date <= ?');
-        // Convert ISO string to MySQL datetime format
-        const mysqlEndDate = new Date(endDate).toISOString().slice(0, 19).replace('T', ' ');
-        params.push(mysqlEndDate);
+        // Convert ISO string to datetime format (works for both MySQL and SQL Server)
+        const dbEndDate = new Date(endDate).toISOString().slice(0, 19).replace('T', ' ');
+        params.push(dbEndDate);
       }
       
       if (conditions.length > 0) {
@@ -74,7 +68,7 @@ export async function GET(request: NextRequest) {
 
     query += ' ORDER BY created_at DESC';
 
-    const [orders]: any = await connection.execute(query, params);
+    const orders: any = await db.query(query, params);
 
     // Map snake_case to camelCase
     const mappedOrders = orders.map(mapProductionOrderResponse);
@@ -82,7 +76,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: mappedOrders,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch production orders error:', error);
@@ -90,13 +84,10 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch production orders',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -123,17 +114,11 @@ export async function POST(request: NextRequest) {
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Generate production order ID if not provided
-    const [existing]: any = await connection.execute('SELECT COUNT(*) as count FROM production_orders');
+    const existing: any = await db.query('SELECT COUNT(*) as count FROM production_orders');
     const count = existing[0]?.count || 0;
     const productionOrderId = body.productionOrderId || `PO-${String(count + 1).padStart(3, '0')}`;
 
@@ -154,7 +139,7 @@ export async function POST(request: NextRequest) {
     const operatorName = body.operatorName !== undefined ? (body.operatorName || null) : null;
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
 
-    await connection.execute(
+    await db.query(
       `INSERT INTO production_orders (
         production_order_id, sales_order_id, product_code, planned_qty, produced_qty,
         good_count, reject_count, start_date, end_date, tact_time,
@@ -180,7 +165,7 @@ export async function POST(request: NextRequest) {
       ]
     );
 
-    const [newOrder]: any = await connection.execute(
+    const newOrder: any = await db.query(
       'SELECT * FROM production_orders WHERE production_order_id = ?',
       [productionOrderId]
     );
@@ -190,15 +175,18 @@ export async function POST(request: NextRequest) {
     // Auto-generate Material Orders based on BOM
     const materialOrdersCreated = [];
     try {
-      // Get BOM for this product (active recipes only)
-      const [bomItems]: any = await connection.execute(
+      // Get BOM for this product (active recipes only) - database-specific date and boolean
+      const dateFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURDATE()';
+      const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+      
+      const bomItems: any = await db.query(
         `SELECT bom.material_code, bom.quantity_per_unit, bom.component_description,
                 inv.material_description, inv.unit_of_measure, inv.available_qty
          FROM bom
          LEFT JOIN inventory inv ON bom.material_code = inv.material_code
-         WHERE bom.product_code = ? AND bom.is_active = TRUE
-         AND (bom.effective_date IS NULL OR bom.effective_date <= CURDATE())
-         AND (bom.expiry_date IS NULL OR bom.expiry_date >= CURDATE())`,
+         WHERE bom.product_code = ? AND bom.is_active = ${booleanValue}
+         AND (bom.effective_date IS NULL OR bom.effective_date <= ${dateFunction})
+         AND (bom.expiry_date IS NULL OR bom.expiry_date >= ${dateFunction})`,
         [body.productCode]
       );
 
@@ -210,7 +198,10 @@ export async function POST(request: NextRequest) {
         // Generate material order ID
         const materialOrderId = `MO-${productionOrderId}-${bomItem.material_code}`;
 
-        await connection.execute(
+        // Handle boolean for database type
+        const shortageValue = dbType === 'mssql' ? (shortageFlag ? 1 : 0) : shortageFlag;
+
+        await db.query(
           `INSERT INTO material_orders (
             material_order_id, production_order_id, material_code,
             material_name, material_description, unit_of_measure,
@@ -225,7 +216,7 @@ export async function POST(request: NextRequest) {
             bomItem.unit_of_measure || 'pcs',
             quantityRequired,
             0,
-            shortageFlag,
+            shortageValue,
             shortageFlag ? 'shortage' : 'draft',
             body.createdBy || user.email,
           ]
@@ -267,7 +258,5 @@ export async function POST(request: NextRequest) {
       { success: false, message: error.message || 'Failed to create production order' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }

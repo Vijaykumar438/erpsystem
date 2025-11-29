@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapMaterialOrderResponse } from '@/lib/utils/data-mapper';
-import mysql from 'mysql2/promise';
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -35,17 +35,11 @@ export async function PUT(
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Get current material order to check if we need to deduct inventory
-    const [current]: any = await connection.execute(
+    const current: any = await db.query(
       'SELECT material_code, quantity_issued, status FROM material_orders WHERE material_order_id = ?',
       [params.id]
     );
@@ -66,7 +60,7 @@ export async function PUT(
     if (qtyDifference > 0 && (body.status === 'issued' || currentOrder.status !== 'issued')) {
       try {
         // Get current inventory to recalculate low_stock_flag
-        const [inventoryData]: any = await connection.execute(
+        const inventoryData: any = await db.query(
           'SELECT available_qty, reorder_level, max_stock_level FROM inventory WHERE material_code = ?',
           [currentOrder.material_code]
         );
@@ -80,23 +74,28 @@ export async function PUT(
           const shortageQty = newAvailableQty < reorderLevel ? (reorderLevel - newAvailableQty) : 0;
           const suggestedOrderQty = maxStockLevel ? (maxStockLevel - newAvailableQty) : null;
 
-          await connection.execute(
+          // Handle boolean and timestamp for database type
+          const lowStockValue = dbType === 'mssql' ? (lowStockFlag ? 1 : 0) : lowStockFlag;
+          const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+
+          await db.query(
             `UPDATE inventory 
              SET available_qty = ?, 
                  low_stock_flag = ?,
                  shortage_qty = ?,
                  suggested_order_qty = ?,
-                 last_updated = CURRENT_TIMESTAMP,
+                 last_updated = ${timestampFunction},
                  updated_by = ?
              WHERE material_code = ?`,
-            [newAvailableQty, lowStockFlag, shortageQty, suggestedOrderQty, user.email, currentOrder.material_code]
+            [newAvailableQty, lowStockValue, shortageQty, suggestedOrderQty, user.email, currentOrder.material_code]
           );
         } else {
           // Fallback: just deduct if inventory record doesn't exist
-          await connection.execute(
+          const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+          await db.query(
             `UPDATE inventory 
              SET available_qty = available_qty - ?, 
-                 last_updated = CURRENT_TIMESTAMP,
+                 last_updated = ${timestampFunction},
                  updated_by = ?
              WHERE material_code = ?`,
             [qtyDifference, user.email, currentOrder.material_code]
@@ -111,7 +110,7 @@ export async function PUT(
     // Check for shortage after update
     let shortageFlag = currentOrder.shortage_flag || false;
     if (body.quantityRequired) {
-      const [inventory]: any = await connection.execute(
+      const inventory: any = await db.query(
         'SELECT available_qty FROM inventory WHERE material_code = ?',
         [currentOrder.material_code]
       );
@@ -128,32 +127,36 @@ export async function PUT(
       : (body.status === 'issued' ? user.email : null);
     const status = body.status !== undefined ? (body.status || currentOrder.status) : currentOrder.status;
 
-    const [result]: any = await connection.execute(
+    // Handle boolean and timestamp for database type
+    const shortageValue = dbType === 'mssql' ? (shortageFlag ? 1 : 0) : shortageFlag;
+    const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+
+    await db.query(
       `UPDATE material_orders SET 
         quantity_issued = ?, issue_date = ?, issued_by = ?,
-        shortage_flag = ?, status = ?, last_updated = CURRENT_TIMESTAMP
+        shortage_flag = ?, status = ?, last_updated = ${timestampFunction}
        WHERE material_order_id = ?`,
       [
         newIssuedQty,
         issueDate,
         issuedBy,
-        shortageFlag,
+        shortageValue,
         status,
         params.id,
       ]
     );
 
-    if (result.affectedRows === 0) {
+    const updated: any = await db.query(
+      'SELECT * FROM material_orders WHERE material_order_id = ?',
+      [params.id]
+    );
+
+    if (!updated || updated.length === 0) {
       return NextResponse.json(
         { success: false, message: 'Material order not found' },
         { status: 404 }
       );
     }
-
-    const [updated]: any = await connection.execute(
-      'SELECT * FROM material_orders WHERE material_order_id = ?',
-      [params.id]
-    );
 
     return NextResponse.json({
       success: true,
@@ -166,7 +169,5 @@ export async function PUT(
       { success: false, message: error.message || 'Failed to update material order' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }

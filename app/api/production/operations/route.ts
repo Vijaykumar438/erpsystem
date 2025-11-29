@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapOperationResponse } from '@/lib/utils/data-mapper';
-import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -32,14 +32,8 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     const productionOrderId = request.nextUrl.searchParams.get('productionOrderId');
     let query = 'SELECT * FROM operations ORDER BY created_at DESC';
@@ -50,7 +44,7 @@ export async function GET(request: NextRequest) {
       params = [productionOrderId];
     }
 
-    const [operations]: any = await connection.execute(query, params);
+    const operations: any = await db.query(query, params);
 
     // Map snake_case to camelCase
     const mappedOperations = operations.map(mapOperationResponse);
@@ -58,7 +52,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: mappedOperations,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch operations error:', error);
@@ -66,13 +60,10 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch operations',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -101,17 +92,10 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     // Generate operation ID if not provided
-    const [existing]: any = await connection.execute('SELECT COUNT(*) as count FROM operations');
+    const existing: any = await db.query('SELECT COUNT(*) as count FROM operations');
     const count = existing[0]?.count || 0;
     const operationId = body.operationId || `OP-${String(count + 1).padStart(3, '0')}`;
 
@@ -126,7 +110,7 @@ export async function POST(request: NextRequest) {
     const status = body.status !== undefined ? (body.status || null) : null;
     const downtimeMinutes = body.downtimeMinutes !== undefined ? (body.downtimeMinutes || null) : null;
 
-    await connection.execute(
+    await db.query(
       `INSERT INTO operations (
         operation_id, production_order_id, operator_name,
         start_time, end_time, planned_cycle_time, actual_cycle_time,
@@ -145,7 +129,7 @@ export async function POST(request: NextRequest) {
       ]
     );
 
-    const [newOperation]: any = await connection.execute(
+    const newOperation: any = await db.query(
       'SELECT * FROM operations WHERE operation_id = ?',
       [operationId]
     );
@@ -161,8 +145,6 @@ export async function POST(request: NextRequest) {
       { success: false, message: error.message || 'Failed to create operation' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
