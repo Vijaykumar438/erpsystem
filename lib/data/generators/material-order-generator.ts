@@ -7,7 +7,7 @@ import { BaseGenerator } from './base-generator';
 export class MaterialOrderGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get production orders
-    const [productionOrders]: any = await this.connection.execute(
+    const [productionOrders]: any = await this.executeQuery(
       'SELECT production_order_id, product_code, planned_qty FROM production_orders'
     );
 
@@ -36,7 +36,7 @@ export class MaterialOrderGenerator extends BaseGenerator {
       
       try {
         // Get BOM items for this product
-        const [bomItems]: any = await this.connection.execute(
+        const [bomItems]: any = await this.executeQuery(
           `SELECT bom.material_code, bom.quantity_per_unit,
                   inv.material_description, inv.unit_of_measure, inv.available_qty
            FROM bom
@@ -58,7 +58,7 @@ export class MaterialOrderGenerator extends BaseGenerator {
             status = 'shortage';
           } else {
             // Check production order status
-            const [poStatus]: any = await this.connection.execute(
+            const [poStatus]: any = await this.executeQuery(
               'SELECT status FROM production_orders WHERE production_order_id = ?',
               [po.production_order_id]
             );
@@ -73,13 +73,13 @@ export class MaterialOrderGenerator extends BaseGenerator {
           const issuedBy = status === 'issued' ? await this.getRandomUserEmail() : null;
 
           // Check if material order exists
-          const [existing]: any = await this.connection.execute(
+          const [existing]: any = await this.executeQuery(
             'SELECT * FROM material_orders WHERE material_order_id = ?',
             [materialOrderId]
           );
 
           if (existing.length === 0) {
-            await this.connection.execute(
+            await this.executeQuery(
               `INSERT INTO material_orders (
                 material_order_id, production_order_id, material_code,
                 material_name, material_description, unit_of_measure,

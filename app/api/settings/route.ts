@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
-import mysql from 'mysql2/promise';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -31,21 +31,24 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Check if user_settings table exists, if not return defaults
-    const [tables]: any = await connection.execute(
-      `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
-       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'user_settings'`,
-      [config.dbName]
-    );
+    let tables: any[];
+    if (dbType === 'mssql') {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
+         WHERE TABLE_CATALOG = ? AND TABLE_NAME = 'user_settings'`,
+        [config.dbName]
+      );
+    } else {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
+         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'user_settings'`,
+        [config.dbName]
+      );
+    }
 
     if (tables.length === 0) {
       // Table doesn't exist, return defaults
@@ -65,7 +68,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Get user settings
-    const [rows]: any = await connection.execute(
+    const rows: any = await db.query(
       'SELECT * FROM user_settings WHERE user_email = ?',
       [user.email]
     );
@@ -107,13 +110,10 @@ export async function GET(request: NextRequest) {
       { success: false, message: error.message || 'Failed to get settings' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -140,51 +140,81 @@ export async function POST(request: NextRequest) {
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Check if user_settings table exists, create if not
-    const [tables]: any = await connection.execute(
-      `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
-       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'user_settings'`,
-      [config.dbName]
-    );
+    let tables: any[];
+    if (dbType === 'mssql') {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
+         WHERE TABLE_CATALOG = ? AND TABLE_NAME = 'user_settings'`,
+        [config.dbName]
+      );
+    } else {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
+         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'user_settings'`,
+        [config.dbName]
+      );
+    }
 
     if (tables.length === 0) {
-      // Create user_settings table
-      await connection.execute(`
-        CREATE TABLE user_settings (
-          id INT AUTO_INCREMENT PRIMARY KEY,
-          user_email VARCHAR(150) NOT NULL UNIQUE,
-          company_name VARCHAR(100),
-          timezone VARCHAR(50) DEFAULT 'Asia/Kolkata',
-          date_format VARCHAR(20) DEFAULT 'DD/MM/YYYY',
-          currency VARCHAR(10) DEFAULT 'INR',
-          notifications BOOLEAN DEFAULT TRUE,
-          email_notifications BOOLEAN DEFAULT TRUE,
-          low_stock_alerts BOOLEAN DEFAULT TRUE,
-          production_alerts BOOLEAN DEFAULT TRUE,
-          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-        )
-      `);
+      // Create user_settings table (database-specific DDL)
+      if (dbType === 'mssql') {
+        await db.query(`
+          CREATE TABLE user_settings (
+            id INT IDENTITY(1,1) PRIMARY KEY,
+            user_email NVARCHAR(150) NOT NULL UNIQUE,
+            company_name NVARCHAR(100),
+            timezone NVARCHAR(50) DEFAULT 'Asia/Kolkata',
+            date_format NVARCHAR(20) DEFAULT 'DD/MM/YYYY',
+            currency NVARCHAR(10) DEFAULT 'INR',
+            notifications BIT DEFAULT 1,
+            email_notifications BIT DEFAULT 1,
+            low_stock_alerts BIT DEFAULT 1,
+            production_alerts BIT DEFAULT 1,
+            created_at DATETIME2 DEFAULT GETDATE(),
+            updated_at DATETIME2 DEFAULT GETDATE()
+          )
+        `);
+      } else {
+        await db.query(`
+          CREATE TABLE user_settings (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_email VARCHAR(150) NOT NULL UNIQUE,
+            company_name VARCHAR(100),
+            timezone VARCHAR(50) DEFAULT 'Asia/Kolkata',
+            date_format VARCHAR(20) DEFAULT 'DD/MM/YYYY',
+            currency VARCHAR(10) DEFAULT 'INR',
+            notifications BOOLEAN DEFAULT TRUE,
+            email_notifications BOOLEAN DEFAULT TRUE,
+            low_stock_alerts BOOLEAN DEFAULT TRUE,
+            production_alerts BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+          )
+        `);
+      }
     }
 
     // Check if settings exist for this user
-    const [existing]: any = await connection.execute(
+    const existing: any = await db.query(
       'SELECT id FROM user_settings WHERE user_email = ?',
       [user.email]
     );
 
+    const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+    const booleanValues = {
+      notifications: body.notifications === true || body.notifications === 1 ? (dbType === 'mssql' ? 1 : 1) : 0,
+      emailNotifications: body.emailNotifications === true || body.emailNotifications === 1 ? (dbType === 'mssql' ? 1 : 1) : 0,
+      lowStockAlerts: body.lowStockAlerts === true || body.lowStockAlerts === 1 ? (dbType === 'mssql' ? 1 : 1) : 0,
+      productionAlerts: body.productionAlerts === true || body.productionAlerts === 1 ? (dbType === 'mssql' ? 1 : 1) : 0,
+    };
+
     if (existing.length > 0) {
       // Update existing settings
-      await connection.execute(
+      await db.query(
         `UPDATE user_settings SET
           company_name = ?,
           timezone = ?,
@@ -194,23 +224,23 @@ export async function POST(request: NextRequest) {
           email_notifications = ?,
           low_stock_alerts = ?,
           production_alerts = ?,
-          updated_at = CURRENT_TIMESTAMP
+          updated_at = ${timestampFunction}
          WHERE user_email = ?`,
         [
           body.companyName || null,
           body.timezone || 'Asia/Kolkata',
           body.dateFormat || 'DD/MM/YYYY',
           body.currency || 'INR',
-          body.notifications === true || body.notifications === 1 ? 1 : 0,
-          body.emailNotifications === true || body.emailNotifications === 1 ? 1 : 0,
-          body.lowStockAlerts === true || body.lowStockAlerts === 1 ? 1 : 0,
-          body.productionAlerts === true || body.productionAlerts === 1 ? 1 : 0,
+          booleanValues.notifications,
+          booleanValues.emailNotifications,
+          booleanValues.lowStockAlerts,
+          booleanValues.productionAlerts,
           user.email,
         ]
       );
     } else {
       // Insert new settings
-      await connection.execute(
+      await db.query(
         `INSERT INTO user_settings (
           user_email, company_name, timezone, date_format, currency,
           notifications, email_notifications, low_stock_alerts, production_alerts
@@ -221,10 +251,10 @@ export async function POST(request: NextRequest) {
           body.timezone || 'Asia/Kolkata',
           body.dateFormat || 'DD/MM/YYYY',
           body.currency || 'INR',
-          body.notifications === true || body.notifications === 1 ? 1 : 0,
-          body.emailNotifications === true || body.emailNotifications === 1 ? 1 : 0,
-          body.lowStockAlerts === true || body.lowStockAlerts === 1 ? 1 : 0,
-          body.productionAlerts === true || body.productionAlerts === 1 ? 1 : 0,
+          booleanValues.notifications,
+          booleanValues.emailNotifications,
+          booleanValues.lowStockAlerts,
+          booleanValues.productionAlerts,
         ]
       );
     }
@@ -239,8 +269,6 @@ export async function POST(request: NextRequest) {
       { success: false, message: error.message || 'Failed to save settings' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

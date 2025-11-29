@@ -5,7 +5,7 @@ import { saasDb } from '@/lib/db/saas-db';
 import { TenantDataGenerator } from '@/lib/data/generators/tenant-data-generator';
 import { getProgress, setProgress } from '@/lib/utils/populate-progress-store';
 import { STAGES, getStageDescription } from '@/lib/utils/populate-stages';
-import mysql from 'mysql2/promise';
+import { getTenantDb } from '@/lib/db/tenant-db';
 
 const STAGES_LIST = STAGES;
 
@@ -88,6 +88,9 @@ export async function GET(request: NextRequest) {
 // POST: Execute a single stage
 export async function POST(request: NextRequest) {
   let connection;
+  let tenantId: string | undefined;
+  let stageId: string | undefined;
+  
   try {
     const user = authenticate(request);
     if (!user) {
@@ -102,7 +105,9 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { tenantId, stageId, clearExisting = false, resumeFromStage, months: monthsParam } = body;
+    tenantId = body.tenantId;
+    stageId = body.stageId;
+    const { clearExisting = false, resumeFromStage, months: monthsParam } = body;
     
     // Parse and validate months parameter
     let months = 6; // Default to 6 months
@@ -125,6 +130,10 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
+    // TypeScript: At this point, tenantId and stageId are guaranteed to be strings
+    const validatedTenantId = tenantId as string;
+    const validatedStageId = stageId as string;
+
     if (!process.env.POSTGRES_URL) {
       return NextResponse.json({
         success: false,
@@ -133,7 +142,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify tenant exists
-    const tenant = await saasDb.getTenant(tenantId);
+    const tenant = await saasDb.getTenant(validatedTenantId);
     if (!tenant) {
       return NextResponse.json({
         success: false,
@@ -142,24 +151,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Get tenant database config
-    const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000, // 30 seconds for connection
-      // Note: No query timeout - queries can run for hours if needed
-      // MySQL default timeout is 28800 seconds (8 hours), which is sufficient
-    });
+    const config = await getTenantDbConfig(validatedTenantId);
+    connection = await getTenantDb(config);
 
     // Create progress callback to update progress store in real-time
     const progressCallback = (stageId: string, progress: any) => {
-      const currentProgress = getProgress(tenantId, stageId);
+      const currentProgress = getProgress(validatedTenantId, stageId);
       if (currentProgress) {
         // Preserve status and other important fields when updating progress
-        setProgress(tenantId, stageId, {
+        setProgress(validatedTenantId, stageId, {
           ...currentProgress,
           // Only update these fields if they're provided in progress
           currentOperation: progress.currentOperation ?? currentProgress.currentOperation,
@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
         });
       } else {
         // If progress doesn't exist, initialize it
-        setProgress(tenantId, stageId, {
+        setProgress(validatedTenantId, stageId, {
           stageId,
           status: 'in_progress',
           startTime: new Date().toISOString(),
@@ -186,14 +186,14 @@ export async function POST(request: NextRequest) {
     };
 
     // Initialize generator with months parameter and progress callback
-    const generator = new TenantDataGenerator(connection, tenantId, months, progressCallback);
+    const generator = new TenantDataGenerator(connection, validatedTenantId, months, progressCallback);
     
     // Ensure progress is initialized before execution
     // This prevents completed stages from showing as pending
-    const existingProgress = getProgress(tenantId, stageId);
+    const existingProgress = getProgress(validatedTenantId, validatedStageId);
     if (!existingProgress || existingProgress.status === 'pending') {
-      setProgress(tenantId, stageId, {
-        stageId,
+      setProgress(validatedTenantId, validatedStageId, {
+        stageId: validatedStageId,
         status: 'in_progress',
         startTime: new Date().toISOString(),
       });
@@ -206,11 +206,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Execute specific stage
-    const stage = STAGES_LIST.find(s => s.id === stageId);
+    const stage = STAGES_LIST.find(s => s.id === validatedStageId);
     if (!stage) {
       return NextResponse.json({
         success: false,
-        message: `Invalid stage ID: ${stageId}`,
+        message: `Invalid stage ID: ${validatedStageId}`,
       }, { status: 400 });
     }
 
@@ -218,25 +218,25 @@ export async function POST(request: NextRequest) {
 
     try {
       // Check if stage is already in progress (prevent concurrent execution)
-      const existingProgress = getProgress(tenantId, stageId);
+      const existingProgress = getProgress(validatedTenantId, validatedStageId);
       if (existingProgress?.status === 'in_progress') {
         return NextResponse.json({
           success: false,
-          stageId,
+          stageId: validatedStageId,
           stageName: stage.name,
           message: `Stage ${stage.name} is already in progress`,
         }, { status: 409 }); // 409 Conflict
       }
 
       // Update progress to in_progress
-      setProgress(tenantId, stageId, {
-        stageId,
+      setProgress(validatedTenantId, validatedStageId, {
+        stageId: validatedStageId,
         status: 'in_progress',
         startTime: new Date().toISOString(),
       });
 
       // Execute stage based on stageId
-      switch (stageId) {
+      switch (validatedStageId) {
         case 'users':
           result.users = await generator.generators.users.generate();
           break;
@@ -284,13 +284,13 @@ export async function POST(request: NextRequest) {
           result.sops = await generator.generators.sops.generate();
           break;
         default:
-          throw new Error(`Unknown stage: ${stageId}`);
+          throw new Error(`Unknown stage: ${validatedStageId}`);
       }
 
       // Update progress to completed - preserve real-time progress fields
-      const currentProgress = getProgress(tenantId, stageId);
-      setProgress(tenantId, stageId, {
-        stageId,
+      const currentProgress = getProgress(validatedTenantId, validatedStageId);
+      setProgress(validatedTenantId, validatedStageId, {
+        stageId: validatedStageId,
         status: 'completed',
         startTime: currentProgress?.startTime || new Date().toISOString(),
         endTime: new Date().toISOString(),
@@ -304,25 +304,26 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        stageId,
+        stageId: validatedStageId,
         stageName: stage.name,
         message: `${stage.name} generated successfully`,
         result,
       });
     } catch (error: any) {
-      // Update progress to failed
-      const currentProgress = getProgress(tenantId, stageId);
-      setProgress(tenantId, stageId, {
-        stageId,
+      // Update progress to failed - CRITICAL: Always update status even on error
+      const currentProgress = getProgress(validatedTenantId, validatedStageId);
+      setProgress(validatedTenantId, validatedStageId, {
+        stageId: validatedStageId,
         status: 'failed',
         startTime: currentProgress?.startTime || new Date().toISOString(),
         endTime: new Date().toISOString(),
         error: error.message || 'Stage execution failed',
       });
 
+      console.error(`Stage ${validatedStageId} failed:`, error);
       return NextResponse.json({
         success: false,
-        stageId,
+        stageId: validatedStageId,
         stageName: stage.name,
         message: error.message || `Failed to generate ${stage.name}`,
         error: process.env.NODE_ENV === 'development' ? error.stack : undefined,
@@ -330,13 +331,31 @@ export async function POST(request: NextRequest) {
     }
   } catch (error: any) {
     console.error('Populate tenant data staged error:', error);
+    
+    // CRITICAL: If we have a stageId and tenantId, mark it as failed to prevent stuck "in_progress" status
+    if (tenantId && stageId) {
+      try {
+        const currentProgress = getProgress(tenantId, stageId);
+        setProgress(tenantId, stageId, {
+          stageId,
+          status: 'failed',
+          startTime: currentProgress?.startTime || new Date().toISOString(),
+          endTime: new Date().toISOString(),
+          error: error.message || 'Failed to populate tenant data',
+        });
+        console.log(`✅ Marked stage ${stageId} as failed to prevent stuck status`);
+      } catch (progressError) {
+        console.error('Failed to update progress status:', progressError);
+      }
+    }
+    
     return NextResponse.json({
       success: false,
       message: error.message || 'Failed to populate tenant data',
       error: process.env.NODE_ENV === 'development' ? error.stack : undefined,
     }, { status: 500 });
   } finally {
-    if (connection) await connection.end();
+    // Connection pooling handles cleanup automatically
   }
 }
 

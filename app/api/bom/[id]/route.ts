@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
-import mysql from 'mysql2/promise';
+import { getTenantDb } from '@/lib/db/tenant-db';
 
 export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -34,23 +33,22 @@ export async function DELETE(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
-    const [result]: any = await connection.execute(
+    await db.query(
       'DELETE FROM bom WHERE bom_id = ?',
       [params.id]
     );
 
-    if (result.affectedRows === 0) {
+    // Verify deletion by checking if record still exists
+    const check: any = await db.query(
+      'SELECT bom_id FROM bom WHERE bom_id = ?',
+      [params.id]
+    );
+
+    if (check && check.length > 0) {
       return NextResponse.json(
-        { success: false, message: 'BOM item not found' },
+        { success: false, message: 'BOM item not found or could not be deleted' },
         { status: 404 }
       );
     }
@@ -65,8 +63,6 @@ export async function DELETE(
       { success: false, message: error.message || 'Failed to delete BOM item' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

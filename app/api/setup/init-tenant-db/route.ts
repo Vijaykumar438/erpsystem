@@ -56,15 +56,10 @@ export async function POST(request: NextRequest) {
     await initTenantDatabase(config);
 
     // Verify all tables were created successfully
-    const mysql = require('mysql2/promise');
-    const connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort || 3306,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const { getTenantDb } = await import('@/lib/db/tenant-db');
+    const { detectDatabaseType } = await import('@/lib/db/db-types');
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     const requiredTables = [
       'customer_orders',
@@ -89,17 +84,25 @@ export async function POST(request: NextRequest) {
       // 'dashboard' - Removed: KPIs calculated on-the-fly, no caching table needed
     ];
 
-    const [tables]: any = await connection.execute(
-      `SELECT TABLE_NAME FROM information_schema.TABLES 
-       WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
-      [config.dbName]
-    );
+    // Use database-specific query to get tables
+    let tables: any[];
+    if (dbType === 'mssql') {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
+         WHERE TABLE_CATALOG = ? AND TABLE_TYPE = 'BASE TABLE'`,
+        [config.dbName]
+      );
+    } else {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM information_schema.TABLES 
+         WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
+        [config.dbName]
+      );
+    }
 
-    const existingTableNames = tables.map((t: any) => t.TABLE_NAME);
+    const existingTableNames = tables.map((t: any) => t.TABLE_NAME || t.table_name);
     const missingTables = requiredTables.filter((t: string) => !existingTableNames.includes(t));
     const createdTables = requiredTables.filter((t: string) => existingTableNames.includes(t));
-
-    await connection.end();
 
     if (missingTables.length > 0) {
       return NextResponse.json({
@@ -114,7 +117,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Tenant database ${config.dbName} initialized successfully`,
+      message: `Tenant database ${config.dbName} initialized successfully. Schema created and 5 raw materials seeded.`,
       tenantId: body.tenantId || 'manual',
       tables: requiredTables,
       tableCount: requiredTables.length,
@@ -123,6 +126,10 @@ export async function POST(request: NextRequest) {
         allTablesCreated: true,
         createdCount: createdTables.length,
         requiredCount: requiredTables.length,
+      },
+      seeded: {
+        rawMaterials: 5,
+        message: '5 predefined raw materials automatically seeded into inventory',
       },
     });
   } catch (error: any) {

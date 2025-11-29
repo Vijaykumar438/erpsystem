@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
-import mysql from 'mysql2/promise';
 
 // Test BottleID Generation
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -34,14 +33,7 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     const { productionOrderId, quantity = 10 } = body;
 
@@ -53,7 +45,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Get Production Order
-    const [productionOrders]: any = await connection.execute(
+    const productionOrders: any = await db.query(
       'SELECT * FROM production_orders WHERE production_order_id = ?',
       [productionOrderId]
     );
@@ -68,7 +60,7 @@ export async function POST(request: NextRequest) {
     const productionOrder = productionOrders[0];
 
     // Get Material Orders for this Production Order
-    const [materialOrders]: any = await connection.execute(
+    const materialOrders: any = await db.query(
       'SELECT material_order_id FROM material_orders WHERE production_order_id = ?',
       [productionOrderId]
     );
@@ -87,7 +79,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check existing traceability records
-    const [existingRecords]: any = await connection.execute(
+    const existingRecords: any = await db.query(
       'SELECT bottle_id FROM bottle_traceability WHERE production_order_id = ?',
       [productionOrderId]
     );
@@ -143,8 +135,6 @@ export async function POST(request: NextRequest) {
       message: error.message || 'Failed to test BottleID generation',
       error: error.code,
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

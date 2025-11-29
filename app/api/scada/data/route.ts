@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapSCADADataResponse } from '@/lib/utils/data-mapper';
-import mysql from 'mysql2/promise';
 
 // SCADA Data API - Read-only for ERP
 // Note: SCADA system writes directly to database, ERP only reads
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -34,14 +34,8 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Get filter parameters
     const productionOrderId = request.nextUrl.searchParams.get('productionOrderId');
@@ -79,9 +73,11 @@ export async function GET(request: NextRequest) {
       params.push(endTime);
     }
 
-    query += ' ORDER BY timestamp DESC LIMIT 1000'; // Limit to prevent huge responses
+    // Translate LIMIT for SQL Server
+    const { translateQuery } = await import('@/lib/db/query-translator');
+    query = translateQuery(query + ' ORDER BY timestamp DESC LIMIT 1000', dbType);
 
-    const [scadaData]: any = await connection.execute(query, params);
+    const scadaData: any = await db.query(query, params);
 
     // Map snake_case to camelCase
     const mappedData = scadaData.map(mapSCADADataResponse);
@@ -90,7 +86,7 @@ export async function GET(request: NextRequest) {
       success: true,
       data: mappedData,
       count: mappedData.length,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch SCADA data error:', error);
@@ -98,8 +94,6 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch SCADA data',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

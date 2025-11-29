@@ -1,28 +1,35 @@
 // Tenant-Level Database Connector
-// Connects to tenant-specific MySQL/PostgreSQL databases
+// Connects to tenant-specific MySQL and SQL Server databases
 
 import mysql from 'mysql2/promise';
+import sql from 'mssql';
+import { TenantConfig, detectDatabaseType, getDefaultPort, DatabaseType } from './db-types';
+import { RAW_MATERIALS } from '@/lib/utils/raw-materials';
 
-interface TenantConfig {
-  dbHost: string;
-  dbName: string;
-  dbUsername: string;
-  dbPassword: string;
-  dbPort?: number;
+// Connection pool cache for MySQL
+const mysqlPools: Record<string, mysql.Pool> = {};
+
+// Connection pool cache for SQL Server
+const mssqlPools: Record<string, sql.ConnectionPool> = {};
+
+// Unified database connection interface
+export interface DatabaseConnection {
+  execute: (query: string, params?: any[]) => Promise<[any[], any]>;
+  query: (query: string, params?: any[]) => Promise<any>;
+  end?: () => Promise<void>;
+  dbType: DatabaseType; // Expose database type for query translation
 }
 
-// Connection pool cache
-const connectionPools: Record<string, mysql.Pool> = {};
-
-export function getTenantDb(config: TenantConfig) {
+/**
+ * Get MySQL connection pool
+ */
+function getMySQLPool(config: TenantConfig): mysql.Pool {
   const poolKey = `${config.dbHost}:${config.dbPort || 3306}:${config.dbName}`;
 
-  // Reuse existing pool if available
-  if (connectionPools[poolKey]) {
-    return connectionPools[poolKey];
+  if (mysqlPools[poolKey]) {
+    return mysqlPools[poolKey];
   }
 
-  // Create new connection pool
   const pool = mysql.createPool({
     host: config.dbHost,
     port: config.dbPort || 3306,
@@ -32,374 +39,194 @@ export function getTenantDb(config: TenantConfig) {
     waitForConnections: true,
     connectionLimit: 5,
     queueLimit: 0,
-    connectTimeout: 20000, // 20 seconds
+    connectTimeout: 20000,
     enableKeepAlive: true,
     keepAliveInitialDelay: 0,
   });
 
-  connectionPools[poolKey] = pool;
+  mysqlPools[poolKey] = pool;
   return pool;
+}
+
+/**
+ * Get SQL Server connection pool
+ */
+async function getMSSQLPool(config: TenantConfig): Promise<sql.ConnectionPool> {
+  const poolKey = `${config.dbHost}:${config.dbPort || 1433}:${config.dbName}`;
+
+  if (mssqlPools[poolKey]) {
+    return mssqlPools[poolKey];
+  }
+
+  const pool = new sql.ConnectionPool({
+    server: config.dbHost,
+    port: config.dbPort || 1433,
+    database: config.dbName,
+    user: config.dbUsername,
+    password: config.dbPassword,
+    options: {
+      encrypt: true, // Use encryption
+      trustServerCertificate: true, // For local/dev environments
+      enableArithAbort: true,
+      connectTimeout: 20000,
+    },
+    pool: {
+      max: 5,
+      min: 0,
+      idleTimeoutMillis: 30000,
+    },
+  });
+
+  await pool.connect();
+  mssqlPools[poolKey] = pool;
+  return pool;
+}
+
+/**
+ * Get tenant database connection (MySQL or SQL Server)
+ * Returns a unified interface for database operations
+ */
+export async function getTenantDb(config: TenantConfig): Promise<DatabaseConnection> {
+  const dbType = detectDatabaseType(config.dbPort);
+  const poolKey = `${config.dbHost}:${config.dbPort || getDefaultPort(dbType)}:${config.dbName}`;
+
+  if (dbType === 'mssql') {
+    const pool = await getMSSQLPool(config);
+    return {
+      dbType: 'mssql' as DatabaseType,
+      execute: async (query: string, params: any[] = []) => {
+        const request = pool.request();
+        // SQL Server requires named parameters (@param0, @param1, etc.)
+        // Replace ? placeholders with @paramN
+        let translatedQuery = query;
+        if (params && params.length > 0) {
+          // Replace each ? with @paramN and bind the parameter
+          params.forEach((param, index) => {
+            const paramName = `param${index}`;
+            // Replace first occurrence of ? with @paramN
+            translatedQuery = translatedQuery.replace('?', `@${paramName}`);
+            // Determine parameter type for proper binding
+            if (typeof param === 'boolean') {
+              request.input(paramName, sql.Bit, param);
+            } else if (typeof param === 'number') {
+              if (Number.isInteger(param)) {
+                request.input(paramName, sql.Int, param);
+              } else {
+                request.input(paramName, sql.Decimal(18, 2), param);
+              }
+            } else if (param instanceof Date) {
+              request.input(paramName, sql.DateTime2, param);
+            } else if (typeof param === 'string') {
+              request.input(paramName, sql.NVarChar(sql.MAX), param);
+            } else {
+              // For null or other types, let mssql infer the type
+              request.input(paramName, param);
+            }
+          });
+        }
+        const result = await request.query(translatedQuery);
+        return [result.recordset, null];
+      },
+      query: async (query: string, params: any[] = []) => {
+        const request = pool.request();
+        // SQL Server requires named parameters (@param0, @param1, etc.)
+        // Replace ? placeholders with @paramN
+        let translatedQuery = query;
+        if (params && params.length > 0) {
+          // Replace each ? with @paramN and bind the parameter
+          params.forEach((param, index) => {
+            const paramName = `param${index}`;
+            // Replace first occurrence of ? with @paramN
+            translatedQuery = translatedQuery.replace('?', `@${paramName}`);
+            // Determine parameter type for proper binding
+            if (typeof param === 'boolean') {
+              request.input(paramName, sql.Bit, param);
+            } else if (typeof param === 'number') {
+              if (Number.isInteger(param)) {
+                request.input(paramName, sql.Int, param);
+              } else {
+                request.input(paramName, sql.Decimal(18, 2), param);
+              }
+            } else if (param instanceof Date) {
+              request.input(paramName, sql.DateTime2, param);
+            } else if (typeof param === 'string') {
+              request.input(paramName, sql.NVarChar(sql.MAX), param);
+            } else {
+              // For null or other types, let mssql infer the type
+              request.input(paramName, param);
+            }
+          });
+        }
+        const result = await request.query(translatedQuery);
+        return result.recordset;
+      },
+    };
+  } else {
+    const pool = getMySQLPool(config);
+    return {
+      dbType: 'mysql' as DatabaseType,
+      execute: async (query: string, params: any[] = []) => {
+        return await pool.execute(query, params);
+      },
+      query: async (query: string, params: any[] = []) => {
+        const [rows] = await pool.execute(query, params);
+        return rows;
+      },
+    };
+  }
 }
 
 // Initialize tenant database schema
 export async function initTenantDatabase(config: TenantConfig) {
-  const db = getTenantDb(config);
+  const dbType = detectDatabaseType(config.dbPort);
+  const db = await getTenantDb(config);
 
   try {
-    // Create all tenant tables
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS customer_orders (
-        customer_order_id VARCHAR(50) PRIMARY KEY,
-        customer_name VARCHAR(100) NOT NULL,
-        order_date DATETIME NOT NULL,
-        delivery_date DATETIME NOT NULL,
-        delivery_location VARCHAR(150) NOT NULL,
-        product_code VARCHAR(50) NOT NULL,
-        quantity INT NOT NULL,
-        price DECIMAL(10,2) NOT NULL,
-        tax DECIMAL(10,2) NOT NULL,
-        total DECIMAL(10,2) NOT NULL,
-        payment_terms VARCHAR(255) NOT NULL,
-        internal_notes TEXT,
-        status VARCHAR(50) NOT NULL DEFAULT 'draft',
-        created_by VARCHAR(150) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        last_updated TIMESTAMP NULL
-      )
-    `);
+    // Import schema generators
+    const {
+      generateCustomerOrdersSchema,
+      generateSalesOrdersSchema,
+      generateProductionOrdersSchema,
+      generateInventorySchema,
+      generateBomSchema,
+      generateMaterialOrdersSchema,
+      generateQualityInspectionsSchema,
+      generateShippingSchedulesSchema,
+      generateOeeSchema,
+      generateSpcSchema,
+      generateBottleTraceabilitySchema,
+      generateMaintenanceSchema,
+      generateSopLibrarySchema,
+      generateAuditLogSchema,
+      generateDeliveryLocationsSchema,
+      generateOperationsSchema,
+      generateScadaDataSchema,
+    } = await import('./schema-generator');
 
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS sales_orders (
-        sales_order_id VARCHAR(50) PRIMARY KEY,
-        customer_order_id VARCHAR(50),
-        product_code VARCHAR(50) NOT NULL,
-        product_description VARCHAR(255),
-        quantity INT NOT NULL,
-        manufacturing_plant VARCHAR(150) NOT NULL,
-        due_date DATETIME NOT NULL,
-        transport_mode VARCHAR(50) NOT NULL,
-        priority VARCHAR(20) DEFAULT 'normal',
-        production_notes TEXT,
-        status VARCHAR(50) NOT NULL DEFAULT 'pending',
-        approved_by VARCHAR(100),
-        approval_date DATETIME,
-        created_by VARCHAR(150) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        last_updated TIMESTAMP NULL
-      )
-    `);
+    // Create all tenant tables using database-specific schemas
+    await db.execute(generateCustomerOrdersSchema(dbType));
+    await db.execute(generateSalesOrdersSchema(dbType));
+    await db.execute(generateProductionOrdersSchema(dbType));
+    await db.execute(generateInventorySchema(dbType));
+    await db.execute(generateBomSchema(dbType));
+    await db.execute(generateMaterialOrdersSchema(dbType));
+    await db.execute(generateQualityInspectionsSchema(dbType));
+    await db.execute(generateShippingSchedulesSchema(dbType));
+    await db.execute(generateOeeSchema(dbType));
+    await db.execute(generateSpcSchema(dbType));
+    await db.execute(generateBottleTraceabilitySchema(dbType));
+    await db.execute(generateMaintenanceSchema(dbType));
+    await db.execute(generateSopLibrarySchema(dbType));
+    await db.execute(generateAuditLogSchema(dbType));
+    await db.execute(generateDeliveryLocationsSchema(dbType));
+    await db.execute(generateOperationsSchema(dbType));
+    await db.execute(generateScadaDataSchema(dbType));
 
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS production_orders (
-        production_order_id VARCHAR(50) PRIMARY KEY,
-        sales_order_id VARCHAR(50),
-        product_code VARCHAR(50) NOT NULL,
-        planned_qty INT NOT NULL,
-        produced_qty INT DEFAULT 0,
-        good_count INT DEFAULT 0,
-        reject_count INT DEFAULT 0,
-        start_date DATETIME NOT NULL,
-        end_date DATETIME NOT NULL,
-        tact_time DECIMAL(6,2) NOT NULL,
-        actual_cycle_time DECIMAL(6,2),
-        priority VARCHAR(20) DEFAULT 'normal',
-        notes TEXT,
-        status VARCHAR(50) NOT NULL DEFAULT 'draft',
-        shift_id VARCHAR(50),
-        operator_name VARCHAR(100),
-        created_by VARCHAR(150) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        last_updated TIMESTAMP NULL
-      )
-    `);
+    console.log(`✅ Tenant database schema initialized (${dbType.toUpperCase()}) - ALL 18 tables created`);
 
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS inventory (
-        material_code VARCHAR(50) PRIMARY KEY,
-        material_description VARCHAR(255) NOT NULL,
-        category VARCHAR(50) NOT NULL,
-        available_qty INT NOT NULL DEFAULT 0,
-        reorder_level INT NOT NULL,
-        max_stock_level INT,
-        unit_of_measure VARCHAR(20) NOT NULL,
-        consumption_rate DECIMAL(10,2),
-        low_stock_flag BOOLEAN DEFAULT FALSE,
-        shortage_qty INT DEFAULT 0,
-        suggested_order_qty INT,
-        supplier_name VARCHAR(100),
-        lead_time_days INT,
-        cost_per_unit DECIMAL(10,2),
-        last_updated TIMESTAMP NULL,
-        updated_by VARCHAR(150)
-      )
-    `);
+    // Seed the 5 predefined raw materials automatically
+    await seedRawMaterials(db, dbType);
 
-    // Products table removed - product information is managed through BOM table
-
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS bom (
-        bom_id INT AUTO_INCREMENT PRIMARY KEY,
-        recipe_id VARCHAR(50),
-        product_code VARCHAR(50) NOT NULL,
-        product_description VARCHAR(255),
-        material_code VARCHAR(50) NOT NULL,
-        component_description VARCHAR(255),
-        quantity_per_unit INT NOT NULL,
-        effective_date DATE,
-        expiry_date DATE NULL,
-        is_active BOOLEAN DEFAULT TRUE,
-        created_by VARCHAR(100),
-        total_components INT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS material_orders (
-        material_order_id VARCHAR(50) PRIMARY KEY,
-        production_order_id VARCHAR(50),
-        material_code VARCHAR(50) NOT NULL,
-        material_name VARCHAR(255),
-        material_description VARCHAR(255),
-        unit_of_measure VARCHAR(20),
-        quantity_required INT NOT NULL,
-        quantity_issued INT DEFAULT 0,
-        shortage_flag BOOLEAN DEFAULT FALSE,
-        issue_date DATETIME,
-        issued_by VARCHAR(100),
-        status VARCHAR(50) NOT NULL DEFAULT 'draft',
-        created_by VARCHAR(150) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        last_updated TIMESTAMP NULL
-      )
-    `);
-
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS quality_inspections (
-        quality_id VARCHAR(50) PRIMARY KEY,
-        production_order_id VARCHAR(50),
-        bottle_id VARCHAR(50),
-        inspection_date DATETIME NOT NULL,
-        inspector VARCHAR(100) NOT NULL,
-        inspected_qty INT NOT NULL,
-        passed INT NOT NULL,
-        failed INT NOT NULL,
-        pass_rate DECIMAL(5,2) NOT NULL,
-        cap_tightness VARCHAR(50),
-        ball_count INT,
-        ball_color_match BOOLEAN,
-        leak_test VARCHAR(50),
-        visual_defects INT DEFAULT 0,
-        visual_defects_text VARCHAR(255),
-        dimension_issues INT DEFAULT 0,
-        weight_deviation INT DEFAULT 0,
-        cap_defects INT DEFAULT 0,
-        label_issues INT DEFAULT 0,
-        other_defects INT DEFAULT 0,
-        other_description TEXT,
-        inspection_result VARCHAR(50),
-        rejection_reason VARCHAR(255),
-        approved_for_shipping BOOLEAN DEFAULT FALSE,
-        remarks TEXT,
-        disposition VARCHAR(50) NOT NULL,
-        status VARCHAR(50) NOT NULL DEFAULT 'completed',
-        created_by VARCHAR(150) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS shipping_schedules (
-        shipping_id VARCHAR(50) PRIMARY KEY,
-        sales_order_id VARCHAR(50),
-        customer_order_id INT,
-        product_code VARCHAR(50),
-        dispatch_date DATETIME NOT NULL,
-        expected_delivery_date DATETIME,
-        vehicle_number VARCHAR(50) NOT NULL,
-        driver_name VARCHAR(100),
-        driver_contact VARCHAR(20),
-        quantity INT NOT NULL,
-        destination VARCHAR(200) NOT NULL,
-        bottle_ids_shipped TEXT,
-        shipping_notes TEXT,
-        status VARCHAR(50) NOT NULL DEFAULT 'planned',
-        created_by VARCHAR(150) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        dispatched_at DATETIME,
-        delivered_at DATETIME
-      )
-    `);
-
-    // OEE (Overall Equipment Effectiveness)
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS oee (
-        oee_id VARCHAR(50) PRIMARY KEY,
-        production_order_id VARCHAR(50),
-        shift_id VARCHAR(50),
-        calculation_date DATETIME NOT NULL,
-        planned_production_time INT NOT NULL,
-        downtime INT NOT NULL,
-        operating_time INT NOT NULL,
-        availability DECIMAL(6,2) NOT NULL,
-        ideal_cycle_time DECIMAL(6,2) NOT NULL,
-        actual_cycle_time DECIMAL(6,2) NOT NULL,
-        performance DECIMAL(6,2) NOT NULL,
-        good_units INT NOT NULL,
-        total_units INT NOT NULL,
-        quality DECIMAL(6,2) NOT NULL,
-        oee_value DECIMAL(10,2) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    // SPC (Statistical Process Control)
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS spc (
-        spc_id VARCHAR(50) PRIMARY KEY,
-        production_order_id VARCHAR(50),
-        parameter_id VARCHAR(50) NOT NULL,
-        parameter_name VARCHAR(100) NOT NULL,
-        target_value DECIMAL(10,2) NOT NULL,
-        ucl DECIMAL(10,2) NOT NULL,
-        lcl DECIMAL(10,2) NOT NULL,
-        recorded_value DECIMAL(10,2) NOT NULL,
-        out_of_control BOOLEAN DEFAULT FALSE,
-        control_chart_type VARCHAR(50),
-        status VARCHAR(50) NOT NULL,
-        measured_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        measured_by VARCHAR(150)
-      )
-    `);
-
-    // Bottle Traceability
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS bottle_traceability (
-        bottle_id VARCHAR(50) PRIMARY KEY,
-        production_order_id VARCHAR(50),
-        product_code VARCHAR(50) NOT NULL,
-        materials_used TEXT,
-        production_date DATE,
-        shift_id VARCHAR(50),
-        operator_name VARCHAR(100),
-        production_station VARCHAR(50),
-        quality_status VARCHAR(50) DEFAULT 'pending',
-        quality_inspection_id VARCHAR(50),
-        shipping_status VARCHAR(50) DEFAULT 'pending',
-        shipping_schedule_id VARCHAR(50),
-        shipment_date DATE,
-        traceability_status VARCHAR(50),
-        current_location VARCHAR(200),
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        last_updated TIMESTAMP NULL
-      )
-    `);
-
-    // Maintenance
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS maintenance (
-        maintenance_id VARCHAR(50) PRIMARY KEY,
-        equipment_id VARCHAR(50),
-        equipment_name VARCHAR(100) NOT NULL,
-        maintenance_type VARCHAR(50) NOT NULL,
-        planned_start_date DATETIME,
-        planned_end_date DATETIME,
-        actual_start_date DATETIME,
-        actual_end_date DATETIME,
-        start_date DATETIME NOT NULL,
-        end_date DATETIME NOT NULL,
-        estimated_duration INT,
-        description TEXT,
-        assigned_technician VARCHAR(100),
-        status VARCHAR(50) NOT NULL DEFAULT 'scheduled',
-        created_by VARCHAR(150) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        completed_at DATETIME
-      )
-    `);
-
-    // SOP Library
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS sop_library (
-        sop_id VARCHAR(50) PRIMARY KEY,
-        sop_code VARCHAR(50) NOT NULL UNIQUE,
-        title VARCHAR(200) NOT NULL,
-        category VARCHAR(50) NOT NULL,
-        linked_entity VARCHAR(100),
-        version VARCHAR(20) NOT NULL,
-        file_name VARCHAR(255) NOT NULL,
-        file_path VARCHAR(500) NOT NULL,
-        file_size INT,
-        description TEXT,
-        status VARCHAR(20) NOT NULL DEFAULT 'active',
-        uploaded_by VARCHAR(150) NOT NULL,
-        uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        last_updated TIMESTAMP NULL
-      )
-    `);
-
-    // Note: Users are stored in SAAS database (PostgreSQL), not in tenant database
-    // Tenant-level users table removed - all users (operators, viewers, admins) are managed in SAAS users table
-
-    // Audit Log (tenant-specific)
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS audit_log (
-        audit_id BIGINT AUTO_INCREMENT PRIMARY KEY,
-        user_email VARCHAR(150) NOT NULL,
-        action VARCHAR(100) NOT NULL,
-        entity_type VARCHAR(50) NOT NULL,
-        entity_id VARCHAR(50),
-        old_value TEXT,
-        new_value TEXT,
-        ip_address VARCHAR(50),
-        user_agent VARCHAR(500),
-        timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    // Delivery Locations (tenant-specific)
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS delivery_locations (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        location VARCHAR(200) NOT NULL UNIQUE,
-        usage_count INT DEFAULT 1,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    // Operations (Production Operations Tracking)
-    // Note: station_id removed - production flows through all 6 stations sequentially
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS operations (
-        operation_id VARCHAR(50) PRIMARY KEY,
-        production_order_id VARCHAR(50),
-        operator_name VARCHAR(100),
-        start_time DATETIME,
-        end_time DATETIME,
-        planned_cycle_time DECIMAL(6,2),
-        actual_cycle_time DECIMAL(6,2),
-        status VARCHAR(50),
-        downtime_minutes INT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    // SCADA Data (Real-time production data from SCADA system)
-    await db.execute(`
-      CREATE TABLE IF NOT EXISTS scada_data (
-        tag_name VARCHAR(100) PRIMARY KEY,
-        production_order_id VARCHAR(50),
-        station_id VARCHAR(50),
-        tag_value DECIMAL(10,3),
-        timestamp DATETIME,
-        data_type VARCHAR(50)
-      )
-    `);
-
-    // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
-    // This ensures real-time accuracy and eliminates cache invalidation complexity
-
-    console.log('✅ Tenant database schema initialized - ALL 18 tables created');
     return true;
   } catch (error) {
     console.error('Failed to initialize tenant database:', error);
@@ -407,12 +234,154 @@ export async function initTenantDatabase(config: TenantConfig) {
   }
 }
 
+/**
+ * Seed the 5 predefined raw materials into the inventory table
+ * This is called automatically when creating the database schema
+ */
+export async function seedRawMaterials(db: DatabaseConnection, dbType: DatabaseType): Promise<void> {
+  const inventory = [
+    {
+      materialCode: RAW_MATERIALS.BOTTLE.code,
+      materialDescription: RAW_MATERIALS.BOTTLE.description,
+      category: 'Raw Material',
+      availableQty: 10000,
+      reorderLevel: 2000,
+      unitOfMeasure: 'pieces',
+      supplierName: 'Bottle Suppliers Inc',
+      leadTimeDays: 7,
+      costPerUnit: 5.00,
+      maxStockLevel: 20000,
+    },
+    {
+      materialCode: RAW_MATERIALS.BALL_GREEN.code,
+      materialDescription: RAW_MATERIALS.BALL_GREEN.description,
+      category: 'Raw Material',
+      availableQty: 5000,
+      reorderLevel: 1000,
+      unitOfMeasure: 'pieces',
+      supplierName: 'Ball Manufacturers Ltd',
+      leadTimeDays: 5,
+      costPerUnit: 2.50,
+      maxStockLevel: 10000,
+    },
+    {
+      materialCode: RAW_MATERIALS.BALL_BLUE.code,
+      materialDescription: RAW_MATERIALS.BALL_BLUE.description,
+      category: 'Raw Material',
+      availableQty: 5000,
+      reorderLevel: 1000,
+      unitOfMeasure: 'pieces',
+      supplierName: 'Ball Manufacturers Ltd',
+      leadTimeDays: 5,
+      costPerUnit: 2.50,
+      maxStockLevel: 10000,
+    },
+    {
+      materialCode: RAW_MATERIALS.BALL_ORANGE.code,
+      materialDescription: RAW_MATERIALS.BALL_ORANGE.description,
+      category: 'Raw Material',
+      availableQty: 5000,
+      reorderLevel: 1000,
+      unitOfMeasure: 'pieces',
+      supplierName: 'Ball Manufacturers Ltd',
+      leadTimeDays: 5,
+      costPerUnit: 2.50,
+      maxStockLevel: 10000,
+    },
+    {
+      materialCode: RAW_MATERIALS.CAP.code,
+      materialDescription: RAW_MATERIALS.CAP.description,
+      category: 'Raw Material',
+      availableQty: 10000,
+      reorderLevel: 2000,
+      unitOfMeasure: 'pieces',
+      supplierName: 'Cap Manufacturers Ltd',
+      leadTimeDays: 5,
+      costPerUnit: 1.50,
+      maxStockLevel: 20000,
+    },
+  ];
+
+  let seededCount = 0;
+  for (const item of inventory) {
+    try {
+      // Check if material exists
+      const existing: any = await db.query(
+        'SELECT * FROM inventory WHERE material_code = ?',
+        [item.materialCode]
+      );
+
+      if (Array.isArray(existing) && existing.length === 0) {
+        // Calculate low_stock_flag and shortage_qty
+        const availableQty = item.availableQty || 0;
+        const reorderLevel = item.reorderLevel || 0;
+        const lowStockFlag = availableQty <= reorderLevel;
+        const shortageQty = availableQty < reorderLevel ? (reorderLevel - availableQty) : 0;
+        const maxStockLevel = item.maxStockLevel || (item.availableQty * 2);
+        const suggestedOrderQty = maxStockLevel - availableQty;
+
+        // Handle boolean values for SQL Server
+        const lowStockValue = dbType === 'mssql' ? (lowStockFlag ? 1 : 0) : lowStockFlag;
+
+        await db.query(
+          `INSERT INTO inventory (
+            material_code, material_description, category, available_qty,
+            reorder_level, max_stock_level, unit_of_measure, consumption_rate,
+            low_stock_flag, shortage_qty, suggested_order_qty,
+            supplier_name, lead_time_days, cost_per_unit, updated_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            item.materialCode,
+            item.materialDescription,
+            item.category,
+            availableQty,
+            reorderLevel,
+            maxStockLevel,
+            item.unitOfMeasure,
+            null, // consumption_rate
+            lowStockValue,
+            shortageQty,
+            suggestedOrderQty > 0 ? suggestedOrderQty : null,
+            item.supplierName,
+            item.leadTimeDays,
+            item.costPerUnit,
+            'system',
+          ]
+        );
+        seededCount++;
+      }
+    } catch (error: any) {
+      console.warn(`Could not seed material ${item.materialCode}:`, error.message);
+      // Continue with other materials even if one fails
+    }
+  }
+
+  if (seededCount > 0) {
+    console.log(`✅ Seeded ${seededCount} raw materials into inventory`);
+  } else {
+    console.log(`ℹ️  Raw materials already exist in inventory (skipped seeding)`);
+  }
+}
+
 // Helper to execute queries on tenant DB
 export async function queryTenantDb(config: TenantConfig, query: string, params: any[] = []) {
-  const db = getTenantDb(config);
+  const dbType = detectDatabaseType(config.dbPort);
+  const db = await getTenantDb(config);
   try {
-    const [rows] = await db.execute(query, params);
-    return rows;
+    // Translate query for SQL Server if needed
+    const { translateQuery, translateParameters } = await import('./query-translator');
+    let translatedQuery = translateQuery(query, dbType);
+    
+    // Handle parameter translation for SQL Server
+    if (dbType === 'mssql' && params && params.length > 0) {
+      const { query: paramQuery, params: translatedParams } = translateParameters(translatedQuery, params, dbType);
+      translatedQuery = paramQuery;
+      // For SQL Server, parameters are handled differently in the connection layer
+      // We'll pass them through and let the connection handle binding
+    }
+    
+    const result = await db.query(translatedQuery, params);
+    return result;
   } catch (error) {
     console.error('Query tenant DB error:', error);
     throw error;

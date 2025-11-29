@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapCustomerOrderResponse } from '@/lib/utils/data-mapper';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
-import mysql from 'mysql2/promise';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     // Verify authentication
     const user = authenticate(request);
@@ -32,17 +32,9 @@ export async function GET(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
-    const [orders]: any = await connection.execute(
+    const orders: any = await db.query(
       'SELECT * FROM customer_orders WHERE customer_order_id = ?',
       [params.id]
     );
@@ -63,8 +55,6 @@ export async function GET(
       success: false,
       message: error.message || 'Failed to fetch order',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
@@ -72,7 +62,6 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     // Verify authentication
     const user = authenticate(request);
@@ -96,18 +85,11 @@ export async function PUT(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Get current order for audit log
-    const [current]: any = await connection.execute(
+    const current: any = await db.query(
       'SELECT * FROM customer_orders WHERE customer_order_id = ?',
       [params.id]
     );
@@ -134,16 +116,18 @@ export async function PUT(
     if (body.internalNotes !== undefined) { updates.push('internal_notes = ?'); values.push(body.internalNotes); }
     if (body.status) { updates.push('status = ?'); values.push(body.status); }
     
-    updates.push('last_updated = NOW()');
+    // Use database-specific timestamp function
+    const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'NOW()';
+    updates.push(`last_updated = ${timestampFunction}`);
     values.push(params.id);
 
-    await connection.execute(
+    await db.query(
       `UPDATE customer_orders SET ${updates.join(', ')} WHERE customer_order_id = ?`,
       values
     );
 
     // Fetch updated order
-    const [updated]: any = await connection.execute(
+    const updated: any = await db.query(
       'SELECT * FROM customer_orders WHERE customer_order_id = ?',
       [params.id]
     );
@@ -171,8 +155,6 @@ export async function PUT(
       success: false,
       message: error.message || 'Failed to update order',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
@@ -180,7 +162,6 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     // Verify authentication
     const user = authenticate(request);
@@ -203,18 +184,10 @@ export async function DELETE(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     // Get current order for audit log
-    const [current]: any = await connection.execute(
+    const current: any = await db.query(
       'SELECT * FROM customer_orders WHERE customer_order_id = ?',
       [params.id]
     );
@@ -226,7 +199,7 @@ export async function DELETE(
       );
     }
 
-    await connection.execute(
+    await db.query(
       'DELETE FROM customer_orders WHERE customer_order_id = ?',
       [params.id]
     );
@@ -252,8 +225,6 @@ export async function DELETE(
       success: false,
       message: error.message || 'Failed to delete order',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

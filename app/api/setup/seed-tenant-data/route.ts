@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware';
 import { RAW_MATERIALS } from '@/lib/utils/raw-materials';
-import mysql from 'mysql2/promise';
 
 // Seed initial data for a tenant (products, inventory, etc.)
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     // Verify authentication
     const user = authenticate(request);
@@ -31,14 +31,8 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     const results = {
       inventory: 0,
@@ -124,7 +118,7 @@ export async function POST(request: NextRequest) {
     for (const item of inventory) {
       try {
         // Check if material exists
-        const [existing]: any = await connection.execute(
+        const existing: any = await db.query(
           'SELECT * FROM inventory WHERE material_code = ?',
           [item.materialCode]
         );
@@ -138,7 +132,10 @@ export async function POST(request: NextRequest) {
           const maxStockLevel = item.maxStockLevel || (item.availableQty * 2); // Default to 2x available
           const suggestedOrderQty = maxStockLevel - availableQty;
 
-          await connection.execute(
+          // Handle boolean values for SQL Server
+          const lowStockValue = dbType === 'mssql' ? (lowStockFlag ? 1 : 0) : lowStockFlag;
+
+          await db.query(
             `INSERT INTO inventory (
               material_code, material_description, category, available_qty,
               reorder_level, max_stock_level, unit_of_measure, consumption_rate,
@@ -154,7 +151,7 @@ export async function POST(request: NextRequest) {
               maxStockLevel,
               item.unitOfMeasure,
               item.consumptionRate || null,
-              lowStockFlag,
+              lowStockValue,
               shortageQty,
               suggestedOrderQty > 0 ? suggestedOrderQty : null,
               item.supplierName,
@@ -181,8 +178,6 @@ export async function POST(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to seed tenant data',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

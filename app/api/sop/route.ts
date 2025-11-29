@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapSOPResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import {
@@ -10,10 +12,8 @@ import {
   generateUniqueFileName,
   extractFileNameFromPath,
 } from '@/lib/utils/file-storage';
-import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -40,16 +40,10 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
-    const [sops]: any = await connection.execute(
+    const sops: any = await db.query(
       'SELECT * FROM sop_library ORDER BY uploaded_at DESC'
     );
 
@@ -82,7 +76,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: mappedSOPs,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch SOPs error:', error);
@@ -90,13 +84,10 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch SOPs',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   let savedFileName: string | null = null;
   
   try {
@@ -153,14 +144,7 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     // Generate unique filename to avoid conflicts
     const uniqueFileName = generateUniqueFileName(file.name);
@@ -193,7 +177,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if SOP code already exists
-    const [existing]: any = await connection.execute(
+    const existing: any = await db.query(
       'SELECT sop_id FROM sop_library WHERE sop_code = ?',
       [sopCode]
     );
@@ -216,7 +200,7 @@ export async function POST(request: NextRequest) {
     const sopId = `SOP-${tenantId}-${timestamp}-${random}`;
 
     // Store in database
-    await connection.execute(
+    await db.query(
       `INSERT INTO sop_library (
         sop_id, sop_code, title, category, linked_entity, version,
         file_name, file_path, file_size, description, status, uploaded_by
@@ -237,10 +221,14 @@ export async function POST(request: NextRequest) {
       ]
     );
 
-    const [newSOP]: any = await connection.execute(
+    // Translate LIMIT for SQL Server
+    const { translateQuery } = await import('@/lib/db/query-translator');
+    const dbType = detectDatabaseType(config.dbPort);
+    const selectQuery = translateQuery(
       'SELECT * FROM sop_library WHERE sop_code = ? ORDER BY uploaded_at DESC LIMIT 1',
-      [sopCode]
+      dbType
     );
+    const newSOP: any = await db.query(selectQuery, [sopCode]);
 
     // Log audit event
     await logAuditEvent({
@@ -276,8 +264,6 @@ export async function POST(request: NextRequest) {
       { success: false, message: error.message || 'Failed to upload SOP' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

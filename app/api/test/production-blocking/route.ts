@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
-import mysql from 'mysql2/promise';
 
 // Test Production Blocking Logic
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -34,14 +34,8 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     const { productionOrderId } = body;
 
@@ -53,7 +47,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Get Production Order
-    const [productionOrders]: any = await connection.execute(
+    const productionOrders: any = await db.query(
       'SELECT * FROM production_orders WHERE production_order_id = ?',
       [productionOrderId]
     );
@@ -68,7 +62,7 @@ export async function POST(request: NextRequest) {
     const productionOrder = productionOrders[0];
 
     // Get all Material Orders for this Production Order
-    const [materialOrders]: any = await connection.execute(
+    const materialOrders: any = await db.query(
       'SELECT * FROM material_orders WHERE production_order_id = ?',
       [productionOrderId]
     );
@@ -85,9 +79,10 @@ export async function POST(request: NextRequest) {
 
     // Check for shortages
     for (const mo of materialOrders) {
-      if (mo.shortage_flag === 1 || mo.shortage_flag === true) {
+      const shortageValue = dbType === 'mssql' ? 1 : true;
+      if (mo.shortage_flag === shortageValue || mo.shortage_flag === true) {
         // Get inventory details
-        const [inventory]: any = await connection.execute(
+        const inventory: any = await db.query(
           'SELECT * FROM inventory WHERE material_code = ?',
           [mo.material_code]
         );
@@ -129,8 +124,6 @@ export async function POST(request: NextRequest) {
       message: error.message || 'Failed to test production blocking',
       error: error.code,
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

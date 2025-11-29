@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware';
 import { initTenantDatabase } from '@/lib/db/tenant-db';
 import { REQUIRED_TABLES_SCHEMA, COLUMN_TYPE_MAPPINGS } from '@/lib/utils/required-schema';
-import mysql from 'mysql2/promise';
 
 type OperationStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'skipped';
 
@@ -20,7 +21,6 @@ interface Operation {
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -66,21 +66,24 @@ export async function POST(request: NextRequest) {
     }
 
     // Connect to tenant database
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort || 3306,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort || 3306);
 
-    // Get existing tables
-    const [tables]: any = await connection.execute(
-      `SELECT TABLE_NAME FROM information_schema.TABLES 
-       WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
-      [config.dbName]
-    );
+    // Get existing tables (database-specific query)
+    let tables: any[];
+    if (dbType === 'mssql') {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
+         WHERE TABLE_CATALOG = ? AND TABLE_TYPE = 'BASE TABLE'`,
+        [config.dbName]
+      );
+    } else {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM information_schema.TABLES 
+         WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
+        [config.dbName]
+      );
+    }
 
     const existingTableNames = tables.map((t: any) => t.TABLE_NAME.toLowerCase());
     const requiredTableNames = Object.keys(REQUIRED_TABLES_SCHEMA);
@@ -134,11 +137,20 @@ export async function POST(request: NextRequest) {
       }
 
       // Step 2: Add missing columns
-      const [allTables]: any = await connection.execute(
-        `SELECT TABLE_NAME FROM information_schema.TABLES 
-         WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
-        [config.dbName]
-      );
+      let allTables: any[];
+      if (dbType === 'mssql') {
+        allTables = await db.query(
+          `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
+           WHERE TABLE_CATALOG = ? AND TABLE_TYPE = 'BASE TABLE'`,
+          [config.dbName]
+        );
+      } else {
+        allTables = await db.query(
+          `SELECT TABLE_NAME FROM information_schema.TABLES 
+           WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
+          [config.dbName]
+        );
+      }
       const allTableNames = allTables.map((t: any) => t.TABLE_NAME.toLowerCase());
 
       for (const tableName of requiredTableNames) {
@@ -149,13 +161,23 @@ export async function POST(request: NextRequest) {
         const expectedColumns = REQUIRED_TABLES_SCHEMA[tableName];
         const typeMap = COLUMN_TYPE_MAPPINGS[tableName] || {};
 
-        // Get current columns
-        const [columns]: any = await connection.execute(
-          `SELECT COLUMN_NAME FROM information_schema.COLUMNS 
-           WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
-           ORDER BY ORDINAL_POSITION`,
-          [config.dbName, tableName]
-        );
+        // Get current columns (database-specific query)
+        let columns: any[];
+        if (dbType === 'mssql') {
+          columns = await db.query(
+            `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
+             WHERE TABLE_CATALOG = ? AND TABLE_NAME = ?
+             ORDER BY ORDINAL_POSITION`,
+            [config.dbName, tableName]
+          );
+        } else {
+          columns = await db.query(
+            `SELECT COLUMN_NAME FROM information_schema.COLUMNS 
+             WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
+             ORDER BY ORDINAL_POSITION`,
+            [config.dbName, tableName]
+          );
+        }
 
         const existingColumnNames = columns.map((c: any) => c.COLUMN_NAME.toLowerCase());
         const missingColumns = expectedColumns.filter(
@@ -233,12 +255,21 @@ export async function POST(request: NextRequest) {
       try {
         await initTenantDatabase(config);
         
-        // Verify which tables were created
-        const [newTables]: any = await connection.execute(
-          `SELECT TABLE_NAME FROM information_schema.TABLES 
-           WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
-          [config.dbName]
-        );
+        // Verify which tables were created (database-specific query)
+        let newTables: any[];
+        if (dbType === 'mssql') {
+          newTables = await db.query(
+            `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
+             WHERE TABLE_CATALOG = ? AND TABLE_TYPE = 'BASE TABLE'`,
+            [config.dbName]
+          );
+        } else {
+          newTables = await db.query(
+            `SELECT TABLE_NAME FROM information_schema.TABLES 
+             WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
+            [config.dbName]
+          );
+        }
         const newTableNames = newTables.map((t: any) => t.TABLE_NAME.toLowerCase());
         
         for (const tableName of tablesToCreate) {
@@ -278,7 +309,7 @@ export async function POST(request: NextRequest) {
         executedOperations.push({ ...operation });
 
         // Execute the SQL statement
-        await connection.execute(operation.sql);
+        await db.query(operation.sql);
         
         // Update operation status
         operation.status = 'completed';
@@ -318,7 +349,7 @@ export async function POST(request: NextRequest) {
         executedOperations.push({ ...operation });
 
         // Execute the SQL statement to drop the constraint/index
-        await connection.execute(operation.sql);
+        await db.query(operation.sql);
         
         // Update operation status
         operation.status = 'completed';
@@ -387,7 +418,5 @@ export async function POST(request: NextRequest) {
       message: error.message || 'Failed to update schema',
       error: error.code,
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }

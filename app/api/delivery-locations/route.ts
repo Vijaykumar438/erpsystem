@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
-import mysql from 'mysql2/promise';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -31,16 +31,10 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
-    const [locations]: any = await connection.execute(
+    const locations: any = await db.query(
       'SELECT DISTINCT location FROM delivery_locations ORDER BY location'
     );
 
@@ -49,7 +43,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: locationList,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch locations error:', error);
@@ -57,13 +51,10 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch locations',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -91,35 +82,28 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
-    // Check if location exists
-    const [existing]: any = await connection.execute(
+    // Check if location exists (database-specific LOWER function)
+    const existing: any = await db.query(
       'SELECT * FROM delivery_locations WHERE LOWER(location) = LOWER(?)',
       [location]
     );
 
     if (Array.isArray(existing) && existing.length === 0) {
-      await connection.execute(
+      await db.query(
         'INSERT INTO delivery_locations (location) VALUES (?)',
         [location]
       );
     } else if (Array.isArray(existing) && existing.length > 0) {
       // Increment usage count if location exists
-      await connection.execute(
+      await db.query(
         'UPDATE delivery_locations SET usage_count = usage_count + 1 WHERE LOWER(location) = LOWER(?)',
         [location]
       );
     }
 
-    const [allLocations]: any = await connection.execute(
+    const allLocations: any = await db.query(
       'SELECT DISTINCT location FROM delivery_locations ORDER BY location'
     );
 
@@ -134,8 +118,6 @@ export async function POST(request: NextRequest) {
       { success: false, message: error.message || 'Failed to save location' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

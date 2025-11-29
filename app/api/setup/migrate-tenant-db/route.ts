@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
-import mysql from 'mysql2/promise';
 
 // Migration statements to add missing columns and create missing tables
 const MIGRATION_STATEMENTS = {
@@ -157,7 +158,6 @@ const CREATE_TABLE_STATEMENTS = {
 
 // Migrate tenant database - safely add missing columns and create missing tables
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -186,17 +186,11 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
-    // Start transaction
-    await connection.beginTransaction();
+    // Note: Transactions are not supported in the abstraction layer yet
+    // Each operation is executed independently
 
     const migrationReport = {
       alterTables: [] as any[],
@@ -204,12 +198,21 @@ export async function POST(request: NextRequest) {
       errors: [] as any[],
     };
 
-    // Check which tables exist
-    const [tables]: any = await connection.execute(
-      `SELECT TABLE_NAME FROM information_schema.TABLES 
-       WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
-      [config.dbName]
-    );
+    // Check which tables exist (database-specific query)
+    let tables: any[];
+    if (dbType === 'mssql') {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
+         WHERE TABLE_CATALOG = ? AND TABLE_TYPE = 'BASE TABLE'`,
+        [config.dbName]
+      );
+    } else {
+      tables = await db.query(
+        `SELECT TABLE_NAME FROM information_schema.TABLES 
+         WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
+        [config.dbName]
+      );
+    }
     const existingTableNames = tables.map((t: any) => t.TABLE_NAME);
 
     // Add missing columns to existing tables
@@ -223,12 +226,21 @@ export async function POST(request: NextRequest) {
         continue;
       }
 
-      // Check which columns already exist
-      const [columns]: any = await connection.execute(
-        `SELECT COLUMN_NAME FROM information_schema.COLUMNS 
-         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`,
-        [config.dbName, alterTable.table]
-      );
+      // Check which columns already exist (database-specific query)
+      let columns: any[];
+      if (dbType === 'mssql') {
+        columns = await db.query(
+          `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
+           WHERE TABLE_CATALOG = ? AND TABLE_NAME = ?`,
+          [config.dbName, alterTable.table]
+        );
+      } else {
+        columns = await db.query(
+          `SELECT COLUMN_NAME FROM information_schema.COLUMNS 
+           WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`,
+          [config.dbName, alterTable.table]
+        );
+      }
       const existingColumnNames = columns.map((c: any) => c.COLUMN_NAME);
 
       for (const column of alterTable.columns) {
@@ -243,9 +255,12 @@ export async function POST(request: NextRequest) {
         }
 
         try {
-          await connection.execute(
-            `ALTER TABLE ${alterTable.table} ADD COLUMN ${column.name} ${column.type}${column.nullable ? '' : ' NOT NULL'}`
-          );
+          // Database-specific ALTER TABLE syntax
+          const alterSql = dbType === 'mssql'
+            ? `ALTER TABLE ${alterTable.table} ADD ${column.name} ${column.type}${column.nullable ? '' : ' NOT NULL'}`
+            : `ALTER TABLE ${alterTable.table} ADD COLUMN ${column.name} ${column.type}${column.nullable ? '' : ' NOT NULL'}`;
+          
+          await db.query(alterSql);
           migrationReport.alterTables.push({
             table: alterTable.table,
             column: column.name,
@@ -280,7 +295,13 @@ export async function POST(request: NextRequest) {
       }
 
       try {
-        await connection.execute(createStatement);
+        // Note: CREATE TABLE IF NOT EXISTS syntax differs between databases
+        // For SQL Server, we need to check existence first or use different syntax
+        const createSql = dbType === 'mssql'
+          ? createStatement.replace('CREATE TABLE IF NOT EXISTS', 'CREATE TABLE')
+          : createStatement;
+        
+        await db.query(createSql);
         migrationReport.createTables.push({
           table: tableName,
           status: 'created',
@@ -299,13 +320,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Commit transaction if no errors
-    if (migrationReport.errors.length === 0) {
-      await connection.commit();
-    } else {
-      await connection.rollback();
-    }
-
     return NextResponse.json({
       success: migrationReport.errors.length === 0,
       message: migrationReport.errors.length === 0
@@ -321,21 +335,12 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error: any) {
-    if (connection) {
-      try {
-        await connection.rollback();
-      } catch (rollbackError) {
-        console.error('Rollback error:', rollbackError);
-      }
-    }
     console.error('Migrate tenant DB error:', error);
     return NextResponse.json({
       success: false,
       message: error.message || 'Failed to migrate tenant database',
       error: error.code,
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

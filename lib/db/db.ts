@@ -1,9 +1,12 @@
 // Database Helper - Routes queries to correct database
 import { sql } from '@vercel/postgres';
 import { getTenantDb, queryTenantDb } from './tenant-db';
+import { TenantConfig, detectDatabaseType, getDefaultPort } from './db-types';
+
+export type { TenantConfig };
 
 // Get tenant database configuration from SAAS DB
-export async function getTenantDbConfig(tenantId: string) {
+export async function getTenantDbConfig(tenantId: string): Promise<TenantConfig> {
   const result = await sql`
     SELECT db_host, db_name, db_username, db_password, db_port 
     FROM tenants 
@@ -15,12 +18,13 @@ export async function getTenantDbConfig(tenantId: string) {
   }
 
   const tenant = result.rows[0];
+  const dbPort = tenant.db_port || getDefaultPort(detectDatabaseType(tenant.db_port));
   return {
     dbHost: tenant.db_host,
     dbName: tenant.db_name,
     dbUsername: tenant.db_username,
     dbPassword: tenant.db_password,
-    dbPort: tenant.db_port || 3306,
+    dbPort,
   };
 }
 

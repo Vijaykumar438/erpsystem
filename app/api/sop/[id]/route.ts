@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
 import { getFile, deleteFile, extractFileNameFromPath } from '@/lib/utils/file-storage';
-import mysql from 'mysql2/promise';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -35,16 +34,9 @@ export async function GET(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
-    const [sops]: any = await connection.execute(
+    const sops: any = await db.query(
       'SELECT * FROM sop_library WHERE sop_id = ?',
       [params.id]
     );
@@ -114,8 +106,6 @@ export async function GET(
       { success: false, message: error.message || 'Failed to retrieve file' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
@@ -123,7 +113,6 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -150,17 +139,10 @@ export async function DELETE(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     // Get SOP info before deleting to get file path
-    const [sops]: any = await connection.execute(
+    const sops: any = await db.query(
       'SELECT file_path FROM sop_library WHERE sop_id = ?',
       [params.id]
     );
@@ -176,14 +158,20 @@ export async function DELETE(
     const storedFileName = extractFileNameFromPath(sop.file_path);
 
     // Delete from database
-    const [result]: any = await connection.execute(
+    await db.query(
       'DELETE FROM sop_library WHERE sop_id = ?',
       [params.id]
     );
 
-    if (result.affectedRows === 0) {
+    // Verify deletion
+    const check: any = await db.query(
+      'SELECT sop_id FROM sop_library WHERE sop_id = ?',
+      [params.id]
+    );
+
+    if (check && check.length > 0) {
       return NextResponse.json(
-        { success: false, message: 'SOP not found' },
+        { success: false, message: 'SOP not found or could not be deleted' },
         { status: 404 }
       );
     }
@@ -206,8 +194,6 @@ export async function DELETE(
       { success: false, message: error.message || 'Failed to delete SOP' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

@@ -9,7 +9,7 @@ import { MAX_BOM_MATERIALS, RAW_MATERIAL_CODES } from '@/lib/utils/raw-materials
 export class BOMGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get only the 5 allowed raw materials
-    const [materials]: any = await this.connection.execute(
+    const [materials]: any = await this.executeQuery(
       `SELECT material_code, category, material_description
        FROM inventory 
        WHERE material_code IN ('BTL-EMPTY', 'BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE', 'CAP-STD')`
@@ -21,7 +21,7 @@ export class BOMGenerator extends BaseGenerator {
     }
 
     // Get existing products from BOM (if any)
-    const [existingProducts]: any = await this.connection.execute(
+    const [existingProducts]: any = await this.executeQuery(
       `SELECT DISTINCT product_code, product_description 
        FROM bom 
        WHERE is_active = TRUE`
@@ -67,7 +67,7 @@ export class BOMGenerator extends BaseGenerator {
       const selectedMaterials = this.shuffleArray([...materials]).slice(0, materialCount);
 
       // Check existing BOM entries for this product to ensure we don't exceed max
-      const [existingBOM]: any = await this.connection.execute(
+      const [existingBOM]: any = await this.executeQuery(
         'SELECT material_code FROM bom WHERE product_code = ? AND is_active = TRUE',
         [productCode]
       );
@@ -94,7 +94,7 @@ export class BOMGenerator extends BaseGenerator {
             quantityPerUnit = this.randomInt(1, 5);
           }
 
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO bom (
               product_code, product_description, material_code, component_description,
               quantity_per_unit, is_active, effective_date, created_by

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, requireRole } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
 import { saasDb } from '@/lib/db/saas-db';
 import { TenantDataGenerator } from '@/lib/data/generators/tenant-data-generator';
-import mysql from 'mysql2/promise';
 
 // Populate tenant with comprehensive test data
 export async function POST(request: NextRequest) {
@@ -64,14 +64,7 @@ export async function POST(request: NextRequest) {
 
     // Get tenant database config
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    connection = await getTenantDb(config);
 
     // Initialize generator with months parameter
     const generator = new TenantDataGenerator(connection, tenantId, months);
@@ -97,7 +90,7 @@ export async function POST(request: NextRequest) {
       error: process.env.NODE_ENV === 'development' ? error.stack : undefined,
     }, { status: 500 });
   } finally {
-    if (connection) await connection.end();
+    // Connection pooling handles cleanup automatically
   }
 }
 

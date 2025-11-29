@@ -42,13 +42,13 @@ export class ProductGenerator extends BaseGenerator {
     for (const product of products) {
       try {
         // Check if product exists
-        const [existing]: any = await this.connection.execute(
+        const [existing]: any = await this.executeQuery(
           'SELECT * FROM products WHERE product_code = ?',
           [product.productCode]
         );
 
         if (existing.length === 0) {
-          await this.connection.execute(
+          await this.executeQuery(
             `INSERT INTO products (product_code, product_name, description, standard_price, status)
              VALUES (?, ?, ?, ?, ?)`,
             [

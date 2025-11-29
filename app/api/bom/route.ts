@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapBOMResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { MAX_BOM_MATERIALS, isValidRawMaterialCode } from '@/lib/utils/raw-materials';
-import mysql from 'mysql2/promise';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -35,14 +35,8 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Recipe Versioning Logic: Filter by is_active and date ranges
     const productCode = request.nextUrl.searchParams.get('productCode');
@@ -57,22 +51,24 @@ export async function GET(request: NextRequest) {
     }
 
     if (!includeInactive) {
-      // Only active recipes: is_active = TRUE and within date range
-      query += ` AND is_active = TRUE
-                 AND (effective_date IS NULL OR effective_date <= CURDATE())
-                 AND (expiry_date IS NULL OR expiry_date >= CURDATE())`;
+      // Only active recipes: is_active = TRUE/1 and within date range
+      const dateFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURDATE()';
+      const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+      query += ` AND is_active = ${booleanValue}
+                 AND (effective_date IS NULL OR effective_date <= ${dateFunction})
+                 AND (expiry_date IS NULL OR expiry_date >= ${dateFunction})`;
     }
 
     query += ' ORDER BY created_at DESC';
 
-    const [boms]: any = await connection.execute(query, params);
+    const boms: any = await db.query(query, params);
 
     const mappedBoms = boms.map(mapBOMResponse);
 
     return NextResponse.json({
       success: true,
       data: mappedBoms,
-      source: 'mysql',
+      source: dbType,
     });
   } catch (error: any) {
     console.error('Fetch BOMs error:', error);
@@ -80,13 +76,10 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch BOMs',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 
 export async function POST(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -115,14 +108,8 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Validate material code is one of the 5 allowed raw materials
     if (!isValidRawMaterialCode(body.materialCode)) {
@@ -136,13 +123,18 @@ export async function POST(request: NextRequest) {
     }
 
     // Check for duplicate BOM entry
-    const [existing]: any = await connection.execute(
+    const existing: any = await db.query(
       'SELECT * FROM bom WHERE product_code = ? AND material_code = ?',
       [body.productCode, body.materialCode]
     );
 
     if (Array.isArray(existing) && existing.length > 0) {
       const existingBOM = existing[0];
+      // Handle boolean for database type
+      const isActiveValue = dbType === 'mssql' 
+        ? (existingBOM.is_active === 1) 
+        : (existingBOM.is_active === 1 || existingBOM.is_active === true);
+      
       return NextResponse.json(
         { 
           success: false, 
@@ -152,7 +144,7 @@ export async function POST(request: NextRequest) {
             productCode: existingBOM.product_code,
             materialCode: existingBOM.material_code,
             quantityPerUnit: existingBOM.quantity_per_unit,
-            isActive: existingBOM.is_active === 1 || existingBOM.is_active === true,
+            isActive: isActiveValue,
             effectiveDate: existingBOM.effective_date,
             expiryDate: existingBOM.expiry_date,
             recipeId: existingBOM.recipe_id,
@@ -163,7 +155,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if product already has maximum number of materials (5)
-    const [materialCount]: any = await connection.execute(
+    const materialCount: any = await db.query(
       'SELECT COUNT(DISTINCT material_code) as count FROM bom WHERE product_code = ?',
       [body.productCode]
     );
@@ -187,11 +179,12 @@ export async function POST(request: NextRequest) {
       const effectiveDate = body.effectiveDate ? new Date(body.effectiveDate).toISOString().slice(0, 10) : null;
       const expiryDate = body.expiryDate ? new Date(body.expiryDate).toISOString().slice(0, 10) : null;
 
-      // Query all active BOM items for this product
-      const [allActive]: any = await connection.execute(
+      // Query all active BOM items for this product (database-specific boolean)
+      const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+      const allActive: any = await db.query(
         `SELECT bom_id, recipe_id, effective_date, expiry_date 
          FROM bom 
-         WHERE product_code = ? AND is_active = TRUE`,
+         WHERE product_code = ? AND is_active = ${booleanValue}`,
         [body.productCode]
       );
 
@@ -273,7 +266,10 @@ export async function POST(request: NextRequest) {
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
     const totalComponents = body.totalComponents !== undefined ? (body.totalComponents || null) : null;
 
-    await connection.execute(
+    // Handle boolean for database type
+    const isActiveValue = dbType === 'mssql' ? (isActive ? 1 : 0) : isActive;
+
+    await db.query(
       `INSERT INTO bom (
         recipe_id, product_code, product_description, material_code,
         component_description, quantity_per_unit, effective_date,
@@ -288,13 +284,13 @@ export async function POST(request: NextRequest) {
         quantityPerUnit,
         effectiveDate,
         expiryDate,
-        isActive,
+        isActiveValue,
         createdBy,
         totalComponents,
       ]
     );
 
-    const [newBOM]: any = await connection.execute(
+    const newBOM: any = await db.query(
       'SELECT * FROM bom WHERE product_code = ? AND material_code = ?',
       [body.productCode, body.materialCode]
     );
@@ -322,8 +318,6 @@ export async function POST(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to add BOM item',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

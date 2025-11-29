@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
-import mysql from 'mysql2/promise';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 
 export async function GET(request: NextRequest) {
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -31,14 +31,8 @@ export async function GET(request: NextRequest) {
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Get query parameters for filtering
     const entityType = request.nextUrl.searchParams.get('entityType');
@@ -78,10 +72,16 @@ export async function GET(request: NextRequest) {
       params.push(endDate);
     }
 
-    query += ' ORDER BY timestamp DESC LIMIT ? OFFSET ?';
-    params.push(limit, offset);
+    // Translate LIMIT/OFFSET for SQL Server
+    const { translateQuery } = await import('@/lib/db/query-translator');
+    if (dbType === 'mssql') {
+      query += ` ORDER BY timestamp DESC OFFSET ${offset} ROWS FETCH NEXT ${limit} ROWS ONLY`;
+    } else {
+      query += ' ORDER BY timestamp DESC LIMIT ? OFFSET ?';
+      params.push(limit, offset);
+    }
 
-    const [logs]: any = await connection.execute(query, params);
+    const logs: any = await db.query(query, params);
 
     // Map snake_case to camelCase
     const mappedLogs = logs.map((log: any) => ({
@@ -126,7 +126,7 @@ export async function GET(request: NextRequest) {
       countParams.push(endDate);
     }
 
-    const [countResult]: any = await connection.execute(countQuery, countParams);
+    const countResult: any = await db.query(countQuery, countParams);
     const total = countResult[0]?.total || 0;
 
     return NextResponse.json({
@@ -145,8 +145,6 @@ export async function GET(request: NextRequest) {
       success: false,
       message: error.message || 'Failed to fetch audit logs',
     }, { status: 500 });
-  } finally {
-    if (connection) await connection.end();
   }
 }
 

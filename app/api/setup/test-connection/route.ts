@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import mysql from 'mysql2/promise';
+import { getTenantDb } from '@/lib/db/tenant-db';
+import { TenantConfig, detectDatabaseType } from '@/lib/db/db-types';
 
 export async function POST(request: NextRequest) {
-  let connection;
-  
   try {
     const { dbHost, dbName, dbUsername, dbPassword, dbPort } = await request.json();
 
@@ -14,26 +13,29 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Attempt connection
-    connection = await mysql.createConnection({
-      host: dbHost,
-      port: dbPort || 3306,
-      user: dbUsername,
-      password: dbPassword,
-      database: dbName,
-      connectTimeout: 10000, // 10 seconds
-    });
+    const config: TenantConfig = {
+      dbHost,
+      dbName,
+      dbUsername,
+      dbPassword,
+      dbPort: dbPort || (detectDatabaseType(dbPort) === 'mssql' ? 1433 : 3306),
+    };
 
+    // Attempt connection using abstraction layer
+    const db = await getTenantDb(config);
+    
     // Test query
-    await connection.query('SELECT 1');
+    await db.query('SELECT 1');
 
+    const dbType = detectDatabaseType(dbPort);
     return NextResponse.json({
       success: true,
       message: 'Database connection successful',
       details: {
         host: dbHost,
         database: dbName,
-        port: dbPort || 3306,
+        port: config.dbPort,
+        dbType: dbType,
       },
     });
   } catch (error: any) {
@@ -41,13 +43,14 @@ export async function POST(request: NextRequest) {
     
     let errorMessage = 'Connection failed';
     
-    if (error.code === 'ECONNREFUSED') {
+    // Handle both MySQL and SQL Server error codes
+    if (error.code === 'ECONNREFUSED' || error.code === 'ESOCKET') {
       errorMessage = 'Connection refused. Check host and port.';
-    } else if (error.code === 'ER_ACCESS_DENIED_ERROR') {
+    } else if (error.code === 'ER_ACCESS_DENIED_ERROR' || error.code === 'ELOGIN') {
       errorMessage = 'Access denied. Check username and password.';
     } else if (error.code === 'ER_BAD_DB_ERROR') {
       errorMessage = 'Database does not exist.';
-    } else if (error.code === 'ETIMEDOUT' || error.code === 'ENOTFOUND') {
+    } else if (error.code === 'ETIMEDOUT' || error.code === 'ENOTFOUND' || error.code === 'ETIMEOUT') {
       errorMessage = 'Cannot reach host. Check hostname/IP.';
     } else if (error.message) {
       errorMessage = error.message;
@@ -58,10 +61,6 @@ export async function POST(request: NextRequest) {
       message: errorMessage,
       errorCode: error.code,
     }, { status: 500 });
-  } finally {
-    if (connection) {
-      await connection.end();
-    }
   }
 }
 
