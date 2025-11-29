@@ -10,6 +10,7 @@ export function generateCustomerOrdersSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[customer_orders]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE customer_orders (
         customer_order_id NVARCHAR(50) PRIMARY KEY,
         customer_name NVARCHAR(100) NOT NULL,
@@ -28,6 +29,7 @@ export function generateCustomerOrdersSchema(dbType: DatabaseType): string {
         created_at DATETIME2 DEFAULT GETDATE(),
         last_updated DATETIME2 NULL
       )
+      END
     `;
   } else {
     return `
@@ -60,6 +62,7 @@ export function generateSalesOrdersSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[sales_orders]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE sales_orders (
         sales_order_id NVARCHAR(50) PRIMARY KEY,
         customer_order_id NVARCHAR(50),
@@ -78,6 +81,7 @@ export function generateSalesOrdersSchema(dbType: DatabaseType): string {
         created_at DATETIME2 DEFAULT GETDATE(),
         last_updated DATETIME2 NULL
       )
+      END
     `;
   } else {
     return `
@@ -110,6 +114,7 @@ export function generateProductionOrdersSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[production_orders]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE production_orders (
         production_order_id NVARCHAR(50) PRIMARY KEY,
         sales_order_id NVARCHAR(50),
@@ -131,6 +136,7 @@ export function generateProductionOrdersSchema(dbType: DatabaseType): string {
         created_at DATETIME2 DEFAULT GETDATE(),
         last_updated DATETIME2 NULL
       )
+      END
     `;
   } else {
     return `
@@ -166,6 +172,7 @@ export function generateInventorySchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[inventory]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE inventory (
         material_code NVARCHAR(50) PRIMARY KEY,
         material_description NVARCHAR(255) NOT NULL,
@@ -216,6 +223,7 @@ export function generateBomSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[bom]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE bom (
         bom_id INT IDENTITY(1,1) PRIMARY KEY,
         recipe_id NVARCHAR(50),
@@ -260,6 +268,7 @@ export function generateMaterialOrdersSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[material_orders]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE material_orders (
         material_order_id NVARCHAR(50) PRIMARY KEY,
         production_order_id NVARCHAR(50),
@@ -277,6 +286,7 @@ export function generateMaterialOrdersSchema(dbType: DatabaseType): string {
         created_at DATETIME2 DEFAULT GETDATE(),
         last_updated DATETIME2 NULL
       )
+      END
     `;
   } else {
     return `
@@ -308,6 +318,7 @@ export function generateQualityInspectionsSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[quality_inspections]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE quality_inspections (
         quality_id NVARCHAR(50) PRIMARY KEY,
         production_order_id NVARCHAR(50),
@@ -384,6 +395,7 @@ export function generateShippingSchedulesSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[shipping_schedules]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE shipping_schedules (
         shipping_id NVARCHAR(50) PRIMARY KEY,
         sales_order_id NVARCHAR(50),
@@ -438,6 +450,7 @@ export function generateOeeSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[oee]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE oee (
         oee_id NVARCHAR(50) PRIMARY KEY,
         production_order_id NVARCHAR(50),
@@ -488,6 +501,7 @@ export function generateSpcSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[spc]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE spc (
         spc_id NVARCHAR(50) PRIMARY KEY,
         production_order_id NVARCHAR(50),
@@ -532,6 +546,7 @@ export function generateBottleTraceabilitySchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[bottle_traceability]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE bottle_traceability (
         bottle_id NVARCHAR(50) PRIMARY KEY,
         production_order_id NVARCHAR(50),
@@ -551,6 +566,7 @@ export function generateBottleTraceabilitySchema(dbType: DatabaseType): string {
         created_at DATETIME2 DEFAULT GETDATE(),
         last_updated DATETIME2 NULL
       )
+      END
     `;
   } else {
     return `
@@ -584,6 +600,7 @@ export function generateMaintenanceSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[maintenance]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE maintenance (
         maintenance_id NVARCHAR(50) PRIMARY KEY,
         equipment_id NVARCHAR(50),
@@ -636,6 +653,7 @@ export function generateSopLibrarySchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[sop_library]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE sop_library (
         sop_id NVARCHAR(50) PRIMARY KEY,
         sop_code NVARCHAR(50) NOT NULL UNIQUE,
@@ -682,6 +700,7 @@ export function generateAuditLogSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[audit_log]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE audit_log (
         audit_id BIGINT IDENTITY(1,1) PRIMARY KEY,
         user_email NVARCHAR(150) NOT NULL,
@@ -720,6 +739,7 @@ export function generateDeliveryLocationsSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[delivery_locations]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE delivery_locations (
         id INT IDENTITY(1,1) PRIMARY KEY,
         location NVARCHAR(200) NOT NULL UNIQUE,
@@ -746,6 +766,7 @@ export function generateOperationsSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[operations]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE operations (
         operation_id NVARCHAR(50) PRIMARY KEY,
         production_order_id NVARCHAR(50),
@@ -784,6 +805,7 @@ export function generateScadaDataSchema(dbType: DatabaseType): string {
   if (dbType === 'mssql') {
     return `
       IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[scada_data]') AND type in (N'U'))
+      BEGIN
       CREATE TABLE scada_data (
         tag_name NVARCHAR(100) PRIMARY KEY,
         production_order_id NVARCHAR(50),
