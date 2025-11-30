@@ -1,10 +1,15 @@
 // BOM Generator
 // Generates Bill of Materials relationships between products and materials
 // Products are created through BOM entries (products table removed)
+// Creates exactly 5 products, one for each of the 5 predefined raw materials:
+// - Bottle (uses BTL-EMPTY)
+// - Ball-Green (uses BALL-GREEN)
+// - Ball-Blue (uses BALL-BLUE)
+// - Ball-Orange (uses BALL-ORANGE)
+// - Bottle Cap (uses CAP-STD)
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
-import { MAX_BOM_MATERIALS, RAW_MATERIAL_CODES } from '@/lib/utils/raw-materials';
+import { RAW_MATERIALS } from '@/lib/utils/raw-materials';
 
 export class BOMGenerator extends BaseGenerator {
   async generate(): Promise<number> {
@@ -12,7 +17,8 @@ export class BOMGenerator extends BaseGenerator {
     const [materials]: any = await this.executeQuery(
       `SELECT material_code, category, material_description
        FROM inventory 
-       WHERE material_code IN ('BTL-EMPTY', 'BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE', 'CAP-STD')`
+       WHERE material_code IN ('BTL-EMPTY', 'BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE', 'CAP-STD')
+       ORDER BY material_code`
     );
 
     if (materials.length === 0) {
@@ -20,134 +26,118 @@ export class BOMGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Get existing products from BOM (if any)
-    const [existingProducts]: any = await this.executeQuery(
-      `SELECT DISTINCT product_code, product_description 
-       FROM bom 
-       WHERE is_active = TRUE`
-    );
-    const existingProductCodes = new Set(existingProducts.map((p: any) => p.product_code));
+    if (materials.length !== 5) {
+      console.warn(`Expected 5 materials, found ${materials.length}. Please seed all 5 raw materials first.`);
+      return 0;
+    }
 
-    // Generate 8-12 products (products are created through BOM entries)
-    const productCount = this.randomInt(8, 12);
-    const colors = ['Orange', 'Blue', 'Green', 'Red', 'Yellow', 'Purple', 'Pink', 'Clear'];
-    const sizes = ['250ML', '500ML', '750ML', '1000ML', '1500ML', '2000ML'];
-    const types = ['Bottle', 'Container', 'Jar', 'Can'];
+    // Define the 5 products - one for each raw material
+    const products = [
+      {
+        productCode: 'Bottle',
+        productDescription: 'Bottle',
+        materialCode: 'BTL-EMPTY',
+        materialDescription: 'Bottle',
+      },
+      {
+        productCode: 'Ball-Green',
+        productDescription: 'Ball-Green',
+        materialCode: 'BALL-GREEN',
+        materialDescription: 'Ball-Green',
+      },
+      {
+        productCode: 'Ball-Blue',
+        productDescription: 'Ball-Blue',
+        materialCode: 'BALL-BLUE',
+        materialDescription: 'Ball-Blue',
+      },
+      {
+        productCode: 'Ball-Orange',
+        productDescription: 'Ball-Orange',
+        materialCode: 'BALL-ORANGE',
+        materialDescription: 'Ball-Orange',
+      },
+      {
+        productCode: 'Bottle Cap',
+        productDescription: 'Bottle Cap',
+        materialCode: 'CAP-STD',
+        materialDescription: 'Bottle Cap',
+      },
+    ];
 
-    // Estimate total BOM entries (products * average 3.5 materials per product)
-    const estimatedTotalEntries = Math.floor(productCount * 3.5);
-    
     let count = 0;
-    let productIndex = existingProductCodes.size + 1;
+    const totalProducts = products.length;
 
-    // Create products by creating BOM entries
-    for (let i = 0; i < productCount; i++) {
+    // Create BOM entries for each product
+    for (let i = 0; i < products.length; i++) {
+      const product = products[i];
+      
       // Update progress for each product
       this.updateProgress({
-        currentOperation: `Generating BOM for product ${i + 1} of ${productCount}...`,
+        currentOperation: `Generating BOM for product ${i + 1} of ${totalProducts}: ${product.productCode}...`,
         recordsGenerated: count,
-        totalRecords: estimatedTotalEntries,
-        progressPercentage: Math.round(((i * 3.5) / estimatedTotalEntries) * 100),
+        totalRecords: totalProducts,
+        progressPercentage: Math.round(((i + 1) / totalProducts) * 100),
       });
-      // Generate unique product code
-      let productCode: string;
-      do {
-        const color = this.randomElement(colors);
-        const size = this.randomElement(sizes);
-        const type = this.randomElement(types);
-        productCode = `${type.toUpperCase()}-${color.toUpperCase()}-${size}`;
-      } while (existingProductCodes.has(productCode));
 
-      existingProductCodes.add(productCode);
-      const productDescription = `${this.randomElement(colors)} ${this.randomElement(types)} ${this.randomElement(sizes)}`;
+      // Find the corresponding material
+      const material = materials.find((m: any) => m.material_code === product.materialCode);
+      if (!material) {
+        console.warn(`Material ${product.materialCode} not found for product ${product.productCode}`);
+        continue;
+      }
 
-      // For each product, add 2-5 materials (max 5 per product)
-      // Ensure we use all 5 materials across products, but max 5 per product
-      const materialCount = Math.min(this.randomInt(2, MAX_BOM_MATERIALS), materials.length, MAX_BOM_MATERIALS);
-      const selectedMaterials = this.shuffleArray([...materials]).slice(0, materialCount);
-
-      // Check existing BOM entries for this product to ensure we don't exceed max
+      // Check if BOM entry already exists
       const [existingBOM]: any = await this.executeQuery(
-        'SELECT material_code FROM bom WHERE product_code = ? AND is_active = TRUE',
-        [productCode]
+        'SELECT * FROM bom WHERE product_code = ? AND material_code = ? AND is_active = TRUE',
+        [product.productCode, product.materialCode]
       );
-      const existingMaterialCodes = new Set(existingBOM.map((b: any) => b.material_code));
 
-      // Only add materials that don't already exist for this product
-      const materialsToAdd = selectedMaterials.filter(m => !existingMaterialCodes.has(m.material_code));
+      if (existingBOM.length > 0) {
+        // BOM entry already exists, skip
+        continue;
+      }
 
-      // Ensure we don't exceed max 5 materials per product
-      const remainingSlots = MAX_BOM_MATERIALS - existingMaterialCodes.size;
-      const finalMaterials = materialsToAdd.slice(0, remainingSlots);
+      try {
+        // Quantity per unit - each product uses 1 unit of its material
+        const quantityPerUnit = 1;
 
-      for (const material of finalMaterials) {
-        try {
-          // Quantity per unit - all materials are raw materials, use appropriate quantities
-          let quantityPerUnit = 1;
-          if (material.material_code === 'BTL-EMPTY') {
-            quantityPerUnit = 1; // 1 bottle per product
-          } else if (material.material_code === 'CAP-STD') {
-            quantityPerUnit = 1; // 1 cap per product
-          } else if (material.material_code.startsWith('BALL-')) {
-            quantityPerUnit = this.randomInt(50, 200); // 50-200 balls per product
-          } else {
-            quantityPerUnit = this.randomInt(1, 5);
-          }
-
-          await this.executeQuery(
-            `INSERT INTO bom (
-              product_code, product_description, material_code, component_description,
-              quantity_per_unit, is_active, effective_date, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              productCode,
-              productDescription,
-              material.material_code,
-              material.material_description || material.material_code,
-              quantityPerUnit,
-              true,
-              this.formatDate(this.randomDateInPast()), // Uses this.months from constructor
-              await this.getRandomUserEmail(),
-            ]
-          );
-          count++;
-          
-          // Update progress after each BOM entry
-          this.updateProgress({
-            currentOperation: `Generating BOM entry ${count} for product ${i + 1} of ${productCount}...`,
-            recordsGenerated: count,
-            totalRecords: estimatedTotalEntries,
-            progressPercentage: Math.round((count / estimatedTotalEntries) * 100),
-          });
-        } catch (error: any) {
-          // Check if it's a duplicate error (product_code + material_code)
-          if (error.code === 'ER_DUP_ENTRY' || error.message?.includes('Duplicate')) {
-            // Skip duplicate, continue
-            continue;
-          }
-          console.warn(`Could not create BOM entry for ${productCode} - ${material.material_code}:`, error.message);
+        await this.executeQuery(
+          `INSERT INTO bom (
+            product_code, product_description, material_code, component_description,
+            quantity_per_unit, is_active, effective_date, created_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            product.productCode,
+            product.productDescription,
+            material.material_code,
+            material.material_description || material.material_code,
+            quantityPerUnit,
+            true,
+            this.formatDate(this.randomDateInPast()), // Uses this.months from constructor
+            await this.getRandomUserEmail(),
+          ]
+        );
+        count++;
+      } catch (error: any) {
+        // Check if it's a duplicate error (MS SQL error code 2627)
+        if (error.code === 'ER_DUP_ENTRY' || error.code === 2627 || error.number === 2627 || error.message?.includes('Duplicate') || error.message?.includes('duplicate key')) {
+          // Skip duplicate, continue
+          continue;
         }
+        console.warn(`Could not create BOM entry for ${product.productCode} - ${product.materialCode}:`, error.message);
       }
     }
 
     // Final progress update
     this.updateProgress({
-      currentOperation: `Completed generating ${count} BOM entries`,
+      currentOperation: `Completed generating ${count} BOM entries for 5 products`,
       recordsGenerated: count,
       totalRecords: count,
       progressPercentage: 100,
     });
 
     return count;
-  }
-
-  private shuffleArray<T>(array: T[]): T[] {
-    const shuffled = [...array];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    return shuffled;
   }
 }
 

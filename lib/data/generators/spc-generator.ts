@@ -1,7 +1,6 @@
 // SPC Generator
 // Generates Statistical Process Control records
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class SPCGenerator extends BaseGenerator {

@@ -1,7 +1,6 @@
 // Material Generator
 // Generates only the 5 predefined raw materials for the tenant
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 import { RAW_MATERIALS } from '@/lib/utils/raw-materials';
 

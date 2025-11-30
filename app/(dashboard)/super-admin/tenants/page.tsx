@@ -139,19 +139,14 @@ export default function TenantManagementPage() {
             'Check if the port is not blocked by firewall',
             'Try connecting from another machine to verify network connectivity',
           ];
-        case 'ER_ACCESS_DENIED_ERROR':
+        case 'ELOGIN':
+        case '18456': // SQL Server login failed error
           return [
             'Verify the username and password are correct',
             'Check if the user has proper permissions',
             'Ensure the user exists in the database',
             'Try connecting with a different user account',
-          ];
-        case 'ER_BAD_DB_ERROR':
-          return [
-            'Verify the database name is correct',
-            'Check if the database exists',
-            'Create the database if it does not exist',
-            'Ensure you have permission to access this database',
+            'Verify SQL Server authentication mode (Windows or SQL Server)',
           ];
         case 'ETIMEDOUT':
         case 'ENOTFOUND':
@@ -228,7 +223,7 @@ export default function TenantManagementPage() {
         dbName: values.dbName,
         dbUsername: values.dbUsername,
         dbPassword: values.dbPassword,
-        dbPort: values.dbPort || 3306,
+        dbPort: values.dbPort || 1433,
       });
 
       const data = await response.json();
@@ -271,7 +266,7 @@ export default function TenantManagementPage() {
             dbName: values.dbName,
             dbUsername: values.dbUsername,
             dbPassword: values.dbPassword,
-            dbPort: values.dbPort || 3306,
+            dbPort: values.dbPort || 1433,
           };
 
       const response = await api.post('/api/setup/validate-tenant-schema', requestBody);
@@ -319,7 +314,7 @@ export default function TenantManagementPage() {
             dbName: form.getFieldValue('dbName'),
             dbUsername: form.getFieldValue('dbUsername'),
             dbPassword: form.getFieldValue('dbPassword'),
-            dbPort: form.getFieldValue('dbPort') || 3306,
+            dbPort: form.getFieldValue('dbPort') || 1433,
             ...(operationsToUse.length > 0 && { operations: operationsToUse })
           };
 
@@ -335,7 +330,22 @@ export default function TenantManagementPage() {
           setSchemaValidationModalOpen(false);
           setSchemaValidationData(null);
           setExecutionProgress(null);
-          message.success(data.message || 'Schema updated successfully!');
+          
+          // Show seeding status if available
+          if (data.seeding) {
+            const seeding = data.seeding;
+            if (seeding.errors && seeding.errors.length > 0) {
+              message.warning(
+                `Schema updated successfully. Initial data seeded: ${seeding.rawMaterials} materials, ${seeding.stations} stations, ${seeding.shifts} shifts. Some errors: ${seeding.errors.join('; ')}`
+              );
+            } else {
+              message.success(
+                `Schema updated successfully. Initial data seeded: ${seeding.rawMaterials} raw materials, ${seeding.stations} stations, ${seeding.shifts} shifts.`
+              );
+            }
+          } else {
+            message.success(data.message || 'Schema updated successfully!');
+          }
         } else if (data.canResume) {
           // Some operations failed or are pending - show progress
           message.warning(`${data.progress.completed} completed, ${data.progress.failed} failed. You can retry failed operations.`);
@@ -411,8 +421,29 @@ export default function TenantManagementPage() {
       return;
     }
 
-    // Use the same populate DB flow
-    handlePopulateTenantData(editingTenant);
+    setSeedingData(true);
+    setSeedStatus('idle');
+
+    try {
+      const response = await api.post('/api/setup/seed-tenant-data', {
+        tenantId: editingTenant.tenantId,
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        setSeedStatus('success');
+        message.success(data.message || 'Initial data seeded successfully');
+      } else {
+        setSeedStatus('failed');
+        message.error(data.message || 'Failed to seed initial data');
+      }
+    } catch (error: any) {
+      setSeedStatus('failed');
+      message.error(error.message || 'Failed to seed initial data');
+    } finally {
+      setSeedingData(false);
+    }
   };
 
   const handleEdit = (tenant: Tenant) => {
@@ -500,7 +531,7 @@ export default function TenantManagementPage() {
         dbName: tenant.dbName,
         dbUsername: tenant.dbUsername,
         dbPassword: tenant.dbPassword,
-        dbPort: tenant.dbPort || 3306,
+        dbPort: tenant.dbPort || 1433,
       });
 
       const data = await response.json();
@@ -968,9 +999,9 @@ export default function TenantManagementPage() {
             <Form.Item
               name="dbPort"
               label="Port"
-              initialValue={3306}
+              initialValue={1433}
             >
-              <InputNumber className="w-full" placeholder="3306" min={1} max={65535} />
+              <InputNumber className="w-full" placeholder="1433" min={1} max={65535} />
             </Form.Item>
           </div>
 
@@ -1170,7 +1201,7 @@ export default function TenantManagementPage() {
                   </div>
                   <div>
                     <label className="text-sm text-gray-500">Database Port</label>
-                    <p className="font-medium">{viewingTenant.dbPort || 3306}</p>
+                    <p className="font-medium">{viewingTenant.dbPort || 1433}</p>
                   </div>
                   <div className="col-span-2">
                     <label className="text-sm text-gray-500">Database Password</label>

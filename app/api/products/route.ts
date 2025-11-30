@@ -86,6 +86,7 @@ export async function POST(request: NextRequest) {
   );
   
   /* Original POST implementation removed - products table no longer exists
+  // Legacy code - would have used MS SQL Server via getTenantDb abstraction
   let connection;
   try {
     const user = authenticate(request);
@@ -114,7 +115,7 @@ export async function POST(request: NextRequest) {
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
+    const db = await getTenantDb(config); // MS SQL Server connection
       host: config.dbHost,
       port: config.dbPort,
       user: config.dbUsername,

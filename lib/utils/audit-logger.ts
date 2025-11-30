@@ -2,7 +2,7 @@
 // Creates audit log entries for all CRUD operations
 
 import { getTenantDbConfig } from '@/lib/db/db';
-import mysql from 'mysql2/promise';
+import { getTenantDb } from '@/lib/db/tenant-db';
 
 export interface AuditLogEvent {
   tenantId: string;
@@ -20,7 +20,6 @@ export interface AuditLogEvent {
  * Log an audit event to the tenant's audit_log table
  */
 export async function logAuditEvent(event: AuditLogEvent): Promise<void> {
-  let connection;
   try {
     if (!process.env.POSTGRES_URL) {
       console.warn('Database not configured, skipping audit log');
@@ -28,17 +27,10 @@ export async function logAuditEvent(event: AuditLogEvent): Promise<void> {
     }
 
     const config = await getTenantDbConfig(event.tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
-    // Truncate old_value and new_value if too long (MySQL TEXT field limit)
-    const maxLength = 65535; // TEXT field max length
+    // Truncate old_value and new_value if too long (SQL Server NVARCHAR(MAX) field limit)
+    const maxLength = 65535; // NVARCHAR(MAX) field max length
     const oldValue = event.oldValue 
       ? (event.oldValue.length > maxLength ? event.oldValue.substring(0, maxLength) + '...' : event.oldValue)
       : null;
@@ -46,7 +38,7 @@ export async function logAuditEvent(event: AuditLogEvent): Promise<void> {
       ? (event.newValue.length > maxLength ? event.newValue.substring(0, maxLength) + '...' : event.newValue)
       : null;
 
-    await connection.execute(
+    await db.execute(
       `INSERT INTO audit_log (
         user_email, action, entity_type, entity_id,
         old_value, new_value, ip_address, user_agent
@@ -65,10 +57,6 @@ export async function logAuditEvent(event: AuditLogEvent): Promise<void> {
   } catch (error: any) {
     // Don't throw - audit logging should not break the main operation
     console.error('Failed to log audit event:', error.message);
-  } finally {
-    if (connection) {
-      await connection.end();
-    }
   }
 }
 

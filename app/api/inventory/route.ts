@@ -74,7 +74,6 @@ export async function POST(request: NextRequest) {
   );
   
   /* Original POST implementation removed - materials cannot be created
-  let connection;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -101,17 +100,10 @@ export async function POST(request: NextRequest) {
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    const db = await getTenantDb(config);
 
     // Check for duplicate
-    const [existing]: any = await connection.execute(
+    const [existing]: any = await db.execute(
       'SELECT * FROM inventory WHERE material_code = ?',
       [body.materialCode]
     );
@@ -142,7 +134,7 @@ export async function POST(request: NextRequest) {
     const costPerUnit = body.costPerUnit !== undefined ? (body.costPerUnit || null) : null;
     const updatedBy = body.updatedBy !== undefined ? (body.updatedBy || user.email) : user.email;
 
-    await connection.execute(
+    await db.execute(
       `INSERT INTO inventory (
         material_code, material_description, category, available_qty,
         reorder_level, max_stock_level, unit_of_measure, consumption_rate,
@@ -168,7 +160,7 @@ export async function POST(request: NextRequest) {
       ]
     );
 
-    const [newItem]: any = await connection.execute(
+    const [newItem]: any = await db.execute(
       'SELECT * FROM inventory WHERE material_code = ?',
       [body.materialCode]
     );
@@ -196,8 +188,6 @@ export async function POST(request: NextRequest) {
       { success: false, message: error.message || 'Failed to add material' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
   */
 }

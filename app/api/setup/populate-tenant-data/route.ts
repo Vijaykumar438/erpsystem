@@ -77,11 +77,22 @@ export async function POST(request: NextRequest) {
     // Generate all data
     const result = await generator.generateAllData();
 
+    // Calculate total records generated
+    const totalGenerated = Object.values(result).reduce((sum: number, val: any) => {
+      if (typeof val === 'number') return sum + val;
+      return sum;
+    }, 0);
+
+    const successMessage = `Successfully populated ${totalGenerated} records across all modules.`;
+
     return NextResponse.json({
-      success: true,
-      message: 'Tenant data populated successfully',
+      success: totalGenerated > 0,
+      message: successMessage,
       data: result,
-    });
+      status: {
+        totalGenerated,
+      },
+    }, { status: totalGenerated === 0 ? 500 : 200 });
   } catch (error: any) {
     console.error('Populate tenant data error:', error);
     return NextResponse.json({

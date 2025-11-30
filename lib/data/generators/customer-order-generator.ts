@@ -1,7 +1,6 @@
 // Customer Order Generator
 // Generates customer orders over specified months (6, 12, or 18)
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class CustomerOrderGenerator extends BaseGenerator {

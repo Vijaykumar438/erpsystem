@@ -1,7 +1,6 @@
 // OEE Generator
 // Generates OEE records linked to production orders
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class OEEGenerator extends BaseGenerator {

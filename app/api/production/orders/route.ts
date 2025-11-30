@@ -49,14 +49,14 @@ export async function GET(request: NextRequest) {
       
       if (startDate) {
         conditions.push('start_date >= ?');
-        // Convert ISO string to datetime format (works for both MySQL and SQL Server)
+        // Convert ISO string to datetime format (SQL Server DATETIME2)
         const dbStartDate = new Date(startDate).toISOString().slice(0, 19).replace('T', ' ');
         params.push(dbStartDate);
       }
       
       if (endDate) {
         conditions.push('start_date <= ?');
-        // Convert ISO string to datetime format (works for both MySQL and SQL Server)
+        // Convert ISO string to datetime format (SQL Server DATETIME2)
         const dbEndDate = new Date(endDate).toISOString().slice(0, 19).replace('T', ' ');
         params.push(dbEndDate);
       }

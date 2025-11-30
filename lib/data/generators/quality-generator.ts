@@ -1,7 +1,6 @@
 // Quality Inspection Generator
 // Generates quality inspections linked to production orders
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class QualityGenerator extends BaseGenerator {

@@ -1,7 +1,7 @@
 // Database Type Detection and Utilities
-// Supports MySQL and SQL Server 2022
+// Supports SQL Server 2022 only
 
-export type DatabaseType = 'mysql' | 'mssql';
+export type DatabaseType = 'mssql';
 
 export interface TenantConfig {
   dbHost: string;
@@ -12,20 +12,16 @@ export interface TenantConfig {
 }
 
 /**
- * Detect database type based on port number
- * 1433 = SQL Server, 3306 = MySQL (default)
+ * Detect database type - always returns MS SQL
  */
 export function detectDatabaseType(port?: number): DatabaseType {
-  if (port === 1433) {
-    return 'mssql';
-  }
-  return 'mysql'; // Default to MySQL for backward compatibility
+  return 'mssql';
 }
 
 /**
- * Get default port for database type
+ * Get default port for database type - always returns 1433 for MS SQL
  */
 export function getDefaultPort(dbType: DatabaseType): number {
-  return dbType === 'mssql' ? 1433 : 3306;
+  return 1433;
 }
 

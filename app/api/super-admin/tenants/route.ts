@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
       dbName: body.dbName,
       dbUsername: body.dbUsername,
       dbPassword: body.dbPassword,
-      dbPort: body.dbPort || 3306,
+      dbPort: body.dbPort || 1433,
       status: body.status || 'active',
       createdBy: body.createdBy,
     });

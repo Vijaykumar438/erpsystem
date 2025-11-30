@@ -3,7 +3,6 @@ import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse 
 import { getTenantDbConfig } from '@/lib/db/db';
 import { mapProductResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
-import mysql from 'mysql2/promise';
 
 export async function PUT(
   request: NextRequest,
@@ -19,6 +18,7 @@ export async function PUT(
   );
   
   /* Original PUT implementation removed
+  // Legacy code - would have used MS SQL Server via getTenantDb abstraction
   let connection;
   try {
     const user = authenticate(request);
@@ -46,7 +46,7 @@ export async function PUT(
       }, { status: 500 });
     }
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
+    const db = await getTenantDb(config); // MS SQL Server connection
       host: config.dbHost,
       port: config.dbPort,
       user: config.dbUsername,
@@ -163,6 +163,7 @@ export async function DELETE(
   );
   
   /* Original DELETE implementation removed
+  // Legacy code - would have used MS SQL Server via getTenantDb abstraction
   let connection;
   try {
     const user = authenticate(request);
@@ -190,7 +191,7 @@ export async function DELETE(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    connection = await mysql.createConnection({
+    const db = await getTenantDb(config); // MS SQL Server connection
       host: config.dbHost,
       port: config.dbPort,
       user: config.dbUsername,

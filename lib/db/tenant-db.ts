@@ -1,13 +1,9 @@
 // Tenant-Level Database Connector
-// Connects to tenant-specific MySQL and SQL Server databases
+// Connects to tenant-specific SQL Server databases
 
-import mysql from 'mysql2/promise';
 import sql from 'mssql';
 import { TenantConfig, detectDatabaseType, getDefaultPort, DatabaseType } from './db-types';
 import { RAW_MATERIALS } from '@/lib/utils/raw-materials';
-
-// Connection pool cache for MySQL
-const mysqlPools: Record<string, mysql.Pool> = {};
 
 // Connection pool cache for SQL Server
 const mssqlPools: Record<string, sql.ConnectionPool> = {};
@@ -18,34 +14,6 @@ export interface DatabaseConnection {
   query: (query: string, params?: any[]) => Promise<any>;
   end?: () => Promise<void>;
   dbType: DatabaseType; // Expose database type for query translation
-}
-
-/**
- * Get MySQL connection pool
- */
-function getMySQLPool(config: TenantConfig): mysql.Pool {
-  const poolKey = `${config.dbHost}:${config.dbPort || 3306}:${config.dbName}`;
-
-  if (mysqlPools[poolKey]) {
-    return mysqlPools[poolKey];
-  }
-
-  const pool = mysql.createPool({
-    host: config.dbHost,
-    port: config.dbPort || 3306,
-    user: config.dbUsername,
-    password: config.dbPassword,
-    database: config.dbName,
-    waitForConnections: true,
-    connectionLimit: 5,
-    queueLimit: 0,
-    connectTimeout: 20000,
-    enableKeepAlive: true,
-    keepAliveInitialDelay: 0,
-  });
-
-  mysqlPools[poolKey] = pool;
-  return pool;
 }
 
 /**
@@ -83,97 +51,82 @@ async function getMSSQLPool(config: TenantConfig): Promise<sql.ConnectionPool> {
 }
 
 /**
- * Get tenant database connection (MySQL or SQL Server)
+ * Get tenant database connection (SQL Server)
  * Returns a unified interface for database operations
  */
 export async function getTenantDb(config: TenantConfig): Promise<DatabaseConnection> {
   const dbType = detectDatabaseType(config.dbPort);
-  const poolKey = `${config.dbHost}:${config.dbPort || getDefaultPort(dbType)}:${config.dbName}`;
-
-  if (dbType === 'mssql') {
-    const pool = await getMSSQLPool(config);
-    return {
-      dbType: 'mssql' as DatabaseType,
-      execute: async (query: string, params: any[] = []) => {
-        const request = pool.request();
-        // SQL Server requires named parameters (@param0, @param1, etc.)
-        // Replace ? placeholders with @paramN
-        let translatedQuery = query;
-        if (params && params.length > 0) {
-          // Replace each ? with @paramN and bind the parameter
-          params.forEach((param, index) => {
-            const paramName = `param${index}`;
-            // Replace first occurrence of ? with @paramN
-            translatedQuery = translatedQuery.replace('?', `@${paramName}`);
-            // Determine parameter type for proper binding
-            if (typeof param === 'boolean') {
-              request.input(paramName, sql.Bit, param);
-            } else if (typeof param === 'number') {
-              if (Number.isInteger(param)) {
-                request.input(paramName, sql.Int, param);
-              } else {
-                request.input(paramName, sql.Decimal(18, 2), param);
-              }
-            } else if (param instanceof Date) {
-              request.input(paramName, sql.DateTime2, param);
-            } else if (typeof param === 'string') {
-              request.input(paramName, sql.NVarChar(sql.MAX), param);
+  const pool = await getMSSQLPool(config);
+  
+  return {
+    dbType: 'mssql' as DatabaseType,
+    execute: async (query: string, params: any[] = []) => {
+      const request = pool.request();
+      // SQL Server requires named parameters (@param0, @param1, etc.)
+      // Replace ? placeholders with @paramN
+      let translatedQuery = query;
+      if (params && params.length > 0) {
+        // Replace each ? with @paramN and bind the parameter
+        params.forEach((param, index) => {
+          const paramName = `param${index}`;
+          // Replace first occurrence of ? with @paramN
+          translatedQuery = translatedQuery.replace('?', `@${paramName}`);
+          // Determine parameter type for proper binding
+          if (typeof param === 'boolean') {
+            request.input(paramName, sql.Bit, param);
+          } else if (typeof param === 'number') {
+            if (Number.isInteger(param)) {
+              request.input(paramName, sql.Int, param);
             } else {
-              // For null or other types, let mssql infer the type
-              request.input(paramName, param);
+              request.input(paramName, sql.Decimal(18, 2), param);
             }
-          });
-        }
-        const result = await request.query(translatedQuery);
-        return [result.recordset, null];
-      },
-      query: async (query: string, params: any[] = []) => {
-        const request = pool.request();
-        // SQL Server requires named parameters (@param0, @param1, etc.)
-        // Replace ? placeholders with @paramN
-        let translatedQuery = query;
-        if (params && params.length > 0) {
-          // Replace each ? with @paramN and bind the parameter
-          params.forEach((param, index) => {
-            const paramName = `param${index}`;
-            // Replace first occurrence of ? with @paramN
-            translatedQuery = translatedQuery.replace('?', `@${paramName}`);
-            // Determine parameter type for proper binding
-            if (typeof param === 'boolean') {
-              request.input(paramName, sql.Bit, param);
-            } else if (typeof param === 'number') {
-              if (Number.isInteger(param)) {
-                request.input(paramName, sql.Int, param);
-              } else {
-                request.input(paramName, sql.Decimal(18, 2), param);
-              }
-            } else if (param instanceof Date) {
-              request.input(paramName, sql.DateTime2, param);
-            } else if (typeof param === 'string') {
-              request.input(paramName, sql.NVarChar(sql.MAX), param);
+          } else if (param instanceof Date) {
+            request.input(paramName, sql.DateTime2, param);
+          } else if (typeof param === 'string') {
+            request.input(paramName, sql.NVarChar(sql.MAX), param);
+          } else {
+            // For null or other types, let mssql infer the type
+            request.input(paramName, param);
+          }
+        });
+      }
+      const result = await request.query(translatedQuery);
+      return [result.recordset, null];
+    },
+    query: async (query: string, params: any[] = []) => {
+      const request = pool.request();
+      // SQL Server requires named parameters (@param0, @param1, etc.)
+      // Replace ? placeholders with @paramN
+      let translatedQuery = query;
+      if (params && params.length > 0) {
+        // Replace each ? with @paramN and bind the parameter
+        params.forEach((param, index) => {
+          const paramName = `param${index}`;
+          // Replace first occurrence of ? with @paramN
+          translatedQuery = translatedQuery.replace('?', `@${paramName}`);
+          // Determine parameter type for proper binding
+          if (typeof param === 'boolean') {
+            request.input(paramName, sql.Bit, param);
+          } else if (typeof param === 'number') {
+            if (Number.isInteger(param)) {
+              request.input(paramName, sql.Int, param);
             } else {
-              // For null or other types, let mssql infer the type
-              request.input(paramName, param);
+              request.input(paramName, sql.Decimal(18, 2), param);
             }
-          });
-        }
-        const result = await request.query(translatedQuery);
-        return result.recordset;
-      },
-    };
-  } else {
-    const pool = getMySQLPool(config);
-    return {
-      dbType: 'mysql' as DatabaseType,
-      execute: async (query: string, params: any[] = []) => {
-        return await pool.execute(query, params);
-      },
-      query: async (query: string, params: any[] = []) => {
-        const [rows] = await pool.execute(query, params);
-        return rows;
-      },
-    };
-  }
+          } else if (param instanceof Date) {
+            request.input(paramName, sql.DateTime2, param);
+          } else if (typeof param === 'string') {
+            request.input(paramName, sql.NVarChar(sql.MAX), param);
+          } else {
+            // For null or other types, let mssql infer the type
+            request.input(paramName, param);
+          }
+        });
+      }
+      const result = await request.query(translatedQuery);
+      return result.recordset;
+    },
+  };
 }
 
 // Initialize tenant database schema
@@ -201,6 +154,8 @@ export async function initTenantDatabase(config: TenantConfig) {
       generateDeliveryLocationsSchema,
       generateOperationsSchema,
       generateScadaDataSchema,
+      generateStationsSchema,
+      generateShiftsSchema,
     } = await import('./schema-generator');
 
     // Create all tenant tables using database-specific schemas
@@ -221,11 +176,19 @@ export async function initTenantDatabase(config: TenantConfig) {
     await db.execute(generateDeliveryLocationsSchema(dbType));
     await db.execute(generateOperationsSchema(dbType));
     await db.execute(generateScadaDataSchema(dbType));
+    await db.execute(generateStationsSchema(dbType));
+    await db.execute(generateShiftsSchema(dbType));
 
-    console.log(`✅ Tenant database schema initialized (${dbType.toUpperCase()}) - ALL 18 tables created`);
+    console.log(`✅ Tenant database schema initialized (${dbType.toUpperCase()}) - ALL 20 tables created`);
 
     // Seed the 5 predefined raw materials automatically
     await seedRawMaterials(db, dbType);
+
+    // Seed the 6 predefined stations automatically
+    await seedStations(db, dbType);
+
+    // Seed the 3 static shifts automatically
+    await seedShifts(db, dbType);
 
     return true;
   } catch (error) {
@@ -320,8 +283,8 @@ export async function seedRawMaterials(db: DatabaseConnection, dbType: DatabaseT
         const maxStockLevel = item.maxStockLevel || (item.availableQty * 2);
         const suggestedOrderQty = maxStockLevel - availableQty;
 
-        // Handle boolean values for SQL Server
-        const lowStockValue = dbType === 'mssql' ? (lowStockFlag ? 1 : 0) : lowStockFlag;
+        // Handle boolean values for SQL Server (always MS SQL now)
+        const lowStockValue = lowStockFlag ? 1 : 0;
 
         await db.query(
           `INSERT INTO inventory (
@@ -361,6 +324,209 @@ export async function seedRawMaterials(db: DatabaseConnection, dbType: DatabaseT
   } else {
     console.log(`ℹ️  Raw materials already exist in inventory (skipped seeding)`);
   }
+}
+
+/**
+ * Seed the 6 predefined production stations into the stations table
+ * This is called automatically when creating the database schema
+ */
+export async function seedStations(db: DatabaseConnection, dbType: DatabaseType): Promise<void> {
+  const stations = [
+    {
+      stationName: 'Bottle Feeding station',
+      stationCode: 'STN-001',
+      description: 'Bottle Feeding station',
+      sequenceOrder: 1,
+    },
+    {
+      stationName: 'Sorting and filling station',
+      stationCode: 'STN-002',
+      description: 'Sorting and filling station',
+      sequenceOrder: 2,
+    },
+    {
+      stationName: 'Capping Station',
+      stationCode: 'STN-003',
+      description: 'Capping Station',
+      sequenceOrder: 3,
+    },
+    {
+      stationName: 'Inspection station',
+      stationCode: 'STN-004',
+      description: 'Inspection station',
+      sequenceOrder: 4,
+    },
+    {
+      stationName: 'Storing station',
+      stationCode: 'STN-005',
+      description: 'Storing station',
+      sequenceOrder: 5,
+    },
+    {
+      stationName: 'COBOT Station',
+      stationCode: 'STN-006',
+      description: 'COBOT Station',
+      sequenceOrder: 6,
+    },
+  ];
+
+  let seededCount = 0;
+  for (const station of stations) {
+    try {
+      // Check if station exists
+      const existing: any = await db.query(
+        'SELECT * FROM stations WHERE station_code = ? OR station_name = ?',
+        [station.stationCode, station.stationName]
+      );
+
+      if (Array.isArray(existing) && existing.length === 0) {
+        // Handle boolean values for SQL Server (always MS SQL now)
+        const isActiveValue = 1;
+
+        await db.query(
+          `INSERT INTO stations (
+            station_name, station_code, description, sequence_order, is_active
+          ) VALUES (?, ?, ?, ?, ?)`,
+          [
+            station.stationName,
+            station.stationCode,
+            station.description,
+            station.sequenceOrder,
+            isActiveValue,
+          ]
+        );
+        seededCount++;
+      }
+    } catch (error: any) {
+      console.warn(`Could not seed station ${station.stationCode}:`, error.message);
+      // Continue with other stations even if one fails
+    }
+  }
+
+  if (seededCount > 0) {
+    console.log(`✅ Seeded ${seededCount} production stations`);
+  } else {
+    console.log(`ℹ️  Production stations already exist (skipped seeding)`);
+  }
+}
+
+/**
+ * Seed the 3 static shifts into the shifts table
+ * This is called automatically when creating the database schema
+ */
+export async function seedShifts(db: DatabaseConnection, dbType: DatabaseType): Promise<void> {
+  const shifts = [
+    {
+      shiftId: 'SHIFT-A',
+      shiftName: 'Shift A',
+      description: 'Shift A',
+    },
+    {
+      shiftId: 'SHIFT-B',
+      shiftName: 'Shift B',
+      description: 'Shift B',
+    },
+    {
+      shiftId: 'SHIFT-C',
+      shiftName: 'Shift C',
+      description: 'Shift C',
+    },
+  ];
+
+  let seededCount = 0;
+  for (const shift of shifts) {
+    try {
+      // Check if shift exists
+      const existing: any = await db.query(
+        'SELECT * FROM shifts WHERE shift_id = ? OR shift_name = ?',
+        [shift.shiftId, shift.shiftName]
+      );
+
+      if (Array.isArray(existing) && existing.length === 0) {
+        // Handle boolean values for SQL Server (always MS SQL now)
+        const isActiveValue = 1;
+
+        await db.query(
+          `INSERT INTO shifts (
+            shift_id, shift_name, description, is_active
+          ) VALUES (?, ?, ?, ?)`,
+          [
+            shift.shiftId,
+            shift.shiftName,
+            shift.description,
+            isActiveValue,
+          ]
+        );
+        seededCount++;
+      }
+    } catch (error: any) {
+      console.warn(`Could not seed shift ${shift.shiftId}:`, error.message);
+      // Continue with other shifts even if one fails
+    }
+  }
+
+  if (seededCount > 0) {
+    console.log(`✅ Seeded ${seededCount} shifts`);
+  } else {
+    console.log(`ℹ️  Shifts already exist (skipped seeding)`);
+  }
+}
+
+/**
+ * Seed initial data (raw materials, stations, and shifts)
+ * This is called after schema validation/update
+ */
+export async function seedInitialData(db: DatabaseConnection, dbType: DatabaseType): Promise<{
+  rawMaterials: number;
+  stations: number;
+  shifts: number;
+  errors: string[];
+}> {
+  const results = {
+    rawMaterials: 0,
+    stations: 0,
+    shifts: 0,
+    errors: [] as string[],
+  };
+
+  try {
+    await seedRawMaterials(db, dbType);
+    // Check how many materials were actually seeded by querying the database
+    const materials: any = await db.query(
+      'SELECT COUNT(*) as count FROM inventory WHERE material_code IN (?, ?, ?, ?, ?)', 
+      ['BTL-EMPTY', 'BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE', 'CAP-STD']
+    );
+    // MS SQL returns array with object containing count property
+    results.rawMaterials = Array.isArray(materials) && materials.length > 0 
+      ? (materials[0]?.count ?? materials[0]?.[''] ?? 0) 
+      : 0;
+  } catch (error: any) {
+    results.errors.push(`Raw materials: ${error.message}`);
+  }
+
+  try {
+    await seedStations(db, dbType);
+    // Check how many stations were actually seeded
+    const stations: any = await db.query('SELECT COUNT(*) as count FROM stations');
+    results.stations = Array.isArray(stations) && stations.length > 0 
+      ? (stations[0]?.count ?? stations[0]?.[''] ?? 0) 
+      : 0;
+  } catch (error: any) {
+    results.errors.push(`Stations: ${error.message}`);
+  }
+
+  try {
+    await seedShifts(db, dbType);
+    // Check how many shifts were actually seeded
+    const shifts: any = await db.query('SELECT COUNT(*) as count FROM shifts');
+    results.shifts = Array.isArray(shifts) && shifts.length > 0 
+      ? (shifts[0]?.count ?? shifts[0]?.[''] ?? 0) 
+      : 0;
+  } catch (error: any) {
+    results.errors.push(`Shifts: ${error.message}`);
+  }
+
+  return results;
 }
 
 // Helper to execute queries on tenant DB

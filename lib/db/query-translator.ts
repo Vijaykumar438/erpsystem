@@ -1,12 +1,12 @@
 // SQL Query Translator
-// Translates MySQL-specific syntax to SQL Server syntax when needed
+// Translates SQL syntax for SQL Server compatibility
 
 import { DatabaseType } from './db-types';
 
 /**
- * Translate LIMIT clause from MySQL to SQL Server
- * MySQL: LIMIT n OFFSET m
- * SQL Server: OFFSET m ROWS FETCH NEXT n ROWS ONLY
+ * Translate LIMIT clause to SQL Server syntax
+ * Converts: LIMIT n OFFSET m
+ * To: OFFSET m ROWS FETCH NEXT n ROWS ONLY
  */
 export function translateLimit(query: string, dbType: DatabaseType): string {
   if (dbType === 'mssql') {
@@ -37,9 +37,8 @@ export function translateCreateTable(query: string, dbType: DatabaseType): strin
 }
 
 /**
- * Translate boolean values
- * MySQL: TRUE/FALSE
- * SQL Server: 1/0 or BIT
+ * Translate boolean values for SQL Server
+ * Converts: TRUE/FALSE to 1/0 or BIT
  */
 export function translateBoolean(value: boolean, dbType: DatabaseType): any {
   if (dbType === 'mssql') {
@@ -49,15 +48,15 @@ export function translateBoolean(value: boolean, dbType: DatabaseType): any {
 }
 
 /**
- * Translate date functions
- * MySQL: NOW(), CURRENT_TIMESTAMP, CURDATE()
- * SQL Server: GETDATE(), CURRENT_TIMESTAMP, CAST(GETDATE() AS DATE)
+ * Translate date functions for SQL Server
+ * Converts: NOW() -> GETDATE()
+ * Converts: CURDATE() -> CAST(GETDATE() AS DATE)
  */
 export function translateDateFunction(query: string, dbType: DatabaseType): string {
   if (dbType === 'mssql') {
-    // MySQL NOW() -> SQL Server GETDATE()
+    // NOW() -> GETDATE()
     let translated = query.replace(/NOW\(\)/gi, 'GETDATE()');
-    // MySQL CURDATE() -> SQL Server CAST(GETDATE() AS DATE)
+    // CURDATE() -> CAST(GETDATE() AS DATE)
     translated = translated.replace(/CURDATE\(\)/gi, 'CAST(GETDATE() AS DATE)');
     return translated;
   }
@@ -65,9 +64,8 @@ export function translateDateFunction(query: string, dbType: DatabaseType): stri
 }
 
 /**
- * Translate boolean literals in SQL queries
- * MySQL: TRUE, FALSE
- * SQL Server: 1, 0
+ * Translate boolean literals in SQL queries for SQL Server
+ * Converts: TRUE, FALSE to 1, 0
  */
 export function translateBooleanLiterals(query: string, dbType: DatabaseType): string {
   if (dbType === 'mssql') {
@@ -81,9 +79,8 @@ export function translateBooleanLiterals(query: string, dbType: DatabaseType): s
 }
 
 /**
- * Translate parameter placeholders
- * MySQL: ? (positional)
- * SQL Server: @param0, @param1 (named)
+ * Translate parameter placeholders for SQL Server
+ * Converts: ? (positional) to @param0, @param1 (named)
  * Note: This is a simplified version - complex queries may need manual parameter mapping
  */
 export function translateParameters(query: string, params: any[], dbType: DatabaseType): { query: string; params: any[] } {
@@ -101,9 +98,9 @@ export function translateParameters(query: string, params: any[], dbType: Databa
 }
 
 /**
- * Translate ON DUPLICATE KEY UPDATE (MySQL) to SQL Server IF EXISTS pattern
- * MySQL: INSERT ... ON DUPLICATE KEY UPDATE ...
- * SQL Server: IF EXISTS ... UPDATE ... ELSE INSERT
+ * Translate ON DUPLICATE KEY UPDATE to SQL Server IF EXISTS pattern
+ * Converts: INSERT ... ON DUPLICATE KEY UPDATE ...
+ * To: IF EXISTS ... UPDATE ... ELSE INSERT
  * Note: This is a simplified translation for common patterns
  * For delivery_locations: location is the key column
  */

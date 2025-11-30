@@ -1,7 +1,6 @@
 // Shipping Schedule Generator
 // Generates shipping schedules linked to sales orders
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class ShippingGenerator extends BaseGenerator {

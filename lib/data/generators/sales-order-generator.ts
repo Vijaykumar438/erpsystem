@@ -1,7 +1,6 @@
 // Sales Order Generator
 // Generates sales orders linked to customer orders
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class SalesOrderGenerator extends BaseGenerator {

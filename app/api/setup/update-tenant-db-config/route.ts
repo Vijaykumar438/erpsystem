@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@vercel/postgres';
 
-// Setup endpoint - configures TNT-001 with provided MySQL credentials
+// Setup endpoint - configures TNT-001 with provided SQL Server credentials
 export async function GET() {
   try {
     // Hardcoded for TNT-001 setup (for browser access)
@@ -11,18 +11,18 @@ export async function GET() {
         db_name = 'sql12808213',
         db_username = 'sql12808213',
         db_password = 'zPsGEkK21z',
-        db_port = 3306,
+        db_port = 1433,
         last_updated = CURRENT_TIMESTAMP
       WHERE tenant_id = 'TNT-001'
     `;
 
     return NextResponse.json({
       success: true,
-      message: 'Tenant TNT-001 configured with MySQL database',
+      message: 'Tenant TNT-001 configured with SQL Server database',
       config: {
         host: 'sql12.freesqldatabase.com',
         database: 'sql12808213',
-        port: 3306,
+        port: 1433,
       },
     });
   } catch (error: any) {
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
         db_name = ${dbName},
         db_username = ${dbUsername},
         db_password = ${dbPassword},
-        db_port = ${dbPort || 3306},
+        db_port = ${dbPort || 1433},
         last_updated = CURRENT_TIMESTAMP
       WHERE tenant_id = ${tenantId}
     `;

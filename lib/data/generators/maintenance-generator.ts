@@ -1,7 +1,6 @@
 // Maintenance Generator
 // Generates maintenance records
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class MaintenanceGenerator extends BaseGenerator {

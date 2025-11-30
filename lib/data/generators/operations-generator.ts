@@ -1,7 +1,6 @@
 // Operations Generator
 // Generates production operations records
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class OperationsGenerator extends BaseGenerator {

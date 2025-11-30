@@ -1,7 +1,6 @@
 // Traceability Generator
 // Generates bottle traceability records
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class TraceabilityGenerator extends BaseGenerator {

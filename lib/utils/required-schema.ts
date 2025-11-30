@@ -100,6 +100,13 @@ export const REQUIRED_TABLES_SCHEMA: Record<string, string[]> = {
     'tag_name', 'production_order_id', 'station_id', 'tag_value',
     'timestamp', 'data_type'
   ],
+  stations: [
+    'station_id', 'station_name', 'station_code', 'description',
+    'sequence_order', 'is_active', 'created_at'
+  ],
+  shifts: [
+    'shift_id', 'shift_name', 'description', 'is_active', 'created_at'
+  ],
   // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
   // This ensures real-time accuracy and eliminates cache invalidation complexity
 };
@@ -402,6 +409,22 @@ export const COLUMN_TYPE_MAPPINGS: Record<string, Record<string, string>> = {
     tag_value: 'DECIMAL(10,3)',
     timestamp: 'DATETIME',
     data_type: 'VARCHAR(50)',
+  },
+  stations: {
+    station_id: 'INT',
+    station_name: 'VARCHAR(100)',
+    station_code: 'VARCHAR(50)',
+    description: 'VARCHAR(255)',
+    sequence_order: 'INT',
+    is_active: 'BOOLEAN',
+    created_at: 'TIMESTAMP',
+  },
+  shifts: {
+    shift_id: 'VARCHAR(50)',
+    shift_name: 'VARCHAR(100)',
+    description: 'VARCHAR(255)',
+    is_active: 'BOOLEAN',
+    created_at: 'TIMESTAMP',
   },
   // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
   // This ensures real-time accuracy and eliminates cache invalidation complexity
