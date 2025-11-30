@@ -132,8 +132,8 @@ export async function POST(request: NextRequest) {
           const maxStockLevel = item.maxStockLevel || (item.availableQty * 2); // Default to 2x available
           const suggestedOrderQty = maxStockLevel - availableQty;
 
-          // Handle boolean values for SQL Server
-          const lowStockValue = dbType === 'mssql' ? (lowStockFlag ? 1 : 0) : lowStockFlag;
+          // Handle boolean values for SQL Server (always MS SQL now)
+          const lowStockValue = lowStockFlag ? 1 : 0;
 
           await db.query(
             `INSERT INTO inventory (
@@ -167,11 +167,24 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const hasErrors = results.errors.length > 0;
+    const successMessage = results.inventory > 0
+      ? `Successfully seeded ${results.inventory} raw material(s). ${results.errors.length > 0 ? `${results.errors.length} error(s) occurred.` : ''}`
+      : 'No new materials seeded (all materials already exist).';
+
     return NextResponse.json({
-      success: true,
-      message: 'Tenant data seeded successfully (5 predefined raw materials only)',
+      success: !hasErrors || results.inventory > 0,
+      message: hasErrors && results.inventory === 0
+        ? `Failed to seed materials: ${results.errors.join('; ')}`
+        : successMessage,
       seeded: results,
-    });
+      status: {
+        total: inventory.length,
+        seeded: results.inventory,
+        skipped: inventory.length - results.inventory - results.errors.length,
+        errors: results.errors.length,
+      },
+    }, { status: hasErrors && results.inventory === 0 ? 500 : 200 });
   } catch (error: any) {
     console.error('Seed tenant data error:', error);
     return NextResponse.json({

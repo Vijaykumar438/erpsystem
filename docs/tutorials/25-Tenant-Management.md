@@ -338,7 +338,7 @@ Initial data seeding populates:
 - **Solutions**:
   - Verify database server is running
   - Check hostname/IP address is correct
-  - Verify port number (default 3306)
+  - Verify port number (default 1433 for MS SQL Server)
   - Check firewall settings
   - Ensure network connectivity
 

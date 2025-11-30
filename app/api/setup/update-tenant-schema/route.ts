@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
         dbName: body.dbName,
         dbUsername: body.dbUsername,
         dbPassword: body.dbPassword,
-        dbPort: body.dbPort || 3306,
+        dbPort: body.dbPort || 1433,
       };
     }
     else {
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
 
     // Connect to tenant database
     const db = await getTenantDb(config);
-    const dbType = detectDatabaseType(config.dbPort || 3306);
+    const dbType = detectDatabaseType(config.dbPort || 1433);
 
     // Get existing tables (database-specific query)
     let tables: any[];
@@ -386,6 +386,24 @@ export async function POST(request: NextRequest) {
 
     const success = failed === 0 && pending === 0;
 
+    // Seed initial data if schema operations were successful
+    let seedingResult = null;
+    if (success) {
+      try {
+        const { seedInitialData } = await import('@/lib/db/tenant-db');
+        seedingResult = await seedInitialData(db, dbType);
+        console.log('✅ Initial data seeded:', seedingResult);
+      } catch (error: any) {
+        console.error('Failed to seed initial data:', error);
+        seedingResult = {
+          rawMaterials: 0,
+          stations: 0,
+          shifts: 0,
+          errors: [error.message || 'Failed to seed initial data'],
+        };
+      }
+    }
+
     return NextResponse.json({
       success,
       tenantId: body.tenantId || 'manual',
@@ -406,9 +424,10 @@ export async function POST(request: NextRequest) {
         constraintsDropped: executedOperations.filter(op => op.type === 'drop_constraint' && op.status === 'completed').length,
         errors: failed,
       },
+      seeding: seedingResult,
       canResume: failed > 0 || pending > 0,
       message: success
-        ? `Schema update completed successfully. ${completed} operation(s) completed.`
+        ? `Schema update completed successfully. ${completed} operation(s) completed.${seedingResult && seedingResult.errors.length === 0 ? ' Initial data (5 raw materials, 6 stations, 3 shifts) seeded successfully.' : seedingResult ? ` Initial data seeding completed with ${seedingResult.errors.length} error(s).` : ''}`
         : `Schema update completed with ${failed} error(s). ${completed} operation(s) completed, ${pending} pending.`,
     });
   } catch (error: any) {

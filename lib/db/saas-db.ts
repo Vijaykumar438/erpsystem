@@ -23,7 +23,7 @@ export async function initSaasDatabase() {
         db_name VARCHAR(100),
         db_username VARCHAR(100),
         db_password VARCHAR(255),
-        db_port INTEGER DEFAULT 3306,
+        db_port INTEGER DEFAULT 1433,
         status VARCHAR(20) NOT NULL DEFAULT 'active',
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         created_by VARCHAR(150),
@@ -149,7 +149,7 @@ export const saasDb = {
         ${tenant.tenantName}, ${tenant.email},
         ${tenant.contactPerson}, ${tenant.phone}, ${tenant.dbHost},
         ${tenant.dbName}, ${tenant.dbUsername}, ${tenant.dbPassword},
-        ${tenant.dbPort || 3306}, ${tenant.status}, ${tenant.createdBy}
+        ${tenant.dbPort || 1433}, ${tenant.status}, ${tenant.createdBy}
       )
       RETURNING *
     `;

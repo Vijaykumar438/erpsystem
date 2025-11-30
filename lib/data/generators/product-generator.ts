@@ -1,7 +1,6 @@
 // Product Generator
 // Generates products for the tenant
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class ProductGenerator extends BaseGenerator {

@@ -1,7 +1,6 @@
 // Material Order Generator
 // Generates material orders linked to production orders (auto-generated from BOM)
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class MaterialOrderGenerator extends BaseGenerator {

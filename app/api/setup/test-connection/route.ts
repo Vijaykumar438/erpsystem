@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
       dbName,
       dbUsername,
       dbPassword,
-      dbPort: dbPort || (detectDatabaseType(dbPort) === 'mssql' ? 1433 : 3306),
+      dbPort: dbPort || 1433,
     };
 
     // Attempt connection using abstraction layer
@@ -43,13 +43,12 @@ export async function POST(request: NextRequest) {
     
     let errorMessage = 'Connection failed';
     
-    // Handle both MySQL and SQL Server error codes
+    // Handle SQL Server error codes
     if (error.code === 'ECONNREFUSED' || error.code === 'ESOCKET') {
-      errorMessage = 'Connection refused. Check host and port.';
-    } else if (error.code === 'ER_ACCESS_DENIED_ERROR' || error.code === 'ELOGIN') {
+      errorMessage = 'Connection refused. Check host and port (default: 1433 for MS SQL Server).';
+    } else if (error.code === 'ELOGIN' || error.number === 18456) {
+      // SQL Server error 18456 = Login failed
       errorMessage = 'Access denied. Check username and password.';
-    } else if (error.code === 'ER_BAD_DB_ERROR') {
-      errorMessage = 'Database does not exist.';
     } else if (error.code === 'ETIMEDOUT' || error.code === 'ENOTFOUND' || error.code === 'ETIMEOUT') {
       errorMessage = 'Cannot reach host. Check hostname/IP.';
     } else if (error.message) {

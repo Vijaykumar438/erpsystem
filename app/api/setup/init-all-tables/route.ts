@@ -14,15 +14,12 @@ export async function POST() {
 
     return NextResponse.json({
       success: true,
-      message: 'All database tables initialized successfully',
+      message: 'SAAS database tables initialized successfully (tenants and users only)',
       tables: [
-        'tenants', 'users', 'products', 'inventory', 'bom',
-        'customer_orders', 'sales_orders', 'production_orders',
-        'material_orders', 'quality_inspections', 'oee', 'spc',
-        'shipping_schedules', 'bottle_traceability', 'maintenance',
-        'sop_library', 'delivery_locations'
+        'tenants', 'users'
       ],
-      count: 17,
+      count: 2,
+      note: 'Tenant operational data tables are created in each tenant\'s MS SQL Server 2022 database via init-tenant-db endpoint',
     });
   } catch (error: any) {
     console.error('Schema initialization error:', error);

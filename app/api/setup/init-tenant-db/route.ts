@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
         dbName: body.dbName,
         dbUsername: body.dbUsername,
         dbPassword: body.dbPassword,
-        dbPort: body.dbPort || 3306,
+        dbPort: body.dbPort || 1433,
       };
     }
     else {
@@ -81,6 +81,8 @@ export async function POST(request: NextRequest) {
       'delivery_locations',
       'operations',
       'scada_data',
+      'stations',
+      'shifts',
       // 'dashboard' - Removed: KPIs calculated on-the-fly, no caching table needed
     ];
 
@@ -117,7 +119,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Tenant database ${config.dbName} initialized successfully. Schema created and 5 raw materials seeded.`,
+      message: `Tenant database ${config.dbName} initialized successfully. Schema created, 5 raw materials, 6 stations, and 3 shifts seeded.`,
       tenantId: body.tenantId || 'manual',
       tables: requiredTables,
       tableCount: requiredTables.length,
@@ -129,7 +131,9 @@ export async function POST(request: NextRequest) {
       },
       seeded: {
         rawMaterials: 5,
-        message: '5 predefined raw materials automatically seeded into inventory',
+        stations: 6,
+        shifts: 3,
+        message: '5 predefined raw materials, 6 production stations, and 3 static shifts automatically seeded',
       },
     });
   } catch (error: any) {

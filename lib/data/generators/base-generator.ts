@@ -58,14 +58,14 @@ export abstract class BaseGenerator {
   }
 
   /**
-   * Format date for DATETIME/DATETIME2 (works for both MySQL and SQL Server)
+   * Format date for DATETIME2 (SQL Server)
    */
   protected formatDateTime(date: Date): string {
     return date.toISOString().slice(0, 19).replace('T', ' ');
   }
 
   /**
-   * Format date for DATE (works for both MySQL and SQL Server)
+   * Format date for DATE (SQL Server)
    */
   protected formatDate(date: Date): string {
     return date.toISOString().slice(0, 10);
@@ -101,7 +101,7 @@ export abstract class BaseGenerator {
   }
 
   /**
-   * Format boolean for database (MySQL: TRUE/FALSE, SQL Server: 1/0)
+   * Format boolean for database (SQL Server: 1/0)
    * Note: This is handled at the query level, but kept for compatibility
    */
   protected formatBoolean(value: boolean): any {
@@ -152,7 +152,7 @@ export abstract class BaseGenerator {
   }
 
   /**
-   * Execute query and return result in MySQL format [rows, fields]
+   * Execute query and return result in [rows, fields] format
    * This is for compatibility with existing code that expects [rows, fields] format
    */
   protected async executeQuery(query: string, params: any[] = []): Promise<[any[], any]> {

@@ -189,7 +189,7 @@ export async function POST(request: NextRequest) {
       );
 
       // Check if there are existing materials with the same date range (same recipe)
-      // Normalize dates to strings for comparison (MySQL returns dates as strings or Date objects)
+      // Normalize dates to strings for comparison (SQL Server returns dates as strings or Date objects)
       const normalizeDate = (date: any): string | null => {
         if (!date) return null;
         if (date instanceof Date) return date.toISOString().slice(0, 10);

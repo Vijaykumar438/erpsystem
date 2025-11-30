@@ -1,7 +1,6 @@
 // Production Order Generator
 // Generates production orders linked to sales orders
 
-import mysql from 'mysql2/promise';
 import { BaseGenerator } from './base-generator';
 
 export class ProductionOrderGenerator extends BaseGenerator {

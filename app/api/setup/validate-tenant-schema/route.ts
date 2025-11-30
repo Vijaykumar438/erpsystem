@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
         dbName: body.dbName,
         dbUsername: body.dbUsername,
         dbPassword: body.dbPassword,
-        dbPort: body.dbPort || (detectDatabaseType(body.dbPort) === 'mssql' ? 1433 : 3306),
+        dbPort: body.dbPort || 1433,
       };
     }
     else {
