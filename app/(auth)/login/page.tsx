@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 import { Form, Input, Button, message, Modal } from 'antd';
 import { 
   UserOutlined, 
@@ -189,17 +188,6 @@ export default function LoginPage() {
         <div className="w-full p-16 space-y-20">
           {/* Hero Section */}
           <div>
-            <div className="mb-10">
-              <Image 
-                src="/logo.png" 
-                alt="Wondersys Logo" 
-                width={240} 
-                height={47}
-                priority
-                className="object-contain"
-              />
-            </div>
-            
             <div className="mb-6">
               <span className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-100 border border-indigo-200 rounded-full text-indigo-700 text-sm font-semibold">
                 <BookOutlined /> Educational ERP Simulator
@@ -371,7 +359,7 @@ export default function LoginPage() {
 
           {/* Footer */}
           <div className="text-center text-gray-500 text-sm pb-8">
-            <p>© 2024 Wondersys ERP Simulator. Educational Platform.</p>
+            <p>© 2025 Wondersys ERP Simulator. Educational Platform.</p>
             <p className="mt-2">
               Need help? Contact{' '}
               <a href="mailto:support@wondersys.com" className="text-indigo-600 hover:text-indigo-700 font-semibold">
@@ -387,14 +375,6 @@ export default function LoginPage() {
         <div className="w-full max-w-md">
           {/* Mobile Logo */}
           <div className="lg:hidden text-center mb-8">
-            <Image 
-              src="/logo.png" 
-              alt="Wondersys Logo" 
-              width={180} 
-              height={35}
-              priority
-              className="object-contain mx-auto mb-4"
-            />
             <h1 className="text-2xl font-bold text-gray-800 mb-2">Wondersys ERP</h1>
             <p className="text-gray-600">Educational ERP Simulator</p>
           </div>

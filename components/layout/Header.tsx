@@ -27,6 +27,7 @@ export default function Header() {
   const { session, logout } = useAuthStore();
   const { selectedTenantId, setSelectedTenantId } = useTenantStore();
   const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [currentTenantLogo, setCurrentTenantLogo] = useState<string | null>(null);
   
   // Fetch tenants when super_admin logs in
   useEffect(() => {
@@ -53,6 +54,38 @@ export default function Header() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.role]);
+
+  // Get current tenant logo
+  useEffect(() => {
+    const getCurrentTenantLogo = () => {
+      if (session?.user?.role === 'super_admin' && selectedTenantId) {
+        // For super admin, get logo from selected tenant
+        const selectedTenant = tenants.find(t => t.tenantId === selectedTenantId);
+        setCurrentTenantLogo(selectedTenant?.logoUrl || null);
+      } else if (session?.user?.tenantId) {
+        // For regular users, fetch their tenant's logo
+        const fetchTenantLogo = async () => {
+          try {
+            const response = await api.get(`/api/super-admin/tenants/${session.user.tenantId}`);
+            const data = await response.json();
+            if (data.success && data.data?.logoUrl) {
+              setCurrentTenantLogo(data.data.logoUrl);
+            } else {
+              setCurrentTenantLogo(null);
+            }
+          } catch (error) {
+            console.error('Failed to fetch tenant logo:', error);
+            setCurrentTenantLogo(null);
+          }
+        };
+        fetchTenantLogo();
+      } else {
+        setCurrentTenantLogo(null);
+      }
+    };
+
+    getCurrentTenantLogo();
+  }, [session?.user?.role, session?.user?.tenantId, selectedTenantId, tenants]);
 
   const notifications = [
     {
@@ -180,15 +213,30 @@ export default function Header() {
     >
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => router.push('/dashboard')}>
-          <Image 
-            src="/logo.png" 
-            alt="Logo" 
-            width={40} 
-            height={40}
-            priority
-            className="object-contain"
-            style={{ objectFit: 'contain' }}
-          />
+          <div className="w-10 h-10 flex items-center justify-center overflow-hidden">
+            {currentTenantLogo ? (
+              <img 
+                src={currentTenantLogo} 
+                alt="Tenant Logo" 
+                className="w-full h-full object-contain"
+                style={{ objectFit: 'contain' }}
+                onError={(e) => {
+                  // Fallback to default logo if image fails to load
+                  e.currentTarget.src = '/logo.png';
+                }}
+              />
+            ) : (
+              <Image 
+                src="/logo.png" 
+                alt="Logo" 
+                width={40} 
+                height={40}
+                priority
+                className="object-contain"
+                style={{ objectFit: 'contain' }}
+              />
+            )}
+          </div>
           <div className="border-l border-orange-300 pl-3">
             <p className="text-xs font-medium text-orange-700 leading-tight">{session?.user?.tenantName}</p>
           </div>

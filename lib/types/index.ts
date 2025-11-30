@@ -20,6 +20,7 @@ export interface Tenant {
   dbPassword?: string;
   dbPort?: number;
   status: Status;
+  logoUrl?: string;
   createdAt: string;
   createdBy?: string;
   lastUpdated?: string;

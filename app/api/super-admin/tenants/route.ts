@@ -19,6 +19,7 @@ function mapTenantResponse(t: any) {
     dbPassword: t.db_password,
     dbPort: t.db_port,
     status: t.status,
+    logoUrl: t.logo_url,
     createdAt: t.created_at,
     createdBy: t.created_by,
     lastUpdated: t.last_updated,
@@ -66,6 +67,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  let savedLogoUrl: string | null = null;
+  
   try {
     // Verify JWT authentication
     const user = authenticate(request);
@@ -78,10 +81,80 @@ export async function POST(request: NextRequest) {
       return forbiddenResponse('Only super admin can create tenants');
     }
 
-    const body = await request.json();
+    // Check if request is FormData (with logo) or JSON
+    const contentType = request.headers.get('content-type') || '';
+    let body: any;
+    let logoUrl: string | null = null;
+
+    if (contentType.includes('multipart/form-data')) {
+      // Handle FormData with logo upload
+      const formData = await request.formData();
+      const logoFile = formData.get('logo') as File | null;
+      
+      // Extract other form fields
+      body = {
+        tenantName: formData.get('tenantName')?.toString(),
+        email: formData.get('email')?.toString(),
+        contactPerson: formData.get('contactPerson')?.toString(),
+        phone: formData.get('phone')?.toString(),
+        dbHost: formData.get('dbHost')?.toString(),
+        dbName: formData.get('dbName')?.toString(),
+        dbUsername: formData.get('dbUsername')?.toString(),
+        dbPassword: formData.get('dbPassword')?.toString(),
+        dbPort: formData.get('dbPort') ? parseInt(formData.get('dbPort')!.toString()) : 1433,
+        status: formData.get('status')?.toString() || 'active',
+        createdBy: formData.get('createdBy')?.toString(),
+      };
+
+      // Handle logo upload if provided
+      if (logoFile && logoFile.size > 0) {
+        const { 
+          validateLogoFileType, 
+          validateLogoFileSize, 
+          generateUniqueLogoFileName, 
+          saveLogoFile 
+        } = await import('@/lib/utils/logo-storage');
+        
+        // Validate logo file
+        if (!validateLogoFileType(logoFile.name, logoFile.type)) {
+          return NextResponse.json({
+            success: false,
+            message: 'Invalid logo file type. Only PNG, JPG, and SVG files are allowed.',
+          }, { status: 400 });
+        }
+
+        if (!validateLogoFileSize(logoFile.size)) {
+          return NextResponse.json({
+            success: false,
+            message: 'Logo file size exceeds 5MB limit',
+          }, { status: 400 });
+        }
+
+        // Generate unique filename (we'll use a temporary tenant ID for now)
+        const tempTenantId = `TEMP-${Date.now()}`;
+        const uniqueFileName = generateUniqueLogoFileName(logoFile.name, tempTenantId);
+        
+        // Save logo file
+        logoUrl = await saveLogoFile(logoFile, uniqueFileName);
+        savedLogoUrl = logoUrl;
+      }
+    } else {
+      // Handle JSON request (backward compatibility)
+      body = await request.json();
+      logoUrl = body.logoUrl || null;
+    }
 
     // Validate required fields
     if (!body.tenantName || !body.email) {
+      // Clean up uploaded logo if validation fails
+      if (savedLogoUrl) {
+        try {
+          const { deleteLogoFile } = await import('@/lib/utils/logo-storage');
+          await deleteLogoFile(savedLogoUrl);
+        } catch (cleanupError) {
+          console.error('Error cleaning up logo:', cleanupError);
+        }
+      }
       return NextResponse.json(
         { success: false, message: 'Tenant name and email are required' },
         { status: 400 }
@@ -89,6 +162,15 @@ export async function POST(request: NextRequest) {
     }
 
     if (!useDatabase) {
+      // Clean up uploaded logo if database is not configured
+      if (savedLogoUrl) {
+        try {
+          const { deleteLogoFile } = await import('@/lib/utils/logo-storage');
+          await deleteLogoFile(savedLogoUrl);
+        } catch (cleanupError) {
+          console.error('Error cleaning up logo:', cleanupError);
+        }
+      }
       return NextResponse.json({
         success: false,
         message: 'Database not configured',
@@ -107,6 +189,7 @@ export async function POST(request: NextRequest) {
       dbPassword: body.dbPassword,
       dbPort: body.dbPort || 1433,
       status: body.status || 'active',
+      logoUrl: logoUrl,
       createdBy: body.createdBy,
     });
     
@@ -116,10 +199,21 @@ export async function POST(request: NextRequest) {
       message: `Tenant '${body.tenantName}' created successfully`,
       source: 'database',
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Create tenant error:', error);
+    
+    // Clean up uploaded logo if error occurred
+    if (savedLogoUrl) {
+      try {
+        const { deleteLogoFile } = await import('@/lib/utils/logo-storage');
+        await deleteLogoFile(savedLogoUrl);
+      } catch (cleanupError) {
+        console.error('Error cleaning up logo:', cleanupError);
+      }
+    }
+    
     return NextResponse.json(
-      { success: false, message: 'Failed to create tenant' },
+      { success: false, message: error.message || 'Failed to create tenant' },
       { status: 500 }
     );
   }

@@ -25,11 +25,33 @@ export async function initSaasDatabase() {
         db_password VARCHAR(255),
         db_port INTEGER DEFAULT 1433,
         status VARCHAR(20) NOT NULL DEFAULT 'active',
+        logo_url VARCHAR(500),
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         created_by VARCHAR(150),
         last_updated TIMESTAMP
       )
     `;
+
+    // Add logo_url column to existing tenants table if it doesn't exist
+    // PostgreSQL doesn't support IF NOT EXISTS for ALTER TABLE, so we check first
+    try {
+      const columnExists = await sql`
+        SELECT column_name 
+        FROM information_schema.columns 
+        WHERE table_name = 'tenants' 
+        AND column_name = 'logo_url'
+      `;
+      
+      if (columnExists.rows.length === 0) {
+        await sql`ALTER TABLE tenants ADD COLUMN logo_url VARCHAR(500)`;
+        console.log('✅ Added logo_url column to tenants table');
+      } else {
+        console.log('✅ logo_url column already exists');
+      }
+    } catch (error: any) {
+      console.error('Error adding logo_url column:', error.message);
+      // Don't throw - column might already exist or table might not exist yet
+    }
 
     // Create function to generate tenant ID
     await sql`
@@ -144,12 +166,12 @@ export const saasDb = {
       INSERT INTO tenants (
         tenant_name, email, contact_person, phone,
         db_host, db_name, db_username, db_password, db_port,
-        status, created_by
+        status, logo_url, created_by
       ) VALUES (
         ${tenant.tenantName}, ${tenant.email},
         ${tenant.contactPerson}, ${tenant.phone}, ${tenant.dbHost},
         ${tenant.dbName}, ${tenant.dbUsername}, ${tenant.dbPassword},
-        ${tenant.dbPort || 1433}, ${tenant.status}, ${tenant.createdBy}
+        ${tenant.dbPort || 1433}, ${tenant.status}, ${tenant.logoUrl || null}, ${tenant.createdBy}
       )
       RETURNING *
     `;
@@ -158,18 +180,25 @@ export const saasDb = {
 
   // Update tenant
   updateTenant: async (tenantId: string, updates: any) => {
+    // Get current tenant to preserve values that aren't being updated
+    const current = await saasDb.getTenant(tenantId);
+    if (!current) {
+      throw new Error('Tenant not found');
+    }
+    
     const result = await sql`
       UPDATE tenants SET
-        tenant_name = ${updates.tenantName},
-        email = ${updates.email},
-        contact_person = ${updates.contactPerson},
-        phone = ${updates.phone},
-        db_host = ${updates.dbHost},
-        db_name = ${updates.dbName},
-        db_username = ${updates.dbUsername},
-        db_password = ${updates.dbPassword},
-        db_port = ${updates.dbPort},
-        status = ${updates.status},
+        tenant_name = ${updates.tenantName ?? current.tenant_name},
+        email = ${updates.email ?? current.email},
+        contact_person = ${updates.contactPerson ?? current.contact_person},
+        phone = ${updates.phone ?? current.phone},
+        db_host = ${updates.dbHost ?? current.db_host},
+        db_name = ${updates.dbName ?? current.db_name},
+        db_username = ${updates.dbUsername ?? current.db_username},
+        db_password = ${updates.dbPassword ?? current.db_password},
+        db_port = ${updates.dbPort ?? current.db_port},
+        status = ${updates.status ?? current.status},
+        logo_url = ${updates.logoUrl !== undefined ? updates.logoUrl : current.logo_url},
         last_updated = CURRENT_TIMESTAMP
       WHERE tenant_id = ${tenantId}
       RETURNING *

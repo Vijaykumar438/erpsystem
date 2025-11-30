@@ -18,6 +18,7 @@ function mapTenantResponse(t: any) {
     dbPassword: t.db_password,
     dbPort: t.db_port,
     status: t.status,
+    logoUrl: t.logo_url,
     createdAt: t.created_at,
     createdBy: t.created_by,
     lastUpdated: t.last_updated,
@@ -72,6 +73,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  let savedLogoUrl: string | null = null;
+  let oldLogoUrl: string | null = null;
+  
   try {
     // Verify authentication
     const user = authenticate(request);
@@ -84,10 +88,118 @@ export async function PUT(
       return forbiddenResponse();
     }
 
-    const body = await request.json();
+    // Get existing tenant to check for old logo
+    const existingTenant = await saasDb.getTenant(params.id);
+    if (existingTenant) {
+      oldLogoUrl = existingTenant.logo_url;
+    }
+
+    // Check if request is FormData (with logo) or JSON
+    const contentType = request.headers.get('content-type') || '';
+    let body: any;
+    let logoUrl: string | null | undefined = undefined;
+
+    if (contentType.includes('multipart/form-data')) {
+      // Handle FormData with logo upload
+      const formData = await request.formData();
+      const logoFile = formData.get('logo') as File | null;
+      const removeLogo = formData.get('removeLogo')?.toString() === 'true';
+      
+      // Extract other form fields
+      body = {
+        tenantName: formData.get('tenantName')?.toString(),
+        email: formData.get('email')?.toString(),
+        contactPerson: formData.get('contactPerson')?.toString(),
+        phone: formData.get('phone')?.toString(),
+        dbHost: formData.get('dbHost')?.toString(),
+        dbName: formData.get('dbName')?.toString(),
+        dbUsername: formData.get('dbUsername')?.toString(),
+        dbPassword: formData.get('dbPassword')?.toString(),
+        dbPort: formData.get('dbPort') ? parseInt(formData.get('dbPort')!.toString()) : 1433,
+        status: formData.get('status')?.toString(),
+      };
+
+      // Handle logo removal
+      if (removeLogo) {
+        logoUrl = null; // Explicitly set to null for removal
+        // Delete old logo if exists
+        if (oldLogoUrl) {
+          try {
+            const { deleteLogoFile } = await import('@/lib/utils/logo-storage');
+            await deleteLogoFile(oldLogoUrl);
+          } catch (cleanupError) {
+            console.error('Error deleting old logo:', cleanupError);
+          }
+        }
+      }
+      // Handle logo upload if provided
+      else if (logoFile && logoFile.size > 0) {
+        const { 
+          validateLogoFileType, 
+          validateLogoFileSize, 
+          generateUniqueLogoFileName, 
+          saveLogoFile,
+          deleteLogoFile
+        } = await import('@/lib/utils/logo-storage');
+        
+        // Validate logo file
+        if (!validateLogoFileType(logoFile.name, logoFile.type)) {
+          return NextResponse.json({
+            success: false,
+            message: 'Invalid logo file type. Only PNG, JPG, and SVG files are allowed.',
+          }, { status: 400 });
+        }
+
+        if (!validateLogoFileSize(logoFile.size)) {
+          return NextResponse.json({
+            success: false,
+            message: 'Logo file size exceeds 5MB limit',
+          }, { status: 400 });
+        }
+
+        // Generate unique filename
+        const uniqueFileName = generateUniqueLogoFileName(logoFile.name, params.id);
+        
+        // Save new logo file
+        logoUrl = await saveLogoFile(logoFile, uniqueFileName);
+        savedLogoUrl = logoUrl;
+        
+        // Delete old logo if exists
+        if (oldLogoUrl) {
+          try {
+            await deleteLogoFile(oldLogoUrl);
+          } catch (cleanupError) {
+            console.error('Error deleting old logo:', cleanupError);
+          }
+        }
+      } else {
+        // No logo change, keep existing
+        logoUrl = undefined; // Don't update logo_url field
+      }
+    } else {
+      // Handle JSON request (backward compatibility)
+      body = await request.json();
+      logoUrl = body.logoUrl !== undefined ? body.logoUrl : undefined;
+      
+      // If explicitly setting to null, delete old logo
+      if (logoUrl === null && oldLogoUrl) {
+        try {
+          const { deleteLogoFile } = await import('@/lib/utils/logo-storage');
+          await deleteLogoFile(oldLogoUrl);
+        } catch (cleanupError) {
+          console.error('Error deleting old logo:', cleanupError);
+        }
+      }
+    }
 
     if (useDatabase) {
-      const updated = await saasDb.updateTenant(params.id, body);
+      // Only include logoUrl in update if it was explicitly set
+      const updateData = { ...body };
+      if (logoUrl !== undefined) {
+        updateData.logoUrl = logoUrl;
+      }
+      
+      const updated = await saasDb.updateTenant(params.id, updateData);
       
       return NextResponse.json({
         success: true,
@@ -101,6 +213,18 @@ export async function PUT(
       message: 'Database not configured',
     }, { status: 500 });
   } catch (error: any) {
+    console.error('Update tenant error:', error);
+    
+    // Clean up uploaded logo if error occurred
+    if (savedLogoUrl) {
+      try {
+        const { deleteLogoFile } = await import('@/lib/utils/logo-storage');
+        await deleteLogoFile(savedLogoUrl);
+      } catch (cleanupError) {
+        console.error('Error cleaning up logo:', cleanupError);
+      }
+    }
+    
     return NextResponse.json({
       success: false,
       message: error.message || 'Failed to update tenant',

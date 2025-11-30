@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Dropdown, notification, Checkbox, Progress, Radio } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Dropdown, notification, Checkbox, Progress, Radio, Upload } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -20,6 +20,7 @@ import {
   CloseCircleFilled,
   LoadingOutlined,
   ReloadOutlined,
+  UploadOutlined,
 } from '@ant-design/icons';
 import { Tenant } from '@/lib/types';
 import { useAuthStore } from '@/lib/store/authStore';
@@ -62,6 +63,9 @@ export default function TenantManagementPage() {
   const [form] = Form.useForm();
   const { session } = useAuthStore();
   const { isTutorialMode } = useTutorialStore();
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [removeLogo, setRemoveLogo] = useState(false);
 
   useEffect(() => {
     // Don't fetch data if tutorial mode is enabled
@@ -203,6 +207,9 @@ export default function TenantManagementPage() {
     form.resetFields();
     setConnectionStatus('idle');
     setSchemaStatus('idle');
+    setLogoFile(null);
+    setLogoPreview(null);
+    setRemoveLogo(false);
     setModalOpen(true);
   };
 
@@ -449,6 +456,11 @@ export default function TenantManagementPage() {
   const handleEdit = (tenant: Tenant) => {
     setEditingTenant(tenant);
     form.setFieldsValue(tenant);
+    setLogoFile(null);
+    setLogoPreview(tenant.logoUrl || null);
+    setRemoveLogo(false);
+    setConnectionStatus('idle');
+    setSchemaStatus('idle');
     setModalOpen(true);
   };
 
@@ -482,14 +494,48 @@ export default function TenantManagementPage() {
         ? `/api/super-admin/tenants/${editingTenant.tenantId}`
         : '/api/super-admin/tenants';
       
+      // Create FormData for file upload
+      const formData = new FormData();
+      formData.append('tenantName', values.tenantName);
+      formData.append('email', values.email);
+      if (values.contactPerson) formData.append('contactPerson', values.contactPerson);
+      if (values.phone) formData.append('phone', values.phone);
+      if (values.dbHost) formData.append('dbHost', values.dbHost);
+      if (values.dbName) formData.append('dbName', values.dbName);
+      if (values.dbUsername) formData.append('dbUsername', values.dbUsername);
+      if (values.dbPassword) formData.append('dbPassword', values.dbPassword);
+      if (values.dbPort) formData.append('dbPort', values.dbPort.toString());
+      if (values.status) formData.append('status', values.status);
+      if (!editingTenant && session?.user?.email) {
+        formData.append('createdBy', session.user.email);
+      }
+      
+      // Handle logo upload
+      if (removeLogo) {
+        formData.append('removeLogo', 'true');
+      } else if (logoFile) {
+        formData.append('logo', logoFile);
+      }
+
+      // Use authenticatedFetch for FormData
+      const { authenticatedFetch } = await import('@/lib/utils/api-client');
       const response = editingTenant
-        ? await api.put(url, { ...values })
-        : await api.post(url, { ...values, createdBy: session?.user?.email });
+        ? await authenticatedFetch(url, {
+            method: 'PUT',
+            body: formData,
+          })
+        : await authenticatedFetch(url, {
+            method: 'POST',
+            body: formData,
+          });
 
       const data = await response.json();
       if (data.success) {
         message.success(`Tenant ${editingTenant ? 'updated' : 'created'} successfully`);
         setModalOpen(false);
+        setLogoFile(null);
+        setLogoPreview(null);
+        setRemoveLogo(false);
         fetchTenants();
       } else {
         message.error(data.message || 'Operation failed');
@@ -975,6 +1021,116 @@ export default function TenantManagementPage() {
 
           <Form.Item name="phone" label="Phone Number">
             <Input placeholder="+1-234-567-8900" />
+          </Form.Item>
+
+          <h3 className="text-lg font-semibold mb-4 mt-6">Logo</h3>
+          <Form.Item label="Tenant Logo">
+            <div className="space-y-4">
+              {/* Logo Preview */}
+              {(logoPreview || logoFile) && !removeLogo && (
+                <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                  <div className="w-16 h-16 border border-gray-300 rounded-lg overflow-hidden bg-white flex items-center justify-center">
+                    {logoFile ? (
+                      <img 
+                        src={URL.createObjectURL(logoFile)} 
+                        alt="Logo preview" 
+                        className="w-full h-full object-contain"
+                      />
+                    ) : logoPreview ? (
+                      <img 
+                        src={logoPreview} 
+                        alt="Current logo" 
+                        className="w-full h-full object-contain"
+                        onError={(e) => {
+                          e.currentTarget.src = '/logo.png';
+                        }}
+                      />
+                    ) : null}
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm text-gray-600">
+                      {logoFile ? 'New logo selected' : 'Current logo'}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      Logo will be displayed at 40x40px in the header
+                    </p>
+                  </div>
+                  <Button
+                    type="text"
+                    danger
+                    icon={<DeleteOutlined />}
+                    onClick={() => {
+                      setLogoFile(null);
+                      if (editingTenant && editingTenant.logoUrl) {
+                        setRemoveLogo(true);
+                        setLogoPreview(null);
+                      } else {
+                        setLogoPreview(null);
+                      }
+                    }}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              )}
+
+              {/* Upload Component */}
+              {!logoPreview && !logoFile && !removeLogo && (
+                <Upload
+                  accept="image/png,image/jpeg,image/jpg,image/svg+xml"
+                  maxCount={1}
+                  beforeUpload={(file) => {
+                    // Validate file type
+                    const isValidType = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'].includes(file.type);
+                    if (!isValidType) {
+                      message.error('Only PNG, JPG, and SVG files are allowed');
+                      return false;
+                    }
+                    
+                    // Validate file size (5MB)
+                    const isLt5M = file.size / 1024 / 1024 < 5;
+                    if (!isLt5M) {
+                      message.error('Logo must be smaller than 5MB');
+                      return false;
+                    }
+                    
+                    setLogoFile(file);
+                    setRemoveLogo(false);
+                    return false; // Prevent auto upload
+                  }}
+                  onRemove={() => {
+                    setLogoFile(null);
+                  }}
+                  showUploadList={false}
+                >
+                  <Button icon={<UploadOutlined />}>Upload Logo</Button>
+                </Upload>
+              )}
+
+              {removeLogo && (
+                <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                  <p className="text-sm text-yellow-800">
+                    Logo will be removed when you save
+                  </p>
+                  <Button
+                    type="link"
+                    size="small"
+                    onClick={() => {
+                      setRemoveLogo(false);
+                      if (editingTenant?.logoUrl) {
+                        setLogoPreview(editingTenant.logoUrl);
+                      }
+                    }}
+                  >
+                    Cancel removal
+                  </Button>
+                </div>
+              )}
+
+              <p className="text-xs text-gray-500">
+                Supported formats: PNG, JPG, SVG. Max size: 5MB. Logo will be displayed at a fixed 40x40px size.
+              </p>
+            </div>
           </Form.Item>
 
           <h3 className="text-lg font-semibold mb-4 mt-6">Database Configuration</h3>

@@ -29,6 +29,7 @@ export async function initializeAllTables() {
         db_password VARCHAR(255),
         db_port INTEGER DEFAULT 1433,
         status VARCHAR(20) NOT NULL DEFAULT 'active',
+        logo_url VARCHAR(500),
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         created_by VARCHAR(150),
         last_updated TIMESTAMP
