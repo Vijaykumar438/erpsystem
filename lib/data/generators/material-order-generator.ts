@@ -40,9 +40,9 @@ export class MaterialOrderGenerator extends BaseGenerator {
                   inv.material_description, inv.unit_of_measure, inv.available_qty
            FROM bom
            LEFT JOIN inventory inv ON bom.material_code = inv.material_code
-           WHERE bom.product_code = ? AND bom.is_active = TRUE
-           AND (bom.effective_date IS NULL OR bom.effective_date <= CURDATE())
-           AND (bom.expiry_date IS NULL OR bom.expiry_date >= CURDATE())`,
+           WHERE bom.product_code = ? AND bom.is_active = 1
+           AND (bom.effective_date IS NULL OR bom.effective_date <= CAST(GETDATE() AS DATE))
+           AND (bom.expiry_date IS NULL OR bom.expiry_date >= CAST(GETDATE() AS DATE))`,
           [po.product_code]
         );
 

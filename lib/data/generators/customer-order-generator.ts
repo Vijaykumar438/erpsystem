@@ -13,9 +13,9 @@ export class CustomerOrderGenerator extends BaseGenerator {
     const [bomItems]: any = await this.executeQuery(
       `SELECT DISTINCT product_code, product_description 
        FROM bom 
-       WHERE is_active = TRUE
-       AND (effective_date IS NULL OR effective_date <= CURDATE())
-       AND (expiry_date IS NULL OR expiry_date >= CURDATE())`
+       WHERE is_active = 1
+       AND (effective_date IS NULL OR effective_date <= CAST(GETDATE() AS DATE))
+       AND (expiry_date IS NULL OR expiry_date >= CAST(GETDATE() AS DATE))`
     );
     this.productCodes = bomItems.map((b: any) => b.product_code);
     const productPrices: Record<string, number> = {};
@@ -135,13 +135,17 @@ export class CustomerOrderGenerator extends BaseGenerator {
             ]
           );
 
-          // Add delivery location if not exists
+          // Add delivery location if not exists (MS SQL Server MERGE statement)
           try {
             await this.executeQuery(
-              `INSERT INTO delivery_locations (location, usage_count)
-               VALUES (?, 1)
-               ON DUPLICATE KEY UPDATE usage_count = usage_count + 1`,
-              [deliveryLocation]
+              `MERGE delivery_locations AS target
+               USING (SELECT ? AS location) AS source
+               ON target.location = source.location
+               WHEN MATCHED THEN
+                 UPDATE SET usage_count = usage_count + 1
+               WHEN NOT MATCHED THEN
+                 INSERT (location, usage_count) VALUES (?, 1);`,
+              [deliveryLocation, deliveryLocation]
             );
           } catch (error) {
             // Ignore duplicate location errors

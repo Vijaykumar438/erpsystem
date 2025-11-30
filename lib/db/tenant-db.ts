@@ -266,15 +266,22 @@ export async function seedRawMaterials(db: DatabaseConnection, dbType: DatabaseT
   ];
 
   let seededCount = 0;
+  let skippedCount = 0;
   for (const item of inventory) {
     try {
-      // Check if material exists
+      // Check if material exists - use COUNT for more reliable check
       const existing: any = await db.query(
-        'SELECT * FROM inventory WHERE material_code = ?',
+        'SELECT COUNT(*) as count FROM inventory WHERE material_code = ?',
         [item.materialCode]
       );
 
-      if (Array.isArray(existing) && existing.length === 0) {
+      // MS SQL returns array with object containing count property
+      const count = Array.isArray(existing) && existing.length > 0 
+        ? (existing[0]?.count ?? existing[0]?.[''] ?? 0)
+        : 0;
+      const exists = count > 0;
+
+      if (!exists) {
         // Calculate low_stock_flag and shortage_qty
         const availableQty = item.availableQty || 0;
         const reorderLevel = item.reorderLevel || 0;
@@ -312,6 +319,8 @@ export async function seedRawMaterials(db: DatabaseConnection, dbType: DatabaseT
           ]
         );
         seededCount++;
+      } else {
+        skippedCount++;
       }
     } catch (error: any) {
       console.warn(`Could not seed material ${item.materialCode}:`, error.message);
@@ -321,8 +330,12 @@ export async function seedRawMaterials(db: DatabaseConnection, dbType: DatabaseT
 
   if (seededCount > 0) {
     console.log(`✅ Seeded ${seededCount} raw materials into inventory`);
-  } else {
-    console.log(`ℹ️  Raw materials already exist in inventory (skipped seeding)`);
+  }
+  if (skippedCount > 0) {
+    console.log(`ℹ️  Skipped ${skippedCount} raw materials (already exist)`);
+  }
+  if (seededCount === 0 && skippedCount === 0) {
+    console.log(`⚠️  No materials were processed`);
   }
 }
 
@@ -371,15 +384,22 @@ export async function seedStations(db: DatabaseConnection, dbType: DatabaseType)
   ];
 
   let seededCount = 0;
+  let skippedCount = 0;
   for (const station of stations) {
     try {
-      // Check if station exists
+      // Check if station exists - use COUNT for more reliable check
       const existing: any = await db.query(
-        'SELECT * FROM stations WHERE station_code = ? OR station_name = ?',
+        'SELECT COUNT(*) as count FROM stations WHERE station_code = ? OR station_name = ?',
         [station.stationCode, station.stationName]
       );
 
-      if (Array.isArray(existing) && existing.length === 0) {
+      // MS SQL returns array with object containing count property
+      const count = Array.isArray(existing) && existing.length > 0 
+        ? (existing[0]?.count ?? existing[0]?.[''] ?? 0)
+        : 0;
+      const exists = count > 0;
+
+      if (!exists) {
         // Handle boolean values for SQL Server (always MS SQL now)
         const isActiveValue = 1;
 
@@ -396,6 +416,8 @@ export async function seedStations(db: DatabaseConnection, dbType: DatabaseType)
           ]
         );
         seededCount++;
+      } else {
+        skippedCount++;
       }
     } catch (error: any) {
       console.warn(`Could not seed station ${station.stationCode}:`, error.message);
@@ -405,8 +427,12 @@ export async function seedStations(db: DatabaseConnection, dbType: DatabaseType)
 
   if (seededCount > 0) {
     console.log(`✅ Seeded ${seededCount} production stations`);
-  } else {
-    console.log(`ℹ️  Production stations already exist (skipped seeding)`);
+  }
+  if (skippedCount > 0) {
+    console.log(`ℹ️  Skipped ${skippedCount} production stations (already exist)`);
+  }
+  if (seededCount === 0 && skippedCount === 0) {
+    console.log(`⚠️  No stations were processed`);
   }
 }
 
@@ -434,15 +460,22 @@ export async function seedShifts(db: DatabaseConnection, dbType: DatabaseType): 
   ];
 
   let seededCount = 0;
+  let skippedCount = 0;
   for (const shift of shifts) {
     try {
-      // Check if shift exists
+      // Check if shift exists - use COUNT for more reliable check
       const existing: any = await db.query(
-        'SELECT * FROM shifts WHERE shift_id = ? OR shift_name = ?',
+        'SELECT COUNT(*) as count FROM shifts WHERE shift_id = ? OR shift_name = ?',
         [shift.shiftId, shift.shiftName]
       );
 
-      if (Array.isArray(existing) && existing.length === 0) {
+      // MS SQL returns array with object containing count property
+      const count = Array.isArray(existing) && existing.length > 0 
+        ? (existing[0]?.count ?? existing[0]?.[''] ?? 0)
+        : 0;
+      const exists = count > 0;
+
+      if (!exists) {
         // Handle boolean values for SQL Server (always MS SQL now)
         const isActiveValue = 1;
 
@@ -458,6 +491,8 @@ export async function seedShifts(db: DatabaseConnection, dbType: DatabaseType): 
           ]
         );
         seededCount++;
+      } else {
+        skippedCount++;
       }
     } catch (error: any) {
       console.warn(`Could not seed shift ${shift.shiftId}:`, error.message);
@@ -467,8 +502,12 @@ export async function seedShifts(db: DatabaseConnection, dbType: DatabaseType): 
 
   if (seededCount > 0) {
     console.log(`✅ Seeded ${seededCount} shifts`);
-  } else {
-    console.log(`ℹ️  Shifts already exist (skipped seeding)`);
+  }
+  if (skippedCount > 0) {
+    console.log(`ℹ️  Skipped ${skippedCount} shifts (already exist)`);
+  }
+  if (seededCount === 0 && skippedCount === 0) {
+    console.log(`⚠️  No shifts were processed`);
   }
 }
 

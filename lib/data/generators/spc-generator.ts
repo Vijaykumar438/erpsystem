@@ -7,7 +7,7 @@ export class SPCGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get production orders
     const [productionOrders]: any = await this.executeQuery(
-      'SELECT production_order_id FROM production_orders WHERE status IN ("completed", "in_progress")'
+      "SELECT production_order_id FROM production_orders WHERE status IN ('completed', 'in_progress')"
     );
 
     if (productionOrders.length === 0) {

@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantDbConfig } from '@/lib/db/db';
-import { getTenantDb } from '@/lib/db/tenant-db';
+import { getTenantDb, seedInitialData } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware';
-import { RAW_MATERIALS } from '@/lib/utils/raw-materials';
 
-// Seed initial data for a tenant (products, inventory, etc.)
+// Seed initial data for a tenant (raw materials, stations, and shifts)
 export async function POST(request: NextRequest) {
   try {
     // Verify authentication
@@ -34,157 +33,77 @@ export async function POST(request: NextRequest) {
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
 
-    const results = {
-      inventory: 0,
-      errors: [] as string[],
-    };
+    // Use the seedInitialData function which seeds all three: raw materials, stations, and shifts
+    const seedingResult = await seedInitialData(db, dbType);
 
-    // Seed Inventory - Only 5 predefined raw materials allowed
-    const inventory: Array<{
-      materialCode: string;
-      materialDescription: string;
-      category: string;
-      availableQty: number;
-      reorderLevel: number;
-      unitOfMeasure: string;
-      supplierName: string;
-      leadTimeDays: number;
-      costPerUnit: number;
-      maxStockLevel?: number;
-      consumptionRate?: number;
-    }> = [
-      {
-        materialCode: RAW_MATERIALS.BOTTLE.code,
-        materialDescription: RAW_MATERIALS.BOTTLE.description,
-        category: 'Raw Material',
-        availableQty: 10000,
-        reorderLevel: 2000,
-        unitOfMeasure: 'pieces',
-        supplierName: 'Bottle Suppliers Inc',
-        leadTimeDays: 7,
-        costPerUnit: 5.00,
-        maxStockLevel: 20000,
-      },
-      {
-        materialCode: RAW_MATERIALS.BALL_GREEN.code,
-        materialDescription: RAW_MATERIALS.BALL_GREEN.description,
-        category: 'Raw Material',
-        availableQty: 5000,
-        reorderLevel: 1000,
-        unitOfMeasure: 'pieces',
-        supplierName: 'Ball Manufacturers Ltd',
-        leadTimeDays: 5,
-        costPerUnit: 2.50,
-        maxStockLevel: 10000,
-      },
-      {
-        materialCode: RAW_MATERIALS.BALL_BLUE.code,
-        materialDescription: RAW_MATERIALS.BALL_BLUE.description,
-        category: 'Raw Material',
-        availableQty: 5000,
-        reorderLevel: 1000,
-        unitOfMeasure: 'pieces',
-        supplierName: 'Ball Manufacturers Ltd',
-        leadTimeDays: 5,
-        costPerUnit: 2.50,
-        maxStockLevel: 10000,
-      },
-      {
-        materialCode: RAW_MATERIALS.BALL_ORANGE.code,
-        materialDescription: RAW_MATERIALS.BALL_ORANGE.description,
-        category: 'Raw Material',
-        availableQty: 5000,
-        reorderLevel: 1000,
-        unitOfMeasure: 'pieces',
-        supplierName: 'Ball Manufacturers Ltd',
-        leadTimeDays: 5,
-        costPerUnit: 2.50,
-        maxStockLevel: 10000,
-      },
-      {
-        materialCode: RAW_MATERIALS.CAP.code,
-        materialDescription: RAW_MATERIALS.CAP.description,
-        category: 'Raw Material',
-        availableQty: 10000,
-        reorderLevel: 2000,
-        unitOfMeasure: 'pieces',
-        supplierName: 'Cap Manufacturers Ltd',
-        leadTimeDays: 5,
-        costPerUnit: 1.50,
-        maxStockLevel: 20000,
-      },
-    ];
+    const totalSeeded = seedingResult.rawMaterials + seedingResult.stations + seedingResult.shifts;
+    const hasErrors = seedingResult.errors.length > 0;
 
-    for (const item of inventory) {
-      try {
-        // Check if material exists
-        const existing: any = await db.query(
-          'SELECT * FROM inventory WHERE material_code = ?',
-          [item.materialCode]
-        );
+    // Build success message
+    const parts: string[] = [];
+    if (seedingResult.rawMaterials > 0) {
+      parts.push(`${seedingResult.rawMaterials} raw material(s)`);
+    }
+    if (seedingResult.stations > 0) {
+      parts.push(`${seedingResult.stations} station(s)`);
+    }
+    if (seedingResult.shifts > 0) {
+      parts.push(`${seedingResult.shifts} shift(s)`);
+    }
 
-        if (Array.isArray(existing) && existing.length === 0) {
-          // Calculate low_stock_flag and shortage_qty
-          const availableQty = item.availableQty || 0;
-          const reorderLevel = item.reorderLevel || 0;
-          const lowStockFlag = availableQty <= reorderLevel;
-          const shortageQty = availableQty < reorderLevel ? (reorderLevel - availableQty) : 0;
-          const maxStockLevel = item.maxStockLevel || (item.availableQty * 2); // Default to 2x available
-          const suggestedOrderQty = maxStockLevel - availableQty;
+    let successMessage = '';
+    if (totalSeeded > 0) {
+      successMessage = `Successfully seeded ${parts.join(', ')}.`;
+      if (seedingResult.errors.length > 0) {
+        successMessage += ` ${seedingResult.errors.length} error(s) occurred.`;
+      }
+    } else {
+      // Check if data already exists by querying counts
+      const materialsCount: any = await db.query('SELECT COUNT(*) as count FROM inventory WHERE material_code IN (?, ?, ?, ?, ?)', 
+        ['BTL-EMPTY', 'BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE', 'CAP-STD']);
+      const stationsCount: any = await db.query('SELECT COUNT(*) as count FROM stations');
+      const shiftsCount: any = await db.query('SELECT COUNT(*) as count FROM shifts');
+      
+      const matCount = Array.isArray(materialsCount) && materialsCount.length > 0 
+        ? (materialsCount[0]?.count ?? materialsCount[0]?.[''] ?? 0) : 0;
+      const stnCount = Array.isArray(stationsCount) && stationsCount.length > 0 
+        ? (stationsCount[0]?.count ?? stationsCount[0]?.[''] ?? 0) : 0;
+      const shfCount = Array.isArray(shiftsCount) && shiftsCount.length > 0 
+        ? (shiftsCount[0]?.count ?? shiftsCount[0]?.[''] ?? 0) : 0;
 
-          // Handle boolean values for SQL Server (always MS SQL now)
-          const lowStockValue = lowStockFlag ? 1 : 0;
-
-          await db.query(
-            `INSERT INTO inventory (
-              material_code, material_description, category, available_qty,
-              reorder_level, max_stock_level, unit_of_measure, consumption_rate,
-              low_stock_flag, shortage_qty, suggested_order_qty,
-              supplier_name, lead_time_days, cost_per_unit, updated_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              item.materialCode,
-              item.materialDescription,
-              item.category,
-              availableQty,
-              reorderLevel,
-              maxStockLevel,
-              item.unitOfMeasure,
-              item.consumptionRate || null,
-              lowStockValue,
-              shortageQty,
-              suggestedOrderQty > 0 ? suggestedOrderQty : null,
-              item.supplierName,
-              item.leadTimeDays,
-              item.costPerUnit,
-              'system',
-            ]
-          );
-          results.inventory++;
+      if (matCount >= 5 && stnCount >= 6 && shfCount >= 3) {
+        successMessage = 'All initial data already exists (5 raw materials, 6 stations, 3 shifts). No new data seeded.';
+      } else {
+        successMessage = 'No new data was seeded.';
+        if (seedingResult.errors.length > 0) {
+          successMessage += ` Errors: ${seedingResult.errors.join('; ')}`;
         }
-      } catch (error: any) {
-        results.errors.push(`Inventory ${item.materialCode}: ${error.message}`);
       }
     }
 
-    const hasErrors = results.errors.length > 0;
-    const successMessage = results.inventory > 0
-      ? `Successfully seeded ${results.inventory} raw material(s). ${results.errors.length > 0 ? `${results.errors.length} error(s) occurred.` : ''}`
-      : 'No new materials seeded (all materials already exist).';
-
     return NextResponse.json({
-      success: !hasErrors || results.inventory > 0,
-      message: hasErrors && results.inventory === 0
-        ? `Failed to seed materials: ${results.errors.join('; ')}`
-        : successMessage,
-      seeded: results,
-      status: {
-        total: inventory.length,
-        seeded: results.inventory,
-        skipped: inventory.length - results.inventory - results.errors.length,
-        errors: results.errors.length,
+      success: !hasErrors || totalSeeded > 0,
+      message: successMessage,
+      seeded: {
+        rawMaterials: seedingResult.rawMaterials,
+        stations: seedingResult.stations,
+        shifts: seedingResult.shifts,
+        errors: seedingResult.errors,
       },
-    }, { status: hasErrors && results.inventory === 0 ? 500 : 200 });
+      status: {
+        total: {
+          rawMaterials: 5,
+          stations: 6,
+          shifts: 3,
+        },
+        seeded: {
+          rawMaterials: seedingResult.rawMaterials,
+          stations: seedingResult.stations,
+          shifts: seedingResult.shifts,
+        },
+        errors: seedingResult.errors.length,
+      },
+    }, { status: hasErrors && totalSeeded === 0 ? 500 : 200 });
   } catch (error: any) {
     console.error('Seed tenant data error:', error);
     return NextResponse.json({

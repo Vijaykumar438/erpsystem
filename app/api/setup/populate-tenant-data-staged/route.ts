@@ -158,7 +158,12 @@ export async function POST(request: NextRequest) {
     const progressCallback = (stageId: string, progress: any) => {
       const currentProgress = getProgress(validatedTenantId, stageId);
       if (currentProgress) {
-        // Preserve status and other important fields when updating progress
+        // CRITICAL: Never overwrite 'completed' or 'failed' status from progress callback
+        // Only allow status updates to 'completed' or 'failed' from the main execution flow
+        const preservedStatus = currentProgress.status === 'completed' || currentProgress.status === 'failed'
+          ? currentProgress.status
+          : (progress.status ?? currentProgress.status);
+        
         setProgress(validatedTenantId, stageId, {
           ...currentProgress,
           // Only update these fields if they're provided in progress
@@ -166,13 +171,11 @@ export async function POST(request: NextRequest) {
           recordsGenerated: progress.recordsGenerated ?? currentProgress.recordsGenerated,
           totalRecords: progress.totalRecords ?? currentProgress.totalRecords,
           progressPercentage: progress.progressPercentage ?? currentProgress.progressPercentage,
-          // Preserve status - don't overwrite 'completed' or 'failed' status
-          status: currentProgress.status === 'completed' || currentProgress.status === 'failed' 
-            ? currentProgress.status 
-            : (progress.status ?? currentProgress.status),
+          // Preserve status - never overwrite completed/failed
+          status: preservedStatus,
         });
       } else {
-        // If progress doesn't exist, initialize it
+        // If progress doesn't exist, initialize it (shouldn't happen, but safety check)
         setProgress(validatedTenantId, stageId, {
           stageId,
           status: 'in_progress',
@@ -185,26 +188,6 @@ export async function POST(request: NextRequest) {
       }
     };
 
-    // Initialize generator with months parameter and progress callback
-    const generator = new TenantDataGenerator(connection, validatedTenantId, months, progressCallback);
-    
-    // Ensure progress is initialized before execution
-    // This prevents completed stages from showing as pending
-    const existingProgress = getProgress(validatedTenantId, validatedStageId);
-    if (!existingProgress || existingProgress.status === 'pending') {
-      setProgress(validatedTenantId, validatedStageId, {
-        stageId: validatedStageId,
-        status: 'in_progress',
-        startTime: new Date().toISOString(),
-      });
-    }
-
-    // Clear existing data only on first stage of a fresh run (not when resuming)
-    // Only clear if clearExisting is true AND we're not resuming
-    if (clearExisting && !resumeFromStage) {
-      await generator.clearAllData();
-    }
-
     // Execute specific stage
     const stage = STAGES_LIST.find(s => s.id === validatedStageId);
     if (!stage) {
@@ -214,21 +197,57 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
+    // CRITICAL FIX: Check if stage is already in progress BEFORE doing anything else
+    // Also check for stuck stages (in_progress for more than 10 minutes)
+    const existingProgress = getProgress(validatedTenantId, validatedStageId);
+    if (existingProgress?.status === 'in_progress') {
+      // Check if stage is stuck (in_progress for more than 10 minutes)
+      if (existingProgress.startTime) {
+        const startTime = new Date(existingProgress.startTime);
+        const now = new Date();
+        const minutesElapsed = (now.getTime() - startTime.getTime()) / (1000 * 60);
+        
+        if (minutesElapsed > 10) {
+          // Stage is stuck - reset it to pending so it can be retried
+          console.warn(`Stage ${validatedStageId} has been in_progress for ${minutesElapsed.toFixed(1)} minutes. Resetting to pending.`);
+          setProgress(validatedTenantId, validatedStageId, {
+            stageId: validatedStageId,
+            status: 'pending',
+            startTime: undefined,
+            endTime: undefined,
+            error: 'Stage timed out and was reset',
+          });
+        } else {
+          // Stage is legitimately in progress - return conflict
+          return NextResponse.json({
+            success: false,
+            stageId: validatedStageId,
+            stageName: stage.name,
+            message: `Stage ${stage.name} is already in progress`,
+          }, { status: 409 }); // 409 Conflict
+        }
+      } else {
+        // No start time - reset to pending
+        setProgress(validatedTenantId, validatedStageId, {
+          stageId: validatedStageId,
+          status: 'pending',
+        });
+      }
+    }
+
+    // Initialize generator with months parameter and progress callback
+    const generator = new TenantDataGenerator(connection, validatedTenantId, months, progressCallback);
+    
+    // Clear existing data only on first stage of a fresh run (not when resuming)
+    // Only clear if clearExisting is true AND we're not resuming
+    if (clearExisting && !resumeFromStage) {
+      await generator.clearAllData();
+    }
+
     let result: any = {};
 
     try {
-      // Check if stage is already in progress (prevent concurrent execution)
-      const existingProgress = getProgress(validatedTenantId, validatedStageId);
-      if (existingProgress?.status === 'in_progress') {
-        return NextResponse.json({
-          success: false,
-          stageId: validatedStageId,
-          stageName: stage.name,
-          message: `Stage ${stage.name} is already in progress`,
-        }, { status: 409 }); // 409 Conflict
-      }
-
-      // Update progress to in_progress
+      // Now set progress to in_progress (after all checks)
       setProgress(validatedTenantId, validatedStageId, {
         stageId: validatedStageId,
         status: 'in_progress',

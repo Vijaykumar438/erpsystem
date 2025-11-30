@@ -66,7 +66,7 @@ export class SalesOrderGenerator extends BaseGenerator {
         let productDescription = co.product_code;
         try {
           const [bomItem]: any = await this.executeQuery(
-            'SELECT product_description FROM bom WHERE product_code = ? LIMIT 1',
+            'SELECT product_description FROM bom WHERE product_code = ? OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
             [co.product_code]
           );
           if (bomItem && bomItem.length > 0 && bomItem[0].product_description) {

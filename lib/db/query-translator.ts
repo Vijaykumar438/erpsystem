@@ -98,9 +98,9 @@ export function translateParameters(query: string, params: any[], dbType: Databa
 }
 
 /**
- * Translate ON DUPLICATE KEY UPDATE to SQL Server IF EXISTS pattern
+ * Translate ON DUPLICATE KEY UPDATE to SQL Server MERGE statement
  * Converts: INSERT ... ON DUPLICATE KEY UPDATE ...
- * To: IF EXISTS ... UPDATE ... ELSE INSERT
+ * To: MERGE ... WHEN MATCHED ... WHEN NOT MATCHED ...
  * Note: This is a simplified translation for common patterns
  * For delivery_locations: location is the key column
  */
@@ -123,13 +123,17 @@ export function translateUpsert(query: string, dbType: DatabaseType): string {
       // Preserve the parameter placeholder from the original query
       const firstValue = values.split(',')[0].trim();
       
-      // For SQL Server, use IF EXISTS pattern
-      // Note: This assumes the first column is the key column
-      // The parameter placeholder (?) will be replaced by the connection.execute method
-      return `IF EXISTS (SELECT 1 FROM ${tableName} WHERE ${firstColumn} = ${firstValue})
-  UPDATE ${tableName} SET ${updateClause} WHERE ${firstColumn} = ${firstValue}
-ELSE
-  INSERT INTO ${tableName} (${columns}) VALUES (${values})`;
+      // For SQL Server, use MERGE statement (standard SQL Server upsert pattern)
+      // Note: The parameter placeholder (?) will be replaced by the connection.execute method
+      // We need to use the same parameter for both the USING clause and the INSERT
+      // For simplicity, we'll use the first value parameter for the key match
+      return `MERGE ${tableName} AS target
+USING (SELECT ${firstValue} AS ${firstColumn}) AS source
+ON target.${firstColumn} = source.${firstColumn}
+WHEN MATCHED THEN
+  UPDATE SET ${updateClause}
+WHEN NOT MATCHED THEN
+  INSERT (${columns}) VALUES (${values});`;
     }
   }
   return query;

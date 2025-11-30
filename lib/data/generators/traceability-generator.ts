@@ -44,7 +44,7 @@ export class TraceabilityGenerator extends BaseGenerator {
 
       // Get quality inspection for this PO
       const [quality]: any = await this.executeQuery(
-        'SELECT quality_id FROM quality_inspections WHERE production_order_id = ? LIMIT 1',
+        'SELECT quality_id FROM quality_inspections WHERE production_order_id = ? OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
         [po.production_order_id]
       );
       const qualityInspectionId = quality[0]?.quality_id || null;
@@ -58,7 +58,7 @@ export class TraceabilityGenerator extends BaseGenerator {
         );
         if (salesOrder.length > 0 && salesOrder[0].sales_order_id) {
           const [shipping]: any = await this.executeQuery(
-            'SELECT shipping_id FROM shipping_schedules WHERE sales_order_id = ? LIMIT 1',
+            'SELECT shipping_id FROM shipping_schedules WHERE sales_order_id = ? OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
             [salesOrder[0].sales_order_id]
           );
           if (shipping && shipping.length > 0) {

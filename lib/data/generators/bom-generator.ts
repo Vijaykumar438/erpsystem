@@ -89,7 +89,7 @@ export class BOMGenerator extends BaseGenerator {
 
       // Check if BOM entry already exists
       const [existingBOM]: any = await this.executeQuery(
-        'SELECT * FROM bom WHERE product_code = ? AND material_code = ? AND is_active = TRUE',
+        'SELECT * FROM bom WHERE product_code = ? AND material_code = ? AND is_active = 1',
         [product.productCode, product.materialCode]
       );
 
@@ -113,15 +113,15 @@ export class BOMGenerator extends BaseGenerator {
             material.material_code,
             material.material_description || material.material_code,
             quantityPerUnit,
-            true,
+            1, // MS SQL Server: 1 for true, 0 for false
             this.formatDate(this.randomDateInPast()), // Uses this.months from constructor
             await this.getRandomUserEmail(),
           ]
         );
         count++;
       } catch (error: any) {
-        // Check if it's a duplicate error (MS SQL error code 2627)
-        if (error.code === 'ER_DUP_ENTRY' || error.code === 2627 || error.number === 2627 || error.message?.includes('Duplicate') || error.message?.includes('duplicate key')) {
+        // Check if it's a duplicate error (MS SQL Server error code 2627 for primary key violation)
+        if (error.code === 2627 || error.number === 2627 || error.message?.includes('Duplicate') || error.message?.includes('duplicate key') || error.message?.includes('violation of PRIMARY KEY constraint')) {
           // Skip duplicate, continue
           continue;
         }

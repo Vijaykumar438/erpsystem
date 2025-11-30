@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, requireRole } from '@/lib/utils/auth-middleware';
-import { getProgress, clearProgress } from '@/lib/utils/populate-progress-store';
+import { getProgress, clearProgress, setProgress } from '@/lib/utils/populate-progress-store';
 import { STAGES } from '@/lib/utils/populate-stages';
 
 // GET: Get progress for all stages of a tenant
@@ -26,9 +26,42 @@ export async function GET(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Get progress for all stages
+    // Get progress for all stages and auto-reset stuck stages
     const stageProgress = STAGES.map(stage => {
       const progress = getProgress(tenantId, stage.id);
+      
+      // Auto-reset stuck stages (in_progress for more than 10 minutes)
+      if (progress?.status === 'in_progress' && progress.startTime) {
+        const startTime = new Date(progress.startTime);
+        const now = new Date();
+        const minutesElapsed = (now.getTime() - startTime.getTime()) / (1000 * 60);
+        
+        if (minutesElapsed > 10) {
+          // Reset stuck stage to pending
+          setProgress(tenantId, stage.id, {
+            stageId: stage.id,
+            status: 'pending',
+            startTime: undefined,
+            endTime: undefined,
+            error: 'Stage timed out and was auto-reset',
+          });
+          return {
+            stageId: stage.id,
+            stageName: stage.name,
+            status: 'pending',
+            startTime: null,
+            endTime: null,
+            result: null,
+            error: 'Stage timed out and was auto-reset',
+            currentOperation: null,
+            recordsGenerated: null,
+            totalRecords: null,
+            progressPercentage: null,
+            estimatedTimeRemaining: null,
+          };
+        }
+      }
+      
       return {
         stageId: stage.id,
         stageName: stage.name,
