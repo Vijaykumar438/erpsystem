@@ -90,7 +90,6 @@ flowchart TD
 erDiagram
     SOP_LIBRARY {
         string sop_id PK
-        string tenant_id FK
         string sop_code
         string title
         string category

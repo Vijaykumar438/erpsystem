@@ -37,8 +37,9 @@ erDiagram
         VARCHAR db_name
         VARCHAR db_username
         VARCHAR db_password
-        INTEGER db_port "DEFAULT 3306"
+        INTEGER db_port "DEFAULT 1433"
         VARCHAR status "NOT NULL, DEFAULT 'active'"
+        VARCHAR logo_url
         TIMESTAMP created_at "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
         VARCHAR created_by
         TIMESTAMP last_updated
@@ -72,8 +73,8 @@ erDiagram
     CUSTOMER_ORDERS {
         VARCHAR customer_order_id PK
         VARCHAR customer_name "NOT NULL"
-        DATETIME order_date "NOT NULL"
-        DATETIME delivery_date "NOT NULL"
+        DATETIME2 order_date "NOT NULL"
+        DATETIME2 delivery_date "NOT NULL"
         VARCHAR delivery_location "NOT NULL"
         VARCHAR product_code "NOT NULL"
         INT quantity "NOT NULL"
@@ -95,13 +96,13 @@ erDiagram
         VARCHAR product_description
         INT quantity "NOT NULL"
         VARCHAR manufacturing_plant "NOT NULL"
-        DATETIME due_date "NOT NULL"
+        DATETIME2 due_date "NOT NULL"
         VARCHAR transport_mode "NOT NULL"
         VARCHAR priority "DEFAULT 'normal'"
         TEXT production_notes
         VARCHAR status "NOT NULL, DEFAULT 'pending'"
         VARCHAR approved_by
-        DATETIME approval_date
+        DATETIME2 approval_date
         VARCHAR created_by "NOT NULL"
         TIMESTAMP created_at "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
         TIMESTAMP last_updated
@@ -112,8 +113,8 @@ erDiagram
         VARCHAR sales_order_id
         INT customer_order_id
         VARCHAR product_code
-        DATETIME dispatch_date "NOT NULL"
-        DATETIME expected_delivery_date
+        DATETIME2 dispatch_date "NOT NULL"
+        DATETIME2 expected_delivery_date
         VARCHAR vehicle_number "NOT NULL"
         VARCHAR driver_name
         VARCHAR driver_contact
@@ -124,8 +125,8 @@ erDiagram
         VARCHAR status "NOT NULL, DEFAULT 'planned'"
         VARCHAR created_by "NOT NULL"
         TIMESTAMP created_at "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
-        DATETIME dispatched_at
-        DATETIME delivered_at
+        DATETIME2 dispatched_at
+        DATETIME2 delivered_at
     }
 ```
 
@@ -149,8 +150,8 @@ erDiagram
         INT produced_qty "DEFAULT 0"
         INT good_count "DEFAULT 0"
         INT reject_count "DEFAULT 0"
-        DATETIME start_date "NOT NULL"
-        DATETIME end_date "NOT NULL"
+        DATETIME2 start_date "NOT NULL"
+        DATETIME2 end_date "NOT NULL"
         DECIMAL tact_time "NOT NULL"
         DECIMAL actual_cycle_time
         VARCHAR production_line
@@ -173,8 +174,8 @@ erDiagram
         VARCHAR unit_of_measure
         INT quantity_required "NOT NULL"
         INT quantity_issued "DEFAULT 0"
-        BOOLEAN shortage_flag "DEFAULT FALSE"
-        DATETIME issue_date
+        BIT shortage_flag "DEFAULT 0"
+        DATETIME2 issue_date
         VARCHAR issued_by
         VARCHAR status "NOT NULL, DEFAULT 'draft'"
         VARCHAR created_by "NOT NULL"
@@ -187,8 +188,8 @@ erDiagram
         VARCHAR production_order_id
         VARCHAR station_id
         VARCHAR operator_name
-        DATETIME start_time
-        DATETIME end_time
+        DATETIME2 start_time
+        DATETIME2 end_time
         DECIMAL planned_cycle_time
         DECIMAL actual_cycle_time
         VARCHAR status
@@ -228,7 +229,7 @@ erDiagram
         INT max_stock_level
         VARCHAR unit_of_measure "NOT NULL"
         DECIMAL consumption_rate
-        BOOLEAN low_stock_flag "DEFAULT FALSE"
+        BIT low_stock_flag "DEFAULT 0"
         INT shortage_qty "DEFAULT 0"
         INT suggested_order_qty
         VARCHAR supplier_name
@@ -239,7 +240,7 @@ erDiagram
     }
     
     BOM {
-        INT bom_id PK "AUTO_INCREMENT"
+        INT bom_id PK "IDENTITY(1,1)"
         VARCHAR recipe_id UK
         VARCHAR product_code "NOT NULL"
         VARCHAR product_description
@@ -248,7 +249,7 @@ erDiagram
         INT quantity_per_unit "NOT NULL"
         DATE effective_date
         DATE expiry_date
-        BOOLEAN is_active "DEFAULT TRUE"
+        BIT is_active "DEFAULT 1"
         VARCHAR created_by
         INT total_components
         TIMESTAMP created_at "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
@@ -271,7 +272,7 @@ erDiagram
         VARCHAR quality_id PK
         VARCHAR production_order_id
         VARCHAR bottle_id
-        DATETIME inspection_date "NOT NULL"
+        DATETIME2 inspection_date "NOT NULL"
         VARCHAR inspector "NOT NULL"
         INT inspected_qty "NOT NULL"
         INT passed "NOT NULL"
@@ -303,7 +304,7 @@ erDiagram
         VARCHAR oee_id PK
         VARCHAR production_order_id
         VARCHAR shift_id
-        DATETIME calculation_date "NOT NULL"
+        DATETIME2 calculation_date "NOT NULL"
         INT planned_production_time "NOT NULL"
         INT downtime "NOT NULL"
         INT operating_time "NOT NULL"
@@ -327,7 +328,7 @@ erDiagram
         DECIMAL ucl "NOT NULL"
         DECIMAL lcl "NOT NULL"
         DECIMAL recorded_value "NOT NULL"
-        BOOLEAN out_of_control "DEFAULT FALSE"
+        BIT out_of_control "DEFAULT 0"
         VARCHAR control_chart_type
         VARCHAR status "NOT NULL"
         TIMESTAMP measured_at "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
@@ -381,19 +382,19 @@ erDiagram
         VARCHAR equipment_id
         VARCHAR equipment_name "NOT NULL"
         VARCHAR maintenance_type "NOT NULL"
-        DATETIME planned_start_date
-        DATETIME planned_end_date
-        DATETIME actual_start_date
-        DATETIME actual_end_date
-        DATETIME start_date "NOT NULL"
-        DATETIME end_date "NOT NULL"
+        DATETIME2 planned_start_date
+        DATETIME2 planned_end_date
+        DATETIME2 actual_start_date
+        DATETIME2 actual_end_date
+        DATETIME2 start_date "NOT NULL"
+        DATETIME2 end_date "NOT NULL"
         INT estimated_duration
         TEXT description
         VARCHAR assigned_technician
         VARCHAR status "NOT NULL, DEFAULT 'scheduled'"
         VARCHAR created_by "NOT NULL"
         TIMESTAMP created_at "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
-        DATETIME completed_at
+        DATETIME2 completed_at
     }
 ```
 
@@ -434,19 +435,11 @@ erDiagram
     USERS_TENANT ||--o{ DASHBOARD : "views"
     PRODUCTION_ORDERS ||--o{ SCADA_DATA : "logs"
     
-    USERS_TENANT {
-        VARCHAR user_id PK
-        VARCHAR full_name "NOT NULL"
-        VARCHAR email UK "NOT NULL"
-        VARCHAR password "NOT NULL"
-        VARCHAR role "NOT NULL"
-        VARCHAR status "NOT NULL, DEFAULT 'active'"
-        TIMESTAMP created_at "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
-        DATETIME last_login
-    }
+    ' NOTE: Users table removed from tenant database
+    ' All users are stored in SAAS-level users table in PostgreSQL
     
     AUDIT_LOG {
-        BIGINT audit_id PK "AUTO_INCREMENT"
+        BIGINT audit_id PK "IDENTITY(1,1)"
         VARCHAR user_email "NOT NULL"
         VARCHAR action "NOT NULL"
         VARCHAR entity_type "NOT NULL"
@@ -459,7 +452,7 @@ erDiagram
     }
     
     DELIVERY_LOCATIONS {
-        INT id PK "AUTO_INCREMENT"
+        INT id PK "IDENTITY(1,1)"
         VARCHAR location UK "NOT NULL"
         INT usage_count "DEFAULT 1"
         TIMESTAMP created_at "NOT NULL, DEFAULT CURRENT_TIMESTAMP"
@@ -470,24 +463,12 @@ erDiagram
         VARCHAR production_order_id
         VARCHAR station_id
         DECIMAL tag_value
-        DATETIME timestamp
+        DATETIME2 timestamp
         VARCHAR data_type
     }
     
-    DASHBOARD {
-        VARCHAR dashboard_id PK
-        VARCHAR user_id
-        INT total_orders
-        INT orders_in_progress
-        INT orders_completed
-        INT production_target
-        INT production_actual
-        DECIMAL rejection_rate
-        INT inventory_alerts
-        DECIMAL oee_live
-        VARCHAR shift_status
-        DATETIME last_refresh
-    }
+    ' NOTE: Dashboard table removed
+    ' KPIs are calculated on-the-fly from source tables
 ```
 
 ---

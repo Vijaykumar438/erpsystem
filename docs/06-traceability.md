@@ -152,7 +152,6 @@ stateDiagram-v2
 erDiagram
     BOTTLE_TRACEABILITY {
         string bottle_id PK
-        string tenant_id FK
         string production_order_id FK
         string product_code FK
         text materials_used

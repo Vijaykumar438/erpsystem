@@ -110,7 +110,6 @@ flowchart TD
 erDiagram
     SPC {
         string spc_id PK
-        string tenant_id FK
         string production_order_id FK
         string parameter_id
         string parameter_name

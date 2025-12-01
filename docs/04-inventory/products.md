@@ -60,7 +60,6 @@ flowchart TD
 erDiagram
     PRODUCTS {
         string product_code PK
-        string tenant_id FK
         string product_name
         text description
         decimal standard_price

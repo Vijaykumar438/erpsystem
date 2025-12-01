@@ -96,8 +96,17 @@ All documentation follows these principles:
 ## 🔗 Related Resources
 
 - [Architecture Overview](./00-architecture-overview.md) - Start here for complete system understanding
+- [Database Schema](./database-schema.md) - Complete database schema documentation (SQL Server 2022)
+- [Database ERD](./database-erd.puml) - Entity Relationship Diagram (PlantUML)
+- [Database UML Diagrams](./database-uml-diagrams.md) - Feature-based UML class diagrams
 - [API Endpoints](./00-architecture-overview.md#api-architecture) - Complete API reference
-- [Database Schema](./00-architecture-overview.md#database-architecture) - ERD and table relationships
+
+## 🗄️ Database Architecture
+
+- **SAAS Database:** Neon PostgreSQL (tenant/user management)
+- **Tenant Databases:** SQL Server 2022 (one database per tenant, port 1433)
+- **Connection Package:** `mssql` (version 12.1.1)
+- **Total Tables:** 2 in SAAS DB, 20 in each tenant DB
 
 ---
 

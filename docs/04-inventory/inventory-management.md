@@ -1,176 +1,126 @@
 # Inventory Management
 
-> **Inventory tracking with automatic flag calculation and real-time stock updates**
+> **Inventory tracking with automatic flag updates and reorder calculations**
 
 ## 📋 Table of Contents
 
 1. [Overview](#overview)
-2. [Auto-Flag Calculation](#auto-flag-calculation)
-3. [Inventory Deduction Flow](#inventory-deduction-flow)
+2. [Raw Material Restrictions](#raw-material-restrictions)
+3. [Automatic Flag Updates](#automatic-flag-updates)
 4. [Data Model](#data-model)
 5. [API Endpoints](#api-endpoints)
 6. [Flow Diagrams](#flow-diagrams)
+7. [Business Rules](#business-rules)
 
 ---
 
 ## Overview
 
-Inventory Management tracks raw material stock levels with automatic calculation of low stock flags, shortage quantities, and suggested order quantities.
-
-### ⚠️ Important Restrictions
-
-**Only 5 Predefined Materials**: The system only supports 5 raw materials:
-- BTL-EMPTY (Bottle)
-- BALL-GREEN
-- BALL-BLUE
-- BALL-ORANGE
-- CAP-STD (Bottle Cap)
-
-**No Material Creation/Deletion**: Materials cannot be added or deleted. Only stock quantities can be updated.
-
-**Admin-Only Updates**: Only admin users can modify `available_qty` and `reorder_level` fields.
+Inventory Management tracks stock levels for raw materials with automatic reorder calculations and low stock flagging. **Only 5 predefined raw materials are allowed.**
 
 ### Inventory Lifecycle
 
 ```mermaid
 flowchart TD
-    CREATE[Create Inventory Item] --> CALC_FLAGS[Calculate Flags<br/>low_stock_flag, shortage_qty,<br/>suggested_order_qty]
+    SEED[Database Seeding<br/>5 Predefined Materials] --> INIT[Initial Inventory<br/>available_qty, reorder_level]
     
-    CALC_FLAGS --> NORMAL[Stock Level: Normal]
-    CALC_FLAGS --> LOW[Stock Level: Low<br/>low_stock_flag: TRUE]
+    INIT --> UPDATE[Update Inventory<br/>Manual or Auto-deduction]
     
-    LOW --> ISSUE[Material Issued<br/>Auto-Deduct Inventory]
-    NORMAL --> ISSUE
+    UPDATE --> CHECK_LOW{available_qty <= reorder_level?}
     
-    ISSUE --> RECALC[Recalculate Flags<br/>After Deduction]
-    RECALC --> CHECK{available_qty <= reorder_level?}
+    CHECK_LOW -->|Yes| LOW_STOCK[Set low_stock_flag = 1<br/>&#40;BIT type&#41;<br/>Calculate shortage_qty]
+    CHECK_LOW -->|No| NORMAL[Set low_stock_flag = 0<br/>&#40;BIT type&#41;]
     
-    CHECK -->|Yes| LOW
-    CHECK -->|No| NORMAL
+    LOW_STOCK --> CALC_SUGGESTED[Calculate suggested_order_qty<br/>= max_stock_level - available_qty]
+    NORMAL --> CALC_SUGGESTED
     
-    style CREATE fill:#e1f5ff
-    style LOW fill:#ffebee
-    style ISSUE fill:#faad14
-    style RECALC fill:#fff4e1
+    CALC_SUGGESTED --> DISPLAY[Display Inventory<br/>with flags and suggestions]
+    
+    style SEED fill:#e1f5ff
+    style LOW_STOCK fill:#ffebee
+    style CALC_SUGGESTED fill:#fff4e1
 ```
 
 ---
 
-## Auto-Flag Calculation
+## Raw Material Restrictions
 
-### Flag Calculation Logic
+### Predefined Raw Materials
+
+**Only the following 5 raw materials are allowed:**
+
+1. **BTL-EMPTY** - Bottle
+2. **BALL-GREEN** - Green Ball
+3. **BALL-BLUE** - Blue Ball
+4. **BALL-ORANGE** - Orange Ball
+5. **CAP-STD** - Bottle Cap
+
+### Restrictions
+
+- **Creation Blocked:** POST `/api/inventory` returns `403 Forbidden` - new materials cannot be created
+- **Filtering:** GET requests filter results to only return the 5 allowed materials
+- **BOM Restriction:** BOM can only use these 5 material codes
+- **Seeding:** These 5 materials are automatically seeded when tenant database is initialized
+
+### Seeding Flow
+
+```mermaid
+sequenceDiagram
+    participant Init
+    participant Tenant_DB
+    
+    Init->>Tenant_DB: Initialize Tenant Database
+    Init->>Tenant_DB: INSERT INTO inventory<br/>(material_code, material_description,<br/>category, available_qty, reorder_level,<br/>max_stock_level, unit_of_measure,<br/>supplier_name, lead_time_days, cost_per_unit,<br/>low_stock_flag, shortage_qty, suggested_order_qty)<br/>VALUES<br/>('BTL-EMPTY', 'Bottle', 'Raw Material', 10000, 2000, 20000, 'pieces', 'Bottle Suppliers Inc', 7, 5.00, 0, 0, 10000),<br/>('BALL-GREEN', 'Ball-Green', 'Raw Material', 5000, 1000, 10000, 'pieces', 'Ball Manufacturers Ltd', 5, 2.50, 0, 0, 5000),<br/>('BALL-BLUE', 'Ball-Blue', 'Raw Material', 5000, 1000, 10000, 'pieces', 'Ball Manufacturers Ltd', 5, 2.50, 0, 0, 5000),<br/>('BALL-ORANGE', 'Ball-Orange', 'Raw Material', 5000, 1000, 10000, 'pieces', 'Ball Manufacturers Ltd', 5, 2.50, 0, 0, 5000),<br/>('CAP-STD', 'Bottle Cap', 'Raw Material', 10000, 2000, 20000, 'pieces', 'Cap Manufacturers Ltd', 5, 1.50, 0, 0, 10000)
+    
+    Tenant_DB-->>Init: 5 Materials Seeded
+```
+
+---
+
+## Automatic Flag Updates
+
+### Low Stock Flag Calculation
+
+The `low_stock_flag` (BIT type) is automatically calculated when inventory is updated:
 
 ```mermaid
 flowchart TD
-    UPDATE[Update Inventory] --> GET_VALUES[Get available_qty,<br/>reorder_level, max_stock_level]
+    UPDATE[Update Inventory<br/>available_qty] --> CALC_FLAG[Calculate low_stock_flag<br/>= available_qty <= reorder_level]
     
-    GET_VALUES --> CALC_LOW[Calculate low_stock_flag<br/>= available_qty <= reorder_level]
+    CALC_FLAG -->|True| SET_LOW[Set low_stock_flag = 1<br/>&#40;BIT type&#41;]
+    CALC_FLAG -->|False| SET_NORMAL[Set low_stock_flag = 0<br/>&#40;BIT type&#41;]
     
-    CALC_LOW --> CALC_SHORTAGE["Calculate shortage_qty<br/>= if available_qty < reorder_level<br/>then &#40;reorder_level - available_qty&#41;<br/>else 0"]
+    SET_LOW --> CALC_SHORTAGE[Calculate shortage_qty<br/>= max&#40;0, reorder_level - available_qty&#41;]
+    SET_NORMAL --> CALC_SHORTAGE
     
-    CALC_SHORTAGE --> CALC_SUGGESTED["Calculate suggested_order_qty<br/>= if max_stock_level<br/>then &#40;max_stock_level - available_qty&#41;<br/>else null"]
+    CALC_SHORTAGE --> CALC_SUGGESTED[Calculate suggested_order_qty<br/>= max_stock_level - available_qty<br/>&#40;if max_stock_level exists&#41;]
     
-    CALC_SUGGESTED --> UPDATE_DB[UPDATE inventory<br/>SET low_stock_flag = ?,<br/>shortage_qty = ?,<br/>suggested_order_qty = ?]
+    CALC_SUGGESTED --> UPDATE_DB[UPDATE inventory<br/>SET available_qty = ?,<br/>low_stock_flag = ? &#40;BIT: 0 or 1&#41;,<br/>shortage_qty = ?,<br/>suggested_order_qty = ?,<br/>last_updated = GETDATE&#40;&#41;,<br/>updated_by = ?]
     
-    style CALC_LOW fill:#fff4e1
-    style CALC_SHORTAGE fill:#ffebee
-    style CALC_SUGGESTED fill:#e8f5e9
+    style SET_LOW fill:#ffebee
+    style SET_NORMAL fill:#e8f5e9
 ```
 
-### Flag Calculation Sequence
+### Auto-Update Triggers
 
-```mermaid
-sequenceDiagram
-    participant API
-    participant Calc
-    participant Tenant_DB
-    
-    API->>Calc: Calculate flags for inventory item
-    Calc->>Calc: Get availableQty, reorderLevel, maxStockLevel
-    
-    Calc->>Calc: low_stock_flag = availableQty <= reorderLevel
-    
-    alt availableQty < reorderLevel
-        Calc->>Calc: shortage_qty = reorderLevel - availableQty
-    else availableQty >= reorderLevel
-        Calc->>Calc: shortage_qty = 0
-    end
-    
-    alt maxStockLevel exists
-        Calc->>Calc: suggested_order_qty = maxStockLevel - availableQty
-    else maxStockLevel is null
-        Calc->>Calc: suggested_order_qty = null
-    end
-    
-    Calc->>Tenant_DB: UPDATE inventory<br/>SET low_stock_flag, shortage_qty,<br/>suggested_order_qty
-    Tenant_DB-->>API: Flags updated
-```
+Inventory flags are automatically updated when:
 
----
+1. **Material Order Issue:** When materials are issued (Material Order status = 'issued'), inventory is deducted and flags are recalculated
+2. **Manual Update:** When inventory is manually updated via PUT request
 
-## Inventory Deduction Flow
-
-### Auto-Deduction from Material Orders
-
-```mermaid
-sequenceDiagram
-    participant MO_API
-    participant INV_API
-    participant Calc
-    participant Tenant_DB
-    
-    Note over MO_API: Material Order Issued
-    MO_API->>MO_API: Calculate qtyDifference<br/>= newIssuedQty - previousIssuedQty
-    
-    MO_API->>INV_API: Get current inventory<br/>available_qty, reorder_level, max_stock_level
-    INV_API->>Tenant_DB: SELECT FROM inventory
-    Tenant_DB-->>INV_API: Inventory data
-    
-    INV_API->>Calc: Calculate newAvailableQty<br/>= available_qty - qtyDifference
-    
-    Calc->>Calc: Calculate low_stock_flag<br/>= newAvailableQty <= reorder_level
-    Calc->>Calc: Calculate shortage_qty<br/>= if low_stock_flag then<br/>(reorder_level - newAvailableQty) else 0
-    Calc->>Calc: Calculate suggested_order_qty<br/>= if max_stock_level then<br/>(max_stock_level - newAvailableQty) else null
-    
-    Calc->>Tenant_DB: UPDATE inventory<br/>SET available_qty = newAvailableQty,<br/>low_stock_flag = ?,<br/>shortage_qty = ?,<br/>suggested_order_qty = ?,<br/>last_updated = NOW(),<br/>updated_by = user.email
-    
-    Tenant_DB-->>Calc: Inventory updated
-    Calc-->>MO_API: Deduction complete
-```
-
-### Deduction Trigger Points
+### Calculation Formulas
 
 ```mermaid
 graph TB
-    subgraph "Trigger Points"
-        MO_ISSUED[Material Order<br/>Status: issued]
-        MO_UPDATE[Material Order<br/>quantityIssued updated]
+    subgraph "Flag Calculations"
+        LOW_FLAG["low_stock_flag = &#40;available_qty <= reorder_level&#41; ? 1 : 0<br/>&#40;BIT type&#41;"]
+        SHORTAGE_QTY["shortage_qty = max&#40;0, reorder_level - available_qty&#41;"]
+        SUGGESTED_QTY["suggested_order_qty = max_stock_level - available_qty<br/>&#40;if max_stock_level exists&#41;"]
     end
     
-    subgraph "Conditions"
-        CHECK_DIFF{qtyDifference > 0?}
-        CHECK_STATUS{status = 'issued'?}
-    end
-    
-    subgraph "Actions"
-        DEDUCT[Deduct Inventory]
-        RECALC[Recalculate Flags]
-    end
-    
-    MO_ISSUED --> CHECK_DIFF
-    MO_UPDATE --> CHECK_DIFF
-    
-    CHECK_DIFF -->|Yes| CHECK_STATUS
-    CHECK_DIFF -->|No| SKIP[Skip Deduction]
-    
-    CHECK_STATUS -->|Yes| DEDUCT
-    CHECK_STATUS -->|No| SKIP
-    
-    DEDUCT --> RECALC
-    
-    style MO_ISSUED fill:#fff4e1
-    style DEDUCT fill:#faad14
-    style RECALC fill:#fff4e1
+    style LOW_FLAG fill:#fff4e1
+    style SHORTAGE_QTY fill:#fff4e1
+    style SUGGESTED_QTY fill:#fff4e1
 ```
 
 ---
@@ -179,44 +129,32 @@ graph TB
 
 ### Database Schema
 
-```mermaid
-erDiagram
-    INVENTORY {
-        string material_code PK
-        string tenant_id FK
-        string material_description
-        string category
-        int available_qty
-        int reorder_level
-        int max_stock_level
-        string unit_of_measure
-        decimal consumption_rate
-        boolean low_stock_flag
-        int shortage_qty
-        int suggested_order_qty
-        string supplier_name
-        int lead_time_days
-        decimal cost_per_unit
-        timestamp last_updated
-        string updated_by
-    }
-    
-    MATERIAL_ORDERS {
-        string material_order_id PK
-        string material_code FK
-        int quantity_issued
-        string status
-    }
-    
-    INVENTORY ||--o{ MATERIAL_ORDERS : deducted_by
-```
+**Table:** `inventory` (SQL Server 2022)
+
+| Column Name | Data Type | Constraints | Default | Description |
+|------------|-----------|------------|---------|-------------|
+| material_code | NVARCHAR(50) | PRIMARY KEY | - | Unique material identifier (only 5 allowed) |
+| material_description | NVARCHAR(255) | NOT NULL | - | Material description |
+| category | NVARCHAR(50) | NOT NULL | - | Material category |
+| available_qty | INT | NOT NULL | 0 | Available quantity |
+| reorder_level | INT | NOT NULL | - | Reorder level threshold |
+| max_stock_level | INT | NULL | - | Maximum stock level |
+| unit_of_measure | NVARCHAR(20) | NOT NULL | - | Unit of measure |
+| consumption_rate | DECIMAL(10,2) | NULL | - | Consumption rate |
+| low_stock_flag | BIT | NULL | 0 | Low stock flag (0 = not low, 1 = low stock) |
+| shortage_qty | INT | NULL | 0 | Shortage quantity (calculated) |
+| suggested_order_qty | INT | NULL | - | Suggested order quantity (calculated) |
+| supplier_name | NVARCHAR(100) | NULL | - | Supplier name |
+| lead_time_days | INT | NULL | - | Lead time in days |
+| cost_per_unit | DECIMAL(10,2) | NULL | - | Cost per unit |
+| last_updated | DATETIME2 | NULL | - | Last update timestamp |
+| updated_by | NVARCHAR(150) | NULL | - | Updater user identifier |
 
 ### TypeScript Interface
 
 ```typescript
 interface Inventory {
-  materialCode: string;            // Primary key
-  tenantId: string;
+  materialCode: string;            // Only: BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD
   materialDescription: string;
   category: string;
   availableQty: number;
@@ -224,13 +162,13 @@ interface Inventory {
   maxStockLevel?: number;
   unitOfMeasure: string;
   consumptionRate?: number;
-  lowStockFlag: boolean;            // Auto-calculated
-  shortageQty?: number;             // Auto-calculated
-  suggestedOrderQty?: number;        // Auto-calculated
+  lowStockFlag?: boolean;          // BIT type: 0 or 1
+  shortageQty?: number;           // Calculated: max(0, reorderLevel - availableQty)
+  suggestedOrderQty?: number;      // Calculated: maxStockLevel - availableQty
   supplierName?: string;
   leadTimeDays?: number;
   costPerUnit?: number;
-  lastUpdated: string;
+  lastUpdated?: string;
   updatedBy?: string;
 }
 ```
@@ -243,32 +181,88 @@ interface Inventory {
 
 | Method | Endpoint | Description | Auth Required |
 |--------|----------|-------------|---------------|
-| GET | `/api/inventory` | List all inventory items | ✅ Yes |
+| GET | `/api/inventory` | List all inventory items (filtered to 5 materials) | ✅ Yes |
 | GET | `/api/inventory/[id]` | Get single inventory item | ✅ Yes |
-| POST | `/api/inventory` | Create new inventory item | ✅ Yes |
-| PUT | `/api/inventory/[id]` | Update inventory item | ✅ Yes |
+| POST | `/api/inventory` | **BLOCKED** - Returns 403 Forbidden | ✅ Yes |
+| PUT | `/api/inventory/[id]` | Update inventory item (auto-calculates flags) | ✅ Yes |
 | DELETE | `/api/inventory/[id]` | Delete inventory item | ✅ Yes |
 
 ### Request/Response Examples
 
-#### POST Create Inventory Item
+#### GET All Inventory
+```http
+GET /api/inventory?tenantId=TNT-001
+Authorization: Bearer <token>
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "materialCode": "BTL-EMPTY",
+      "materialDescription": "Bottle",
+      "category": "Raw Material",
+      "availableQty": 500,
+      "reorderLevel": 100,
+      "maxStockLevel": 5000,
+      "unitOfMeasure": "pcs",
+      "lowStockFlag": false,
+      "shortageQty": 0,
+      "suggestedOrderQty": 4500,
+      ...
+    },
+    {
+      "materialCode": "BALL-GREEN",
+      "materialDescription": "Ball-Green",
+      "availableQty": 50,
+      "reorderLevel": 100,
+      "lowStockFlag": true,
+      "shortageQty": 50,
+      ...
+    },
+    ...
+  ],
+  "source": "mssql"
+}
+```
+
+**Note:** Only the 5 predefined raw materials are returned.
+
+#### POST Create Inventory (BLOCKED)
 ```http
 POST /api/inventory
 Authorization: Bearer <token>
 Content-Type: application/json
 
 {
+  "materialCode": "NEW-MAT",
+  "materialDescription": "New Material",
+  ...
+}
+```
+
+**Response:**
+```json
+{
+  "success": false,
+  "message": "Creating new materials is not allowed. Only the following 5 raw materials are available: BTL-EMPTY (Bottle), BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD (Bottle Cap).",
+  "status": 403
+}
+```
+
+#### PUT Update Inventory
+```http
+PUT /api/inventory/BTL-EMPTY
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
   "tenantId": "TNT-001",
-  "materialCode": "MAT-001",
-  "materialDescription": "Raw Material 1",
-  "category": "Raw Materials",
   "availableQty": 500,
-  "reorderLevel": 200,
-  "maxStockLevel": 1000,
-  "unitOfMeasure": "kg",
-  "supplierName": "Supplier ABC",
-  "leadTimeDays": 7,
-  "costPerUnit": 10.50
+  "reorderLevel": 100,
+  "maxStockLevel": 5000
 }
 ```
 
@@ -277,19 +271,20 @@ Content-Type: application/json
 {
   "success": true,
   "data": {
-    "materialCode": "MAT-001",
+    "materialCode": "BTL-EMPTY",
     "availableQty": 500,
-    "reorderLevel": 200,
+    "reorderLevel": 100,
+    "maxStockLevel": 5000,
     "lowStockFlag": false,
     "shortageQty": 0,
-    "suggestedOrderQty": 500,
+    "suggestedOrderQty": 4500,
     ...
   },
-  "message": "Material added successfully"
+  "message": "Inventory updated successfully"
 }
 ```
 
-**Note:** `lowStockFlag`, `shortageQty`, and `suggestedOrderQty` are automatically calculated on create/update.
+**Note:** `low_stock_flag`, `shortage_qty`, and `suggested_order_qty` are automatically calculated.
 
 ---
 
@@ -299,59 +294,126 @@ Content-Type: application/json
 
 ```mermaid
 flowchart TD
-    UPDATE[Update Inventory Request] --> VALIDATE[Validate Input]
-    VALIDATE --> CHECK_DUPLICATE{Duplicate<br/>material_code?}
+    UPDATE[Update Inventory<br/>PUT /api/inventory/[id]] --> GET_CURRENT[Get Current Inventory<br/>available_qty, reorder_level,<br/>max_stock_level]
     
-    CHECK_DUPLICATE -->|Yes| ERROR_409[409 Conflict]
-    CHECK_DUPLICATE -->|No| CALC_FLAGS[Calculate Flags]
+    GET_CURRENT --> CALC_FLAGS[Calculate Flags<br/>low_stock_flag = available_qty <= reorder_level<br/>shortage_qty = max&#40;0, reorder_level - available_qty&#41;<br/>suggested_order_qty = max_stock_level - available_qty]
     
-    CALC_FLAGS --> CALC_LOW[low_stock_flag<br/>= availableQty <= reorderLevel]
-    CALC_LOW --> CALC_SHORTAGE["shortage_qty<br/>= if low then &#40;reorderLevel - availableQty&#41; else 0"]
-    CALC_SHORTAGE --> CALC_SUGGESTED["suggested_order_qty<br/>= if maxStockLevel then &#40;maxStockLevel - availableQty&#41; else null"]
+    CALC_FLAGS --> UPDATE_DB[UPDATE inventory<br/>SET available_qty = ?,<br/>low_stock_flag = ? &#40;BIT: 0 or 1&#41;,<br/>shortage_qty = ?,<br/>suggested_order_qty = ?,<br/>last_updated = GETDATE&#40;&#41;,<br/>updated_by = ?<br/>WHERE material_code = ?]
     
-    CALC_SUGGESTED --> INSERT[INSERT/UPDATE inventory]
-    INSERT --> RETURN[Return Updated Inventory]
+    UPDATE_DB --> RETURN[Return Updated Inventory]
     
     style CALC_FLAGS fill:#fff4e1
-    style INSERT fill:#e8f5e9
-    style ERROR_409 fill:#ffebee
+    style UPDATE_DB fill:#e8f5e9
 ```
 
-### Inventory Deduction Flow
+### Auto-Deduction Flow (from Material Orders)
 
 ```mermaid
-flowchart LR
-    subgraph "Input"
-        MO_ISSUED[Material Order<br/>Issued]
-    end
+sequenceDiagram
+    participant MO_API
+    participant INV_API
+    participant Tenant_DB
     
-    subgraph "Processing"
-        CALC_DIFF[Calculate qtyDifference]
-        GET_INV[Get Current Inventory]
-        CALC_NEW[Calculate newAvailableQty]
-        CALC_FLAGS[Recalculate Flags]
-    end
+    MO_API->>MO_API: Material Order Issued<br/>quantity_issued increased
+    MO_API->>MO_API: Calculate qtyDifference<br/>= newIssuedQty - previousIssuedQty
     
-    subgraph "Database"
-        INV_TABLE[(inventory)]
-    end
+    MO_API->>Tenant_DB: SELECT available_qty, reorder_level,<br/>max_stock_level FROM inventory<br/>WHERE material_code = ?
+    Tenant_DB-->>MO_API: Current Inventory
     
-    subgraph "Output"
-        UPDATED_INV[Updated Inventory<br/>with new flags]
-    end
+    MO_API->>MO_API: Calculate newAvailableQty<br/>= available_qty - qtyDifference
+    MO_API->>MO_API: Calculate lowStockFlag<br/>= newAvailableQty <= reorderLevel<br/>&#40;BIT: 0 or 1&#41;
+    MO_API->>MO_API: Calculate shortageQty<br/>= max&#40;0, reorderLevel - newAvailableQty&#41;
+    MO_API->>MO_API: Calculate suggestedOrderQty<br/>= maxStockLevel - newAvailableQty
     
-    MO_ISSUED --> CALC_DIFF
-    CALC_DIFF --> GET_INV
-    GET_INV --> CALC_NEW
-    CALC_NEW --> CALC_FLAGS
-    CALC_FLAGS --> INV_TABLE
-    INV_TABLE --> UPDATED_INV
+    MO_API->>Tenant_DB: UPDATE inventory<br/>SET available_qty = ?,<br/>low_stock_flag = ?,<br/>shortage_qty = ?,<br/>suggested_order_qty = ?,<br/>last_updated = GETDATE&#40;&#41;,<br/>updated_by = ?<br/>WHERE material_code = ?
     
-    style MO_ISSUED fill:#fff4e1
-    style CALC_FLAGS fill:#faad14
-    style UPDATED_INV fill:#e8f5e9
+    Tenant_DB-->>MO_API: Inventory Updated
 ```
 
 ---
 
+## Business Rules
 
+### Material Restrictions
+
+1. **Only 5 Materials Allowed:**
+   - BTL-EMPTY (Bottle)
+   - BALL-GREEN (Green Ball)
+   - BALL-BLUE (Blue Ball)
+   - BALL-ORANGE (Orange Ball)
+   - CAP-STD (Bottle Cap)
+
+2. **Creation Blocked:** POST requests return `403 Forbidden`
+
+3. **Filtering:** GET requests filter results to only return the 5 allowed materials
+
+4. **Seeding:** These 5 materials are automatically seeded when tenant database is initialized
+
+### Automatic Flag Updates
+
+1. **Low Stock Flag:** Automatically calculated as `available_qty <= reorder_level` (BIT: 0 or 1)
+
+2. **Shortage Quantity:** Automatically calculated as `max(0, reorder_level - available_qty)`
+
+3. **Suggested Order Quantity:** Automatically calculated as `max_stock_level - available_qty` (if max_stock_level exists)
+
+4. **Update Triggers:**
+   - Manual update via PUT request
+   - Automatic deduction when Material Orders are issued
+
+### Reorder Calculations
+
+```mermaid
+graph TB
+    subgraph "Reorder Calculations"
+        CHECK_LOW{available_qty <= reorder_level?}
+        CHECK_LOW -->|Yes| LOW_STOCK[low_stock_flag = 1<br/>shortage_qty = reorder_level - available_qty]
+        CHECK_LOW -->|No| NORMAL[low_stock_flag = 0<br/>shortage_qty = 0]
+        
+        CALC_SUGGESTED{suggested_order_qty<br/>= max_stock_level - available_qty<br/>&#40;if max_stock_level exists&#41;}
+    end
+    
+    style LOW_STOCK fill:#ffebee
+    style NORMAL fill:#e8f5e9
+```
+
+---
+
+## Error Handling
+
+### Error Scenarios
+
+```mermaid
+flowchart TD
+    REQUEST[API Request] --> AUTH{Authenticated?}
+    AUTH -->|No| ERROR_401[401 Unauthorized]
+    AUTH -->|Yes| CHECK_METHOD{Request Method}
+    
+    CHECK_METHOD -->|POST| ERROR_403[403 Forbidden<br/>Creating new materials not allowed]
+    CHECK_METHOD -->|GET| GET_INV[Get Inventory<br/>Filter to 5 materials]
+    CHECK_METHOD -->|PUT| UPDATE[Update Inventory<br/>Auto-calculate flags]
+    CHECK_METHOD -->|DELETE| DELETE[Delete Inventory]
+    
+    GET_INV --> SUCCESS[200 Success]
+    UPDATE --> SUCCESS
+    DELETE --> SUCCESS
+    
+    style ERROR_401 fill:#ffebee
+    style ERROR_403 fill:#ffebee
+    style SUCCESS fill:#e8f5e9
+```
+
+### Error Response Examples
+
+#### 403 Forbidden (POST)
+```json
+{
+  "success": false,
+  "message": "Creating new materials is not allowed. Only the following 5 raw materials are available: BTL-EMPTY (Bottle), BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD (Bottle Cap).",
+  "status": 403
+}
+```
+
+---
+
+**End of Inventory Management Documentation**

@@ -37,7 +37,7 @@ graph TB
     
     subgraph "Database Layer"
         SAAS[(SAAS DB<br/>Neon PostgreSQL)]
-        TENANT_DB[(Tenant DB<br/>MySQL)]
+        TENANT_DB[(Tenant DB<br/>SQL Server)]
     end
     
     subgraph "External Systems"
@@ -87,7 +87,7 @@ graph LR
     
     subgraph "Database"
         POSTGRES[Neon PostgreSQL<br/>SAAS Data<br/>&#40;Separate from tenants&#41;]
-        MYSQL[MySQL<br/>Tenant Data<br/>&#40;SCADA Historian - One DB per Tenant&#41;]
+        MSSQL[SQL Server 2022<br/>Tenant Data<br/>&#40;One DB per Tenant&#41;]
     end
     
     NEXT --> REACT
@@ -98,7 +98,7 @@ graph LR
     API_ROUTES --> JWT
     API_ROUTES --> MIDDLEWARE
     MIDDLEWARE --> POSTGRES
-    MIDDLEWARE --> MYSQL
+    MIDDLEWARE --> MSSQL
 ```
 
 ---
@@ -109,10 +109,11 @@ graph LR
 
 **Key Points:**
 - **SAAS Database (Neon PostgreSQL):** Separate database for SAAS-level data (tenants, users, tenant configurations)
-- **Tenant Databases (MySQL):** Each tenant has **ONE MySQL database** (SCADA Historian database)
-- This single MySQL database contains all tenant operational data (orders, inventory, production, SCADA data, etc.)
-- Both ERP and SCADA systems perform CRUD operations on the same MySQL database per tenant
+- **Tenant Databases (SQL Server 2022):** Each tenant has **ONE SQL Server database**
+- This single SQL Server database contains all tenant operational data (orders, inventory, production, SCADA data, etc.)
+- Both ERP and SCADA systems perform CRUD operations on the same SQL Server database per tenant
 - Database credentials are configured in Tenant Management
+- Default port: **1433** (SQL Server standard port)
 
 ```mermaid
 graph TB
@@ -121,16 +122,16 @@ graph TB
         USERS[users table]
     end
     
-    subgraph "Tenant 1 - MySQL<br/>&#40;SCADA Historian - Single DB&#41;"
+    subgraph "Tenant 1 - SQL Server 2022<br/>&#40;Single DB per Tenant&#41;"
         T1_ALL[All operational data:<br/>inventory, orders,<br/>production, scada_data, etc.]
     end
     
-    subgraph "Tenant 2 - MySQL<br/>&#40;SCADA Historian - Single DB&#41;"
+    subgraph "Tenant 2 - SQL Server 2022<br/>&#40;Single DB per Tenant&#41;"
         T2_ALL[All operational data:<br/>inventory, orders,<br/>production, scada_data, etc.]
     end
     
-    TENANTS -->|db_host, db_name,<br/>db_username, db_password| T1_ALL
-    TENANTS -->|db_host, db_name,<br/>db_username, db_password| T2_ALL
+    TENANTS -->|db_host, db_name,<br/>db_username, db_password,<br/>db_port: 1433| T1_ALL
+    TENANTS -->|db_host, db_name,<br/>db_username, db_password,<br/>db_port: 1433| T2_ALL
     
     USERS -->|tenant_id| TENANTS
     
@@ -154,10 +155,10 @@ sequenceDiagram
     API->>Auth: Verify Token
     Auth->>Auth: Extract tenantId from JWT
     Auth->>SAAS_DB: Query tenant config
-    SAAS_DB-->>Auth: Return db_host, db_name, credentials
-    Auth->>Tenant_DB: Create MySQL connection
+    SAAS_DB-->>Auth: Return db_host, db_name, credentials, db_port: 1433
+    Auth->>Tenant_DB: Create SQL Server connection<br/>(mssql package)
     Tenant_DB-->>Auth: Connection established
-    Auth->>Tenant_DB: Execute query
+    Auth->>Tenant_DB: Execute query (SQL Server syntax)
     Tenant_DB-->>Auth: Return results
     Auth-->>API: Return data
     API-->>Client: JSON response
@@ -214,6 +215,7 @@ erDiagram
         string db_password
         int db_port
         string status
+        string logo_url
         timestamp created_at
         string created_by
         timestamp last_updated
@@ -232,7 +234,7 @@ erDiagram
     }
 ```
 
-**Tenant MySQL Database (SCADA Historian - All Operational Data):**
+**Tenant SQL Server Database (All Operational Data):**
 
 ```mermaid
 erDiagram
@@ -245,10 +247,9 @@ erDiagram
     PRODUCTION_ORDERS ||--o{ SPC : monitors
     PRODUCTION_ORDERS ||--o{ OPERATIONS : tracks
     
-    PRODUCTS ||--o{ BOM : defines
-    PRODUCTS ||--o{ CUSTOMER_ORDERS : ordered_as
-    PRODUCTS ||--o{ SALES_ORDERS : sold_as
-    PRODUCTS ||--o{ PRODUCTION_ORDERS : produced_as
+    BOM ||--o{ CUSTOMER_ORDERS : defines_product
+    BOM ||--o{ SALES_ORDERS : defines_product
+    BOM ||--o{ PRODUCTION_ORDERS : defines_product
     
     BOM }o--|| INVENTORY : uses
     MATERIAL_ORDERS }o--|| INVENTORY : deducts_from
@@ -258,344 +259,6 @@ erDiagram
     QUALITY_INSPECTIONS ||--o| BOTTLE_TRACEABILITY : inspects
     
     PRODUCTION_ORDERS ||--o{ SCADA_DATA : generates
-    
-    CUSTOMER_ORDERS {
-        string customer_order_id PK
-        string customer_name
-        datetime order_date
-        datetime delivery_date
-        string delivery_location
-        string product_code FK
-        int quantity
-        decimal price
-        decimal tax
-        decimal total
-        string payment_terms
-        text internal_notes
-        string status
-        string created_by
-        timestamp created_at
-        timestamp last_updated
-    }
-    
-    SALES_ORDERS {
-        string sales_order_id PK
-        string customer_order_id FK
-        string product_code FK
-        string product_description
-        int quantity
-        string manufacturing_plant
-        datetime due_date
-        string transport_mode
-        string priority
-        text production_notes
-        string status
-        string approved_by
-        datetime approval_date
-        string created_by
-        timestamp created_at
-        timestamp last_updated
-    }
-    
-    PRODUCTION_ORDERS {
-        string production_order_id PK
-        string sales_order_id FK
-        string product_code FK
-        int planned_qty
-        int produced_qty
-        int good_count
-        int reject_count
-        datetime start_date
-        datetime end_date
-        decimal tact_time
-        decimal actual_cycle_time
-        string production_line
-        string priority
-        text notes
-        string status
-        string shift_id
-        string operator_name
-        string created_by
-        timestamp created_at
-        timestamp last_updated
-    }
-    
-    MATERIAL_ORDERS {
-        string material_order_id PK
-        string production_order_id FK
-        string material_code FK
-        string material_name
-        string material_description
-        string unit_of_measure
-        int quantity_required
-        int quantity_issued
-        boolean shortage_flag
-        datetime issue_date
-        string issued_by
-        string status
-        string created_by
-        timestamp created_at
-        timestamp last_updated
-    }
-    
-    PRODUCTS {
-        string product_code PK
-        string product_name
-        string description
-        decimal standard_price
-        string status
-        timestamp created_at
-        timestamp last_updated
-    }
-    
-    INVENTORY {
-        string material_code PK
-        string material_description
-        string category
-        int available_qty
-        int reorder_level
-        int max_stock_level
-        string unit_of_measure
-        decimal consumption_rate
-        boolean low_stock_flag
-        int shortage_qty
-        int suggested_order_qty
-        string supplier_name
-        int lead_time_days
-        decimal cost_per_unit
-        timestamp last_updated
-        string updated_by
-    }
-    
-    BOM {
-        int bom_id PK
-        string recipe_id UK
-        string product_code FK
-        string product_description
-        string material_code FK
-        string component_description
-        int quantity_per_unit
-        date effective_date
-        date expiry_date
-        boolean is_active
-        string created_by
-        int total_components
-        timestamp created_at
-    }
-    
-    QUALITY_INSPECTIONS {
-        string quality_id PK
-        string production_order_id FK
-        string bottle_id FK
-        datetime inspection_date
-        string inspector
-        int inspected_qty
-        int passed
-        int failed
-        decimal pass_rate
-        string cap_tightness
-        int ball_count
-        boolean ball_color_match
-        string leak_test
-        int visual_defects
-        string visual_defects_text
-        int dimension_issues
-        int weight_deviation
-        int cap_defects
-        int label_issues
-        int other_defects
-        text other_description
-        string inspection_result
-        string rejection_reason
-        boolean approved_for_shipping
-        text remarks
-        string disposition
-        string status
-        string created_by
-        timestamp created_at
-    }
-    
-    SHIPPING_SCHEDULES {
-        string shipping_id PK
-        string sales_order_id FK
-        int customer_order_id
-        string product_code
-        datetime dispatch_date
-        datetime expected_delivery_date
-        string vehicle_number
-        string driver_name
-        string driver_contact
-        int quantity
-        string destination
-        text bottle_ids_shipped
-        text shipping_notes
-        string status
-        string created_by
-        timestamp created_at
-        datetime dispatched_at
-        datetime delivered_at
-    }
-    
-    OEE {
-        string oee_id PK
-        string production_order_id FK
-        string shift_id
-        datetime calculation_date
-        int planned_production_time
-        int downtime
-        int operating_time
-        decimal availability
-        decimal ideal_cycle_time
-        decimal actual_cycle_time
-        decimal performance
-        int good_units
-        int total_units
-        decimal quality
-        decimal oee_value
-        timestamp created_at
-    }
-    
-    SPC {
-        string spc_id PK
-        string production_order_id FK
-        string parameter_id
-        string parameter_name
-        decimal target_value
-        decimal ucl
-        decimal lcl
-        decimal recorded_value
-        boolean out_of_control
-        string control_chart_type
-        string status
-        timestamp measured_at
-        string measured_by
-    }
-    
-    BOTTLE_TRACEABILITY {
-        string bottle_id PK
-        string production_order_id FK
-        string product_code FK
-        text materials_used
-        date production_date
-        string shift_id
-        string operator_name
-        string production_station
-        string quality_status
-        string quality_inspection_id FK
-        string shipping_status
-        string shipping_schedule_id FK
-        date shipment_date
-        string traceability_status
-        string current_location
-        timestamp created_at
-        timestamp last_updated
-    }
-    
-    MAINTENANCE {
-        string maintenance_id PK
-        string equipment_id
-        string equipment_name
-        string maintenance_type
-        datetime planned_start_date
-        datetime planned_end_date
-        datetime actual_start_date
-        datetime actual_end_date
-        datetime start_date
-        datetime end_date
-        int estimated_duration
-        text description
-        string assigned_technician
-        string status
-        string created_by
-        timestamp created_at
-        datetime completed_at
-    }
-    
-    SOP_LIBRARY {
-        string sop_id PK
-        string sop_code UK
-        string title
-        string category
-        string linked_entity
-        string version
-        string file_name
-        string file_path
-        int file_size
-        text description
-        string status
-        string uploaded_by
-        timestamp uploaded_at
-        timestamp last_updated
-    }
-    
-    USERS {
-        string user_id PK
-        string full_name
-        string email UK
-        string password
-        string role
-        string status
-        timestamp created_at
-        datetime last_login
-    }
-    
-    AUDIT_LOG {
-        bigint audit_id PK
-        string user_email
-        string action
-        string entity_type
-        string entity_id
-        text old_value
-        text new_value
-        string ip_address
-        string user_agent
-        timestamp timestamp
-    }
-    
-    DELIVERY_LOCATIONS {
-        int id PK
-        string location UK
-        int usage_count
-        timestamp created_at
-    }
-    
-    OPERATIONS {
-        string operation_id PK
-        string production_order_id FK
-        string station_id
-        string operator_name
-        datetime start_time
-        datetime end_time
-        decimal planned_cycle_time
-        decimal actual_cycle_time
-        string status
-        int downtime_minutes
-        timestamp created_at
-    }
-    
-    SCADA_DATA {
-        string tag_name PK
-        string production_order_id FK
-        string station_id
-        decimal tag_value
-        datetime timestamp
-        string data_type
-    }
-    
-    DASHBOARD {
-        string dashboard_id PK
-        string user_id
-        int total_orders
-        int orders_in_progress
-        int orders_completed
-        int production_target
-        int production_actual
-        decimal rejection_rate
-        int inventory_alerts
-        decimal oee_live
-        string shift_status
-        datetime last_refresh
-    }
 ```
 
 ### Database Schema Overview
@@ -607,12 +270,14 @@ graph TB
         U1[users]
     end
     
-    subgraph "Tenant MySQL Database"
+    subgraph "Tenant SQL Server Database"
         subgraph "Master Data"
-            P[products]
+            P[BOM - Products]
             I[inventory]
             B[bom]
             DL[delivery_locations]
+            ST[stations]
+            SH[shifts]
         end
         
         subgraph "Orders"
@@ -642,17 +307,16 @@ graph TB
             M[maintenance]
             SOP[sop_library]
         end
+        
+        subgraph "Supporting"
+            AL[audit_log]
+        end
     end
     
     T1 -->|tenant_id| U1
-    T1 -->|tenant_id| P
-    T1 -->|tenant_id| I
-    T1 -->|tenant_id| CO
-    T1 -->|tenant_id| SO
-    T1 -->|tenant_id| PO
-    T1 -->|tenant_id| MO
-    T1 -->|tenant_id| QI
-    T1 -->|tenant_id| BT
+    T1 -->|db_host, db_name,<br/>db_username, db_password| CO
+    T1 -->|db_host, db_name,<br/>db_username, db_password| SO
+    T1 -->|db_host, db_name,<br/>db_username, db_password| PO
     
     CO -->|customer_order_id| SO
     SO -->|sales_order_id| PO
@@ -661,7 +325,9 @@ graph TB
     PO -->|production_order_id| BT
     PO -->|production_order_id| OEE
     
-    P -->|product_code| B
+    B -->|product_code| CO
+    B -->|product_code| SO
+    B -->|product_code| PO
     B -->|material_code| I
     MO -->|material_code| I
 ```
@@ -700,15 +366,15 @@ sequenceDiagram
     end
     
     Frontend->>User: Show OTP input
-    User->>Frontend: Enter OTP
+    User->>Frontend: Enter OTP (demo: 123456)
     Frontend->>OTP_API: POST /api/auth/verify-otp
-    OTP_API->>SAAS_DB: Verify OTP (demo: any OTP works)
-    OTP_API->>OTP_API: Generate JWT token
+    OTP_API->>SAAS_DB: Verify OTP (demo: always accept 123456)
+    OTP_API->>OTP_API: Generate JWT token<br/>(8 hour expiry)
     OTP_API->>OTP_API: Create session object
     OTP_API-->>Frontend: {success: true, session: {user, token, expiresAt}}
     
     Frontend->>Auth_Store: Store session (Zustand persist)
-    Auth_Store->>Auth_Store: Save to localStorage
+    Auth_Store->>Auth_Store: Save to localStorage<br/>(wondersys-auth-storage)
     Frontend->>Dashboard: Redirect to /dashboard
     Dashboard->>Auth_Store: checkSession()
     Auth_Store-->>Dashboard: Session valid
@@ -722,20 +388,16 @@ graph LR
     subgraph "JWT Payload"
         USER_ID[userId: string]
         EMAIL[email: string]
-        FULL_NAME[fullName: string]
-        ROLE[role: UserRole]
+        ROLE[role: string]
         TENANT_ID[tenantId?: string]
         TENANT_NAME[tenantName?: string]
-        EXP[exp: timestamp]
     end
     
-    JWT_TOKEN[JWT Token<br/>Header.Payload.Signature] --> USER_ID
+    JWT_TOKEN[JWT Token<br/>Header.Payload.Signature<br/>Expiry: 8 hours] --> USER_ID
     JWT_TOKEN --> EMAIL
-    JWT_TOKEN --> FULL_NAME
     JWT_TOKEN --> ROLE
     JWT_TOKEN --> TENANT_ID
     JWT_TOKEN --> TENANT_NAME
-    JWT_TOKEN --> EXP
 ```
 
 ### Session State Management
@@ -749,7 +411,7 @@ stateDiagram-v2
     LoginRequest --> Unauthenticated: Invalid credentials
     
     OTPRequired --> OTPVerification: User enters OTP
-    OTPVerification --> Authenticated: Valid OTP
+    OTPVerification --> Authenticated: Valid OTP (123456)
     OTPVerification --> OTPRequired: Invalid OTP
     
     Authenticated --> SessionValid: Token not expired
@@ -761,8 +423,9 @@ stateDiagram-v2
     note right of Authenticated
         Session stored in:
         - Zustand store
-        - localStorage
+        - localStorage (wondersys-auth-storage)
         - JWT in memory
+        Expiry: 8 hours
     end note
 ```
 
@@ -788,8 +451,8 @@ flowchart TD
     AUTO_PO --> AUTO_MO[Auto-Generate Material Orders<br/>from BOM]
     
     AUTO_MO --> CHECK_INV{Check Inventory<br/>Availability}
-    CHECK_INV -->|Shortage| MO_SHORTAGE[Material Order<br/>Status: shortage]
-    CHECK_INV -->|Available| MO_DRAFT[Material Order<br/>Status: draft]
+    CHECK_INV -->|Shortage| MO_SHORTAGE[Material Order<br/>Status: draft<br/>shortage_flag: 1]
+    CHECK_INV -->|Available| MO_DRAFT[Material Order<br/>Status: draft<br/>shortage_flag: 0]
     
     MO_DRAFT --> ISSUE_MAT{Issue Materials?}
     ISSUE_MAT -->|Yes| MO_ISSUED[Material Order<br/>Status: issued]
@@ -867,53 +530,6 @@ stateDiagram-v2
     ShippingDelivered --> [*]
 ```
 
-### Data Flow: Customer Order → Sales Order → Production Order
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant CO_API
-    participant SO_API
-    participant PO_API
-    participant MO_API
-    participant BOM_API
-    participant INV_API
-    participant Tenant_DB
-    
-    User->>CO_API: POST /api/orders/customer-orders
-    CO_API->>Tenant_DB: INSERT customer_orders
-    Tenant_DB-->>CO_API: Customer Order Created (CO-001)
-    CO_API-->>User: {customerOrderId: "CO-001", status: "draft"}
-    
-    User->>SO_API: POST /api/orders/sales-orders<br/>{customerOrderId: "CO-001"}
-    SO_API->>Tenant_DB: INSERT sales_orders
-    Tenant_DB-->>SO_API: Sales Order Created (SO-001)
-    SO_API-->>User: {salesOrderId: "SO-001", status: "pending"}
-    
-    User->>SO_API: PUT /api/orders/sales-orders/SO-001<br/>{status: "released"}
-    SO_API->>Tenant_DB: UPDATE sales_orders SET status='released'
-    SO_API->>PO_API: Auto-Create Production Order
-    PO_API->>Tenant_DB: INSERT production_orders<br/>{productionOrderId: "PO-001"}
-    PO_API->>BOM_API: GET BOM for product_code
-    BOM_API->>Tenant_DB: SELECT * FROM bom WHERE product_code=?
-    Tenant_DB-->>BOM_API: BOM items
-    BOM_API-->>PO_API: BOM data
-    
-    PO_API->>INV_API: Check inventory for each material
-    INV_API->>Tenant_DB: SELECT available_qty FROM inventory
-    Tenant_DB-->>INV_API: Inventory levels
-    INV_API-->>PO_API: Inventory data
-    
-    loop For each BOM item
-        PO_API->>MO_API: Create Material Order
-        MO_API->>Tenant_DB: INSERT material_orders<br/>{shortage_flag: calculated}
-        Tenant_DB-->>MO_API: Material Order Created
-    end
-    
-    PO_API-->>SO_API: Production Order + Material Orders Created
-    SO_API-->>User: {productionOrder: {productionOrderId: "PO-001"}}
-```
-
 ---
 
 ## Production Workflow
@@ -925,15 +541,15 @@ flowchart TD
     PO_CREATE[Production Order Created<br/>Status: draft] --> PO_SCHEDULE[Schedule Production<br/>Status: scheduled]
     
     PO_SCHEDULE --> CHECK_MO{Check Material Orders}
-    CHECK_MO -->|Has Shortages| PO_BLOCKED[Production Blocked<br/>Status: blocked]
-    CHECK_MO -->|No Shortages| PO_START[Start Production<br/>Status: in_progress]
+    CHECK_MO -->|Has Shortages<br/>shortage_flag = 1| PO_BLOCKED[Production Blocked<br/>Status: blocked]
+    CHECK_MO -->|No Shortages<br/>shortage_flag = 0| PO_START[Start Production<br/>Status: in_progress]
     
     PO_BLOCKED --> RESOLVE_MO{Resolve Material Shortages}
     RESOLVE_MO -->|Materials Available| PO_START
     RESOLVE_MO -->|Still Shortage| PO_BLOCKED
     
     PO_START --> ISSUE_MATERIALS[Issue Materials<br/>Material Order: issued]
-    ISSUE_MATERIALS --> DEDUCT_INV[Auto-Deduct Inventory]
+    ISSUE_MATERIALS --> DEDUCT_INV[Auto-Deduct Inventory<br/>available_qty -= quantity_issued]
     
     DEDUCT_INV --> PRODUCE[Produce Goods]
     PRODUCE --> UPDATE_PO[Update Production Order<br/>produced_qty, good_count, reject_count]
@@ -956,221 +572,6 @@ flowchart TD
     style PO_START fill:#fff4e1
     style PO_BLOCKED fill:#ffebee
     style PO_COMPLETE fill:#e8f5e9
-```
-
-### Material Order Generation & Inventory Deduction
-
-```mermaid
-sequenceDiagram
-    participant PO_API
-    participant BOM_Query
-    participant INV_Query
-    participant MO_API
-    participant INV_Update
-    participant Tenant_DB
-    
-    PO_API->>BOM_Query: SELECT * FROM bom<br/>WHERE product_code = ?<br/>AND is_active = TRUE
-    BOM_Query->>Tenant_DB: Execute Query
-    Tenant_DB-->>BOM_Query: BOM Items
-    
-    loop For each BOM item
-        BOM_Query->>INV_Query: SELECT available_qty<br/>FROM inventory<br/>WHERE material_code = ?
-        INV_Query->>Tenant_DB: Execute Query
-        Tenant_DB-->>INV_Query: available_qty
-        
-        INV_Query->>PO_API: Calculate quantity_required<br/>= planned_qty × quantity_per_unit
-        PO_API->>PO_API: Calculate shortage_flag<br/>= available_qty < quantity_required
-        
-        PO_API->>MO_API: INSERT material_orders<br/>{quantity_required, shortage_flag}
-        MO_API->>Tenant_DB: INSERT
-        Tenant_DB-->>MO_API: Material Order Created
-    end
-    
-    Note over PO_API,MO_API: Material Orders Created
-    
-    User->>MO_API: PUT /api/production/material-orders/{id}<br/>{status: "issued", quantityIssued: 100}
-    MO_API->>Tenant_DB: SELECT current quantity_issued
-    Tenant_DB-->>MO_API: Previous quantity
-    
-    MO_API->>MO_API: Calculate qtyDifference<br/>= newIssuedQty - previousIssuedQty
-    
-    MO_API->>INV_Update: UPDATE inventory<br/>SET available_qty = available_qty - qtyDifference<br/>SET low_stock_flag = (available_qty <= reorder_level)<br/>SET shortage_qty = (if low_stock_flag)
-    INV_Update->>Tenant_DB: Execute UPDATE
-    Tenant_DB-->>INV_Update: Inventory Updated
-    
-    INV_Update->>MO_API: Inventory Deducted
-    MO_API->>Tenant_DB: UPDATE material_orders<br/>SET status = 'issued', quantity_issued = ?
-    Tenant_DB-->>MO_API: Material Order Updated
-    MO_API-->>User: Success Response
-```
-
-### Production Blocking Logic
-
-```mermaid
-flowchart TD
-    USER[User Attempts to Start Production] --> CHECK_STATUS{Status Change<br/>to 'in_progress'?}
-    
-    CHECK_STATUS -->|Yes| QUERY_MO[Query Material Orders<br/>WHERE production_order_id = ?<br/>AND shortage_flag = TRUE]
-    CHECK_STATUS -->|No| ALLOW[Allow Status Change]
-    
-    QUERY_MO --> CHECK_SHORTAGE{Any Material Orders<br/>with shortage_flag = TRUE?}
-    
-    CHECK_SHORTAGE -->|Yes| BLOCK[Block Production<br/>Return 400 Error<br/>PRODUCTION_BLOCKED]
-    CHECK_SHORTAGE -->|No| ALLOW
-    
-    BLOCK --> RETURN_ERROR["Return Error Response<br/>&#123;<br/>  success: false,<br/>  error: 'PRODUCTION_BLOCKED',<br/>  shortMaterials: [...]<br/>&#125;"]
-    
-    ALLOW --> UPDATE_PO[UPDATE production_orders<br/>SET status = 'in_progress']
-    UPDATE_PO --> SUCCESS[Return Success]
-    
-    style BLOCK fill:#ffebee
-    style RETURN_ERROR fill:#ffebee
-    style ALLOW fill:#e8f5e9
-    style SUCCESS fill:#e8f5e9
-```
-
-### Bottle ID Generation Flow
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant BOTTLE_API
-    participant PO_Query
-    participant MO_Query
-    participant BT_Insert
-    participant Tenant_DB
-    
-    User->>BOTTLE_API: POST /api/production/generate-bottle-ids<br/>{productionOrderId, quantity}
-    
-    BOTTLE_API->>PO_Query: SELECT product_code, shift_id,<br/>operator_name FROM production_orders
-    PO_Query->>Tenant_DB: Execute Query
-    Tenant_DB-->>PO_Query: Production Order Data
-    
-    BOTTLE_API->>MO_Query: SELECT material_order_id<br/>FROM material_orders<br/>WHERE production_order_id = ?
-    MO_Query->>Tenant_DB: Execute Query
-    Tenant_DB-->>MO_Query: Material Order IDs
-    
-    MO_Query->>BOTTLE_API: materialsUsed = JSON.stringify([MO-001, MO-002, ...])
-    
-    BOTTLE_API->>BOTTLE_API: Generate Date String<br/>YYYYMMDD
-    BOTTLE_API->>Tenant_DB: SELECT COUNT(*) FROM bottle_traceability<br/>WHERE bottle_id LIKE 'BOT-YYYYMMDD-%'
-    Tenant_DB-->>BOTTLE_API: Existing Count
-    
-    BOTTLE_API->>BOTTLE_API: Calculate startSeq = count + 1
-    
-    loop For each bottle (quantity times)
-        BOTTLE_API->>BOTTLE_API: Generate bottleId<br/>= 'BOT-' + YYYYMMDD + '-' + SEQ
-        BOTTLE_API->>BT_Insert: INSERT bottle_traceability<br/>{<br/>  bottle_id,<br/>  production_order_id,<br/>  product_code,<br/>  materials_used,<br/>  quality_status: 'pending',<br/>  shipping_status: 'pending',<br/>  traceability_status: 'in_production'<br/>}
-        BT_Insert->>Tenant_DB: Execute INSERT
-        Tenant_DB-->>BT_Insert: Record Created
-    end
-    
-    BT_Insert-->>BOTTLE_API: All Bottles Created
-    BOTTLE_API-->>User: {success: true, bottleIds: [...], data: [...]}
-```
-
----
-
-## Data Flow Diagrams
-
-### Complete Data Flow: Order Creation to Shipping
-
-```mermaid
-flowchart LR
-    subgraph "Input"
-        CO_IN[Customer Order Data]
-    end
-    
-    subgraph "Processing"
-        CO_PROC[Customer Order API]
-        SO_PROC[Sales Order API]
-        PO_PROC[Production Order API]
-        MO_PROC[Material Order API]
-        BOM_PROC[BOM Query]
-        INV_PROC[Inventory Update]
-        QUALITY_PROC[Quality API]
-        SHIP_PROC[Shipping API]
-    end
-    
-    subgraph "Database"
-        CO_DB[(customer_orders)]
-        SO_DB[(sales_orders)]
-        PO_DB[(production_orders)]
-        MO_DB[(material_orders)]
-        BOM_DB[(bom)]
-        INV_DB[(inventory)]
-        BT_DB[(bottle_traceability)]
-        QI_DB[(quality_inspections)]
-        SS_DB[(shipping_schedules)]
-    end
-    
-    subgraph "Output"
-        SHIP_OUT[Shipped Products]
-    end
-    
-    CO_IN --> CO_PROC
-    CO_PROC --> CO_DB
-    CO_DB --> SO_PROC
-    SO_PROC --> SO_DB
-    SO_DB --> PO_PROC
-    PO_PROC --> PO_DB
-    PO_PROC --> BOM_PROC
-    BOM_PROC --> BOM_DB
-    BOM_DB --> MO_PROC
-    MO_PROC --> MO_DB
-    MO_PROC --> INV_PROC
-    INV_PROC --> INV_DB
-    PO_DB --> QUALITY_PROC
-    QUALITY_PROC --> QI_DB
-    QUALITY_PROC --> BT_DB
-    BT_DB --> SHIP_PROC
-    SHIP_PROC --> SS_DB
-    SS_DB --> SHIP_OUT
-    
-    style CO_IN fill:#e1f5ff
-    style SHIP_OUT fill:#e8f5e9
-```
-
-### Inventory Deduction Data Flow
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant MO_API
-    participant INV_Select
-    participant INV_Update
-    participant MO_Update
-    participant Tenant_DB
-    
-    User->>MO_API: PUT /api/production/material-orders/{id}<br/>{status: "issued", quantityIssued: 100}
-    
-    MO_API->>Tenant_DB: SELECT material_code, quantity_issued, status<br/>FROM material_orders WHERE material_order_id = ?
-    Tenant_DB-->>MO_API: Current Material Order
-    
-    MO_API->>MO_API: Calculate qtyDifference<br/>= newIssuedQty - previousIssuedQty
-    
-    alt qtyDifference > 0 AND status = "issued"
-        MO_API->>INV_Select: SELECT available_qty, reorder_level,<br/>max_stock_level FROM inventory<br/>WHERE material_code = ?
-        INV_Select->>Tenant_DB: Execute Query
-        Tenant_DB-->>INV_Select: Inventory Data
-        
-        INV_Select->>MO_API: Calculate newAvailableQty<br/>= available_qty - qtyDifference
-        
-        MO_API->>MO_API: Calculate low_stock_flag<br/>= newAvailableQty <= reorder_level
-        MO_API->>MO_API: Calculate shortage_qty<br/>= if low_stock_flag then (reorder_level - newAvailableQty) else 0
-        MO_API->>MO_API: Calculate suggested_order_qty<br/>= if max_stock_level then (max_stock_level - newAvailableQty) else null
-        
-        MO_API->>INV_Update: UPDATE inventory<br/>SET available_qty = newAvailableQty,<br/>low_stock_flag = ?,<br/>shortage_qty = ?,<br/>suggested_order_qty = ?,<br/>last_updated = NOW(),<br/>updated_by = user.email<br/>WHERE material_code = ?
-        INV_Update->>Tenant_DB: Execute UPDATE
-        Tenant_DB-->>INV_Update: Inventory Updated
-    end
-    
-    MO_API->>MO_Update: UPDATE material_orders<br/>SET quantity_issued = ?,<br/>issue_date = NOW(),<br/>issued_by = user.email,<br/>status = 'issued',<br/>last_updated = NOW()<br/>WHERE material_order_id = ?
-    MO_Update->>Tenant_DB: Execute UPDATE
-    Tenant_DB-->>MO_Update: Material Order Updated
-    
-    MO_Update-->>MO_API: Success
-    MO_API-->>User: {success: true, data: updatedMaterialOrder}
 ```
 
 ---
@@ -1202,13 +603,13 @@ sequenceDiagram
         
         NextJS_API->>Tenant_Resolver: getTenantDbConfig(tenantId)
         Tenant_Resolver->>Tenant_Resolver: Query SAAS DB for tenant config
-        Tenant_Resolver-->>NextJS_API: {dbHost, dbName, dbUsername, dbPassword}
+        Tenant_Resolver-->>NextJS_API: {dbHost, dbName, dbUsername, dbPassword, dbPort: 1433}
         
-        NextJS_API->>DB_Connection: Create MySQL connection
+        NextJS_API->>DB_Connection: Create SQL Server connection<br/>(mssql package)
         DB_Connection->>Tenant_DB: Connect using credentials
         Tenant_DB-->>DB_Connection: Connection established
         
-        NextJS_API->>Tenant_DB: Execute query
+        NextJS_API->>Tenant_DB: Execute query (SQL Server syntax)<br/>Parameters: @param0, @param1, ...
         Tenant_DB-->>NextJS_API: Raw results (snake_case)
         
         NextJS_API->>Response_Mapper: mapResponse(data)
@@ -1247,6 +648,8 @@ graph TB
         MO_GET["/api/production/material-orders"]
         MO_POST["/api/production/material-orders"]
         MO_ID["/api/production/material-orders/[id]"]
+        OPS_GET["/api/production/operations"]
+        OPS_ID["/api/production/operations/[id]"]
         BOTTLE_POST["/api/production/generate-bottle-ids"]
     end
     
@@ -1274,6 +677,30 @@ graph TB
         DASH_GET["/api/dashboard/data"]
     end
     
+    subgraph "BOM"
+        BOM_GET["/api/bom"]
+        BOM_POST["/api/bom"]
+        BOM_ID["/api/bom/[id]"]
+    end
+    
+    subgraph "Maintenance"
+        MNT_GET["/api/maintenance"]
+        MNT_POST["/api/maintenance"]
+        MNT_ID["/api/maintenance/[id]"]
+    end
+    
+    subgraph "SOP"
+        SOP_GET["/api/sop"]
+        SOP_POST["/api/sop"]
+        SOP_ID["/api/sop/[id]"]
+    end
+    
+    subgraph "Super Admin"
+        TENANT_GET["/api/super-admin/tenants"]
+        TENANT_POST["/api/super-admin/tenants"]
+        TENANT_ID["/api/super-admin/tenants/[id]"]
+    end
+    
     style AUTH_LOGIN fill:#ffebee
     style AUTH_OTP fill:#ffebee
 ```
@@ -1285,16 +712,16 @@ graph TB
 ### SCADA Integration
 
 **Architecture Overview:**
-- Each tenant has **ONE MySQL database** (SCADA Historian database)
+- Each tenant has **ONE SQL Server database**
 - This single database is configured in Tenant Management
-- Both **ERP** and **SCADA** perform CRUD operations on the **same MySQL database** per tenant
+- Both **ERP** and **SCADA** perform CRUD operations on the **same SQL Server database** per tenant
 - The SCADA system writes production data directly to this database
 - The ERP system reads from the same database for monitoring and OEE calculations
 
 ```mermaid
 graph TB
     subgraph "SCADA System"
-        SCADA_WRITE[SCADA writes directly<br/>to MySQL database<br/>&#40;SCADA Historian&#41;]
+        SCADA_WRITE[SCADA writes directly<br/>to SQL Server database]
     end
     
     subgraph "ERP System"
@@ -1302,7 +729,7 @@ graph TB
         SCADA_READ[Read SCADA data<br/>for monitoring]
     end
     
-    subgraph "Tenant MySQL Database<br/>&#40;SCADA Historian - Single DB per Tenant&#41;"
+    subgraph "Tenant SQL Server Database<br/>&#40;Single DB per Tenant&#41;"
         SCADA_TABLE[(scada_data table)]
         ERP_TABLES[(ERP tables:<br/>orders, inventory,<br/>production, etc.)]
     end
@@ -1318,25 +745,6 @@ graph TB
     style ERP_TABLES fill:#e8f5e9
 ```
 
-### SCADA Data Flow
-
-```mermaid
-sequenceDiagram
-    participant SCADA_System
-    participant Tenant_DB
-    participant ERP_API
-    participant Frontend
-    
-    Note over SCADA_System,Tenant_DB: SCADA writes directly to database
-    SCADA_System->>Tenant_DB: INSERT INTO scada_data<br/>{tagName, tagValue, timestamp,<br/>production_order_id, station_id}
-    
-    Note over ERP_API,Frontend: ERP reads SCADA data
-    Frontend->>ERP_API: GET /api/scada/data<br/>?productionOrderId=PO-001<br/>&stationId=STATION-1
-    ERP_API->>Tenant_DB: SELECT * FROM scada_data<br/>WHERE production_order_id = ?<br/>AND station_id = ?<br/>ORDER BY timestamp DESC<br/>LIMIT 1000
-    Tenant_DB-->>ERP_API: SCADA Data
-    ERP_API-->>Frontend: {success: true, data: [...], count: N}
-```
-
 ---
 
 ## State Management
@@ -1346,7 +754,7 @@ sequenceDiagram
 ```mermaid
 graph TB
     subgraph "Auth Store"
-        AUTH_SESSION["session: Session &#124; null"]
+        AUTH_SESSION["session: Session | null"]
         AUTH_IS_AUTH[isAuthenticated: boolean]
         AUTH_LOADING[isLoading: boolean]
         AUTH_LOGIN[login function]
@@ -1356,14 +764,13 @@ graph TB
     end
     
     subgraph "Tenant Store"
-        TENANT_ID["selectedTenantId: string &#124; null"]
-        TENANT_LIST["tenantList: Tenant&#91;&#93;"]
-        TENANT_SET[setTenant function]
+        TENANT_ID["selectedTenantId: string | null"]
+        TENANT_SET[setSelectedTenantId function]
     end
     
     subgraph "Tutorial Store"
-        TUTORIAL_ACTIVE["activeTutorial: string &#124; null"]
-        TUTORIAL_COMPLETE["completedTutorials: string&#91;&#93;"]
+        TUTORIAL_ACTIVE["activeTutorial: string | null"]
+        TUTORIAL_COMPLETE["completedTutorials: string[]"]
         TUTORIAL_START[startTutorial function]
         TUTORIAL_END[endTutorial function]
     end
@@ -1394,7 +801,7 @@ graph TB
 graph LR
     SO_RELEASED[Sales Order<br/>Status: released] -->|Auto-Trigger| PO_CREATE[Create Production Order]
     PO_CREATE -->|Auto-Trigger| MO_CREATE[Create Material Orders<br/>from BOM]
-    MO_CREATE -->|Auto-Calculate| SHORTAGE_CHECK[Check Shortage Flag]
+    MO_CREATE -->|Auto-Calculate| SHORTAGE_CHECK[Check Shortage Flag<br/>BIT: 0 or 1]
     
     style SO_RELEASED fill:#e1f5ff
     style PO_CREATE fill:#fff4e1
@@ -1402,25 +809,11 @@ graph LR
     style SHORTAGE_CHECK fill:#ffebee
 ```
 
-### Inventory Deduction Rules
-
-```mermaid
-graph TD
-    MO_ISSUED[Material Order<br/>Status: issued] -->|Auto-Trigger| CALC_DIFF[Calculate qtyDifference<br/>= newIssuedQty - previousIssuedQty]
-    CALC_DIFF -->|If > 0| DEDUCT[UPDATE inventory<br/>available_qty -= qtyDifference]
-    DEDUCT -->|Auto-Calculate| LOW_STOCK[Calculate low_stock_flag<br/>= available_qty <= reorder_level]
-    LOW_STOCK -->|Auto-Calculate| SHORTAGE["Calculate shortage_qty<br/>= if low_stock then &#40;reorder_level - available_qty&#41;"]
-    
-    style MO_ISSUED fill:#fff4e1
-    style DEDUCT fill:#ffebee
-    style LOW_STOCK fill:#ffebee
-```
-
 ### Production Blocking Rules
 
 ```mermaid
 graph TD
-    START_PROD[Attempt to Start Production<br/>Status: in_progress] -->|Check| QUERY_SHORTAGE[Query Material Orders<br/>WHERE shortage_flag = TRUE]
+    START_PROD[Attempt to Start Production<br/>Status: in_progress] -->|Check| QUERY_SHORTAGE[Query Material Orders<br/>WHERE shortage_flag = 1<br/>&#40;BIT type&#41;]
     QUERY_SHORTAGE -->|Found| BLOCK[Block Production<br/>Return 400 Error]
     QUERY_SHORTAGE -->|Not Found| ALLOW[Allow Production<br/>Update Status]
     
@@ -1443,7 +836,7 @@ flowchart TD
     TENANT_CHECK -->|No| ERROR_403[403 Forbidden]
     TENANT_CHECK -->|Yes| DB_CHECK{Database Configured?}
     DB_CHECK -->|No| ERROR_500[500 Database Not Configured]
-    DB_CHECK -->|Yes| EXECUTE[Execute Query]
+    DB_CHECK -->|Yes| EXECUTE[Execute Query<br/>SQL Server]
     EXECUTE -->|Success| SUCCESS[200 Success Response]
     EXECUTE -->|Error| ERROR_500_DB[500 Database Error]
     
@@ -1456,4 +849,35 @@ flowchart TD
 
 ---
 
+## Database Connection Details
 
+### SQL Server Connection Configuration
+
+- **Package:** `mssql` (version 12.1.1)
+- **Default Port:** 1433
+- **Connection Options:**
+  - `encrypt: true` - Use encryption
+  - `trustServerCertificate: true` - For local/dev environments
+  - `enableArithAbort: true`
+  - `connectTimeout: 20000` - 20 seconds
+- **Connection Pool:**
+  - `max: 5` - Maximum connections
+  - `min: 0` - Minimum connections
+  - `idleTimeoutMillis: 30000` - 30 seconds
+
+### Parameter Binding
+
+SQL Server uses named parameters (`@param0`, `@param1`, etc.) instead of positional placeholders (`?`). The query translator automatically converts `?` placeholders to SQL Server named parameters.
+
+### Data Type Mappings
+
+- **Boolean:** `BIT` type (0 or 1, not true/false)
+- **String:** `NVARCHAR` (Unicode support)
+- **Date/Time:** `DATETIME2` (higher precision than DATETIME)
+- **Integer:** `INT`
+- **Decimal:** `DECIMAL(precision, scale)`
+- **Auto-increment:** `IDENTITY(1,1)` (not AUTO_INCREMENT)
+
+---
+
+**End of Architecture Overview**

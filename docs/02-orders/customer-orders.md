@@ -89,55 +89,39 @@ stateDiagram-v2
 
 ### Database Schema
 
-```mermaid
-erDiagram
-    CUSTOMER_ORDERS {
-        string customer_order_id PK
-        string tenant_id FK
-        string customer_name
-        timestamp order_date
-        timestamp delivery_date
-        string delivery_location
-        string product_code FK
-        int quantity
-        decimal price
-        decimal tax
-        decimal total
-        string payment_terms
-        text internal_notes
-        string status
-        string created_by
-        timestamp created_at
-        timestamp last_updated
-    }
-    
-    PRODUCTS {
-        string product_code PK
-        string product_name
-    }
-    
-    DELIVERY_LOCATIONS {
-        int id PK
-        string tenant_id FK
-        text location
-        int usage_count
-    }
-    
-    CUSTOMER_ORDERS }o--|| PRODUCTS : references
-    CUSTOMER_ORDERS }o--o| DELIVERY_LOCATIONS : uses
-```
+**Table:** `customer_orders` (SQL Server 2022)
+
+| Column Name | Data Type | Constraints | Default | Description |
+|------------|-----------|------------|---------|-------------|
+| customer_order_id | NVARCHAR(50) | PRIMARY KEY | - | Unique order identifier (CO-001, CO-002, ...) |
+| customer_name | NVARCHAR(100) | NOT NULL | - | Customer name |
+| order_date | DATETIME2 | NOT NULL | - | Order placement date |
+| delivery_date | DATETIME2 | NOT NULL | - | Requested delivery date |
+| delivery_location | NVARCHAR(150) | NOT NULL | - | Delivery location |
+| product_code | NVARCHAR(50) | NOT NULL | - | Product code (from BOM) |
+| quantity | INT | NOT NULL | - | Order quantity |
+| price | DECIMAL(10,2) | NOT NULL | - | Unit price |
+| tax | DECIMAL(10,2) | NOT NULL | - | Tax amount |
+| total | DECIMAL(10,2) | NOT NULL | - | Total amount (price + tax) |
+| payment_terms | NVARCHAR(255) | NOT NULL | - | Payment terms |
+| internal_notes | NVARCHAR(MAX) | NULL | - | Internal notes |
+| status | NVARCHAR(50) | NOT NULL | 'draft' | Order status |
+| created_by | NVARCHAR(150) | NOT NULL | - | Creator user identifier |
+| created_at | DATETIME2 | NOT NULL | GETDATE() | Creation timestamp |
+| last_updated | DATETIME2 | NULL | - | Last update timestamp |
+
+**Note:** Tenant isolation is achieved by separate databases per tenant. No `tenant_id` column in tenant database tables.
 
 ### TypeScript Interface
 
 ```typescript
 interface CustomerOrder {
   customerOrderId: string;        // Format: CO-001, CO-002, ...
-  tenantId: string;
   customerName: string;
   orderDate: string;               // ISO date string
   deliveryDate: string;            // ISO date string
   deliveryLocation: string;
-  productCode: string;
+  productCode: string;             // Product code from BOM
   quantity: number;
   price: number;
   tax: number;
@@ -195,7 +179,7 @@ Authorization: Bearer <token>
       "createdAt": "2025-01-17T10:00:00Z"
     }
   ],
-  "source": "mysql"
+  "source": "mssql"
 }
 ```
 
@@ -275,8 +259,10 @@ sequenceDiagram
     participant Frontend
     participant CO_API
     participant Auth
+    participant SAAS_DB
     participant Tenant_DB
     participant Response_Mapper
+    participant Audit_Log
     
     User->>Frontend: Fill order form<br/>{customerName, productCode, quantity, ...}
     Frontend->>CO_API: POST /api/orders/customer-orders<br/>{tenantId, ...orderData}
@@ -287,15 +273,18 @@ sequenceDiagram
     CO_API->>CO_API: Validate tenantId
     CO_API->>CO_API: canAccessTenant(user, tenantId)
     
-    CO_API->>Tenant_DB: Get tenant DB config
-    Tenant_DB-->>CO_API: DB connection config
+    CO_API->>SAAS_DB: Get tenant DB config<br/>SELECT db_host, db_name, ... FROM tenants
+    SAAS_DB-->>CO_API: DB connection config<br/>{dbHost, dbName, dbUsername, dbPassword, dbPort: 1433}
     
-    CO_API->>Tenant_DB: SELECT COUNT(*) FROM customer_orders
+    CO_API->>Tenant_DB: Create SQL Server connection<br/>(mssql package)
+    Tenant_DB-->>CO_API: Connection established
+    
+    CO_API->>Tenant_DB: SELECT COUNT(*) as count<br/>FROM customer_orders
     Tenant_DB-->>CO_API: Existing count = 5
     
     CO_API->>CO_API: Generate orderId = 'CO-' + padStart(count + 1, 3, '0')<br/>= 'CO-006'
     
-    CO_API->>Tenant_DB: INSERT INTO customer_orders<br/>(customer_order_id, tenant_id, customer_name,<br/>order_date, delivery_date, delivery_location,<br/>product_code, quantity, price, tax, total,<br/>payment_terms, internal_notes, status, created_by)<br/>VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
+    CO_API->>Tenant_DB: INSERT INTO customer_orders<br/>(customer_order_id, customer_name,<br/>order_date, delivery_date, delivery_location,<br/>product_code, quantity, price, tax, total,<br/>payment_terms, internal_notes, status, created_by)<br/>VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
     
     Tenant_DB-->>CO_API: Order inserted
     
@@ -306,6 +295,10 @@ sequenceDiagram
     Response_Mapper->>Response_Mapper: Convert snake_case to camelCase<br/>customer_order_id → customerOrderId<br/>order_date → orderDate<br/>delivery_date → deliveryDate<br/>...
     Response_Mapper-->>CO_API: Mapped order (camelCase)
     
+    CO_API->>Audit_Log: logAuditEvent({<br/>  action: 'CREATE',<br/>  entityType: 'CustomerOrder',<br/>  entityId: 'CO-006',<br/>  newValue: {...}<br/>})
+    Audit_Log->>Tenant_DB: INSERT INTO audit_log
+    Tenant_DB-->>Audit_Log: Audit logged
+    
     CO_API-->>Frontend: {success: true, data: {...}, message: "Order created successfully"}
     Frontend->>User: Display success message<br/>Show order details
 ```
@@ -314,7 +307,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    START[Create Order Request] --> COUNT["Query COUNT&#40;&#42;&#41; FROM customer_orders"]
+    START[Create Order Request] --> COUNT["Query COUNT&#40;&#42;&#41; as count<br/>FROM customer_orders"]
     COUNT --> GET_COUNT[Get existing count<br/>e.g., count = 5]
     GET_COUNT --> CALC[Calculate new ID<br/>count + 1 = 6]
     CALC --> PAD["Pad with zeros<br/>padStart&#40;6, 3, '0'&#41; = '006'"]
@@ -337,17 +330,20 @@ sequenceDiagram
     participant CO_API
     participant Tenant_DB
     participant Response_Mapper
+    participant Audit_Log
     
     User->>Frontend: Edit order details<br/>{status: 'submitted', quantity: 1200}
     Frontend->>CO_API: PUT /api/orders/customer-orders/CO-001<br/>{tenantId, status, quantity, ...}
     
     CO_API->>CO_API: Authenticate & validate
-    CO_API->>Tenant_DB: Build dynamic UPDATE query
+    CO_API->>Tenant_DB: SELECT * FROM customer_orders<br/>WHERE customer_order_id = 'CO-001'
+    Tenant_DB-->>CO_API: Current order (for audit log)
     
-    CO_API->>CO_API: Build update fields array<br/>['status = ?', 'quantity = ?', 'last_updated = NOW()']
+    CO_API->>CO_API: Build dynamic UPDATE query
+    CO_API->>CO_API: Build update fields array<br/>['status = ?', 'quantity = ?', 'last_updated = GETDATE()']
     CO_API->>CO_API: Build values array<br/>['submitted', 1200, 'CO-001']
     
-    CO_API->>Tenant_DB: UPDATE customer_orders<br/>SET status = ?, quantity = ?, last_updated = NOW()<br/>WHERE customer_order_id = ?
+    CO_API->>Tenant_DB: UPDATE customer_orders<br/>SET status = ?, quantity = ?, last_updated = GETDATE()<br/>WHERE customer_order_id = ?
     
     Tenant_DB-->>CO_API: Update successful
     
@@ -356,6 +352,10 @@ sequenceDiagram
     
     CO_API->>Response_Mapper: mapCustomerOrderResponse(order)
     Response_Mapper-->>CO_API: Mapped order
+    
+    CO_API->>Audit_Log: logAuditEvent({<br/>  action: 'UPDATE',<br/>  entityType: 'CustomerOrder',<br/>  entityId: 'CO-001',<br/>  oldValue: {...},<br/>  newValue: {...}<br/>})
+    Audit_Log->>Tenant_DB: INSERT INTO audit_log
+    Tenant_DB-->>Audit_Log: Audit logged
     
     CO_API-->>Frontend: {success: true, data: {...}, message: "Order updated successfully"}
     Frontend->>User: Display updated order
@@ -389,8 +389,8 @@ flowchart TD
     ADD_NOTES --> ALWAYS_UPDATE
     ADD_STATUS --> ALWAYS_UPDATE
     
-    ALWAYS_UPDATE["Always add 'last_updated = NOW&#40;&#41;'"] --> BUILD_QUERY[Build SQL query<br/>UPDATE customer_orders<br/>SET field1 = ?, field2 = ?, ...<br/>WHERE customer_order_id = ?]
-    BUILD_QUERY --> EXECUTE[Execute with values array]
+    ALWAYS_UPDATE["Always add 'last_updated = GETDATE&#40;&#41;'<br/>&#40;SQL Server function&#41;"] --> BUILD_QUERY[Build SQL query<br/>UPDATE customer_orders<br/>SET field1 = ?, field2 = ?, ...<br/>WHERE customer_order_id = ?]
+    BUILD_QUERY --> EXECUTE[Execute with values array<br/>&#40;Parameters: @param0, @param1, ...&#41;]
     
     style BUILD_QUERY fill:#e8f5e9
 ```
@@ -409,25 +409,25 @@ flowchart LR
     
     subgraph "Processing"
         VALIDATE[Validate Input]
-        GEN_ID[Generate Order ID]
-        CALC_TOTAL[Calculate Total<br/>if not provided]
-        INSERT[INSERT into DB]
+        GEN_ID[Generate Order ID<br/>CO-XXX]
+        INSERT[INSERT into DB<br/>SQL Server]
     end
     
     subgraph "Database"
-        CO_TABLE[(customer_orders)]
+        CO_TABLE[(customer_orders<br/>SQL Server)]
     end
     
     subgraph "Output"
         ORDER_RESPONSE[Order Response<br/>camelCase]
+        AUDIT_LOG[(audit_log)]
     end
     
     USER_INPUT --> VALIDATE
     VALIDATE --> GEN_ID
-    GEN_ID --> CALC_TOTAL
-    CALC_TOTAL --> INSERT
+    GEN_ID --> INSERT
     INSERT --> CO_TABLE
     CO_TABLE --> ORDER_RESPONSE
+    INSERT --> AUDIT_LOG
     
     style USER_INPUT fill:#e1f5ff
     style ORDER_RESPONSE fill:#e8f5e9
@@ -465,9 +465,9 @@ graph TB
     end
     
     subgraph "Auto-Generated Fields"
-        AUTO_ID[Order ID: CO-XXX]
+        AUTO_ID[Order ID: CO-XXX<br/>Format: CO-001, CO-002, ...]
         AUTO_STATUS[Status: draft]
-        AUTO_CREATED["created_at: NOW&#40;&#41;"]
+        AUTO_CREATED["created_at: GETDATE&#40;&#41;<br/>&#40;SQL Server function&#41;"]
     end
     
     subgraph "Calculated Fields"
@@ -534,6 +534,8 @@ flowchart TD
     WARN_DELETE -->|Confirm| EXECUTE_DELETE
     WARN_DELETE -->|Cancel| CANCEL_DELETE[Cancel Deletion]
     
+    EXECUTE_DELETE --> AUDIT_LOG[Log audit event<br/>action: 'DELETE']
+    
     style ALLOW_DELETE fill:#e8f5e9
     style BLOCK_DELETE fill:#ffebee
 ```
@@ -560,7 +562,7 @@ flowchart TD
     VALIDATE -->|Valid| DB_CHECK{DB Configured?}
     
     DB_CHECK -->|No| ERROR_500[500 Database not configured]
-    DB_CHECK -->|Yes| EXECUTE[Execute Query]
+    DB_CHECK -->|Yes| EXECUTE[Execute Query<br/>SQL Server]
     
     EXECUTE -->|Success| SUCCESS[200 Success]
     EXECUTE -->|Error| ERROR_500_DB[500 Database Error]
@@ -573,6 +575,37 @@ flowchart TD
     style SUCCESS fill:#e8f5e9
 ```
 
+### Error Response Examples
+
+#### 404 Not Found
+```json
+{
+  "success": false,
+  "message": "Order not found"
+}
+```
+
+#### 400 Bad Request
+```json
+{
+  "success": false,
+  "message": "Tenant ID is required"
+}
+```
+
 ---
 
+## Audit Logging
 
+All customer order operations (CREATE, UPDATE, DELETE) are automatically logged to the `audit_log` table with:
+- User email
+- Action type (CREATE, UPDATE, DELETE)
+- Entity type (CustomerOrder)
+- Entity ID (customer_order_id)
+- Old value (for UPDATE/DELETE)
+- New value (for CREATE/UPDATE)
+- IP address and user agent
+
+---
+
+**End of Customer Orders Documentation**

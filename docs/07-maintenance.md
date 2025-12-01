@@ -97,7 +97,6 @@ stateDiagram-v2
 erDiagram
     MAINTENANCE {
         string maintenance_id PK
-        string tenant_id FK
         string equipment_id
         string equipment_name
         string maintenance_type

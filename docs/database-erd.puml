@@ -29,8 +29,9 @@ entity "tenants" as tenants <<T>> {
   column(db_name) : VARCHAR(100)
   column(db_username) : VARCHAR(100)
   column(db_password) : VARCHAR(255)
-  column(db_port) : INTEGER [DEFAULT 3306]
+  column(db_port) : INTEGER [DEFAULT 1433]
   column(status) : VARCHAR(20) [NOT NULL, DEFAULT 'active']
+  column(logo_url) : VARCHAR(500)
   column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
   column(created_by) : VARCHAR(150)
   column(last_updated) : TIMESTAMP
@@ -51,26 +52,17 @@ entity "users (SAAS)" as users_saas <<T>> {
 
 tenants ||--o{ users_saas : "has"
 
-' ==================== TENANT DATABASE (MySQL) ====================
+' ==================== TENANT DATABASE (SQL Server 2022) ====================
 
-entity "users (Tenant)" as users_tenant <<T>> {
-  primary_key(user_id) : VARCHAR(50) [PK]
-  --
-  column(full_name) : VARCHAR(100) [NOT NULL]
-  column(email) : VARCHAR(150) [NOT NULL, UNIQUE]
-  column(password) : VARCHAR(255) [NOT NULL]
-  column(role) : VARCHAR(50) [NOT NULL]
-  column(status) : VARCHAR(20) [NOT NULL, DEFAULT 'active']
-  column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
-  column(last_login) : DATETIME
-}
+' NOTE: Users table removed from tenant database
+' All users are stored in SAAS-level users table in PostgreSQL
 
 entity "customer_orders" as customer_orders <<T>> {
   primary_key(customer_order_id) : VARCHAR(50) [PK]
   --
   column(customer_name) : VARCHAR(100) [NOT NULL]
-  column(order_date) : DATETIME [NOT NULL]
-  column(delivery_date) : DATETIME [NOT NULL]
+  column(order_date) : DATETIME2 [NOT NULL]
+  column(delivery_date) : DATETIME2 [NOT NULL]
   column(delivery_location) : VARCHAR(150) [NOT NULL]
   column(product_code) : VARCHAR(50) [NOT NULL]
   column(quantity) : INT [NOT NULL]
@@ -93,13 +85,13 @@ entity "sales_orders" as sales_orders <<T>> {
   column(product_description) : VARCHAR(255)
   column(quantity) : INT [NOT NULL]
   column(manufacturing_plant) : VARCHAR(150) [NOT NULL]
-  column(due_date) : DATETIME [NOT NULL]
+  column(due_date) : DATETIME2 [NOT NULL]
   column(transport_mode) : VARCHAR(50) [NOT NULL]
   column(priority) : VARCHAR(20) [DEFAULT 'normal']
   column(production_notes) : TEXT
   column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'pending']
   column(approved_by) : VARCHAR(100)
-  column(approval_date) : DATETIME
+  column(approval_date) : DATETIME2
   column(created_by) : VARCHAR(150) [NOT NULL]
   column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
   column(last_updated) : TIMESTAMP
@@ -114,8 +106,8 @@ entity "production_orders" as production_orders <<T>> {
   column(produced_qty) : INT [DEFAULT 0]
   column(good_count) : INT [DEFAULT 0]
   column(reject_count) : INT [DEFAULT 0]
-  column(start_date) : DATETIME [NOT NULL]
-  column(end_date) : DATETIME [NOT NULL]
+  column(start_date) : DATETIME2 [NOT NULL]
+  column(end_date) : DATETIME2 [NOT NULL]
   column(tact_time) : DECIMAL(6,2) [NOT NULL]
   column(actual_cycle_time) : DECIMAL(6,2)
   ' column(production_line) : VARCHAR(50) [REMOVED]
@@ -139,8 +131,8 @@ entity "material_orders" as material_orders <<T>> {
   column(unit_of_measure) : VARCHAR(20)
   column(quantity_required) : INT [NOT NULL]
   column(quantity_issued) : INT [DEFAULT 0]
-  column(shortage_flag) : BOOLEAN [DEFAULT FALSE]
-  column(issue_date) : DATETIME
+  column(shortage_flag) : BIT [DEFAULT 0]
+  column(issue_date) : DATETIME2
   column(issued_by) : VARCHAR(100)
   column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'draft']
   column(created_by) : VARCHAR(150) [NOT NULL]
@@ -158,7 +150,7 @@ entity "inventory" as inventory <<T>> {
   column(max_stock_level) : INT
   column(unit_of_measure) : VARCHAR(20) [NOT NULL]
   column(consumption_rate) : DECIMAL(10,2)
-  column(low_stock_flag) : BOOLEAN [DEFAULT FALSE]
+  column(low_stock_flag) : BIT [DEFAULT 0]
   column(shortage_qty) : INT [DEFAULT 0]
   column(suggested_order_qty) : INT
   column(supplier_name) : VARCHAR(100)
@@ -180,7 +172,7 @@ entity "inventory" as inventory <<T>> {
 ' }
 
 entity "bom" as bom <<T>> {
-  primary_key(bom_id) : INT [PK, AUTO_INCREMENT]
+  primary_key(bom_id) : INT [PK, IDENTITY(1,1)]
   --
   column(recipe_id) : VARCHAR(50)
   column(product_code) : VARCHAR(50) [NOT NULL]
@@ -190,7 +182,7 @@ entity "bom" as bom <<T>> {
   column(quantity_per_unit) : INT [NOT NULL]
   column(effective_date) : DATE
   column(expiry_date) : DATE
-  column(is_active) : BOOLEAN [DEFAULT TRUE]
+  column(is_active) : BIT [DEFAULT 1]
   column(created_by) : VARCHAR(100)
   column(total_components) : INT
   column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
@@ -201,7 +193,7 @@ entity "quality_inspections" as quality_inspections <<T>> {
   --
   column(production_order_id) : VARCHAR(50)
   column(bottle_id) : VARCHAR(50)
-  column(inspection_date) : DATETIME [NOT NULL]
+  column(inspection_date) : DATETIME2 [NOT NULL]
   column(inspector) : VARCHAR(100) [NOT NULL]
   column(inspected_qty) : INT [NOT NULL]
   column(passed) : INT [NOT NULL]
@@ -234,7 +226,7 @@ entity "oee" as oee <<T>> {
   --
   column(production_order_id) : VARCHAR(50)
   column(shift_id) : VARCHAR(50)
-  column(calculation_date) : DATETIME [NOT NULL]
+  column(calculation_date) : DATETIME2 [NOT NULL]
   column(planned_production_time) : INT [NOT NULL]
   column(downtime) : INT [NOT NULL]
   column(operating_time) : INT [NOT NULL]
@@ -259,7 +251,7 @@ entity "spc" as spc <<T>> {
   column(ucl) : DECIMAL(10,2) [NOT NULL]
   column(lcl) : DECIMAL(10,2) [NOT NULL]
   column(recorded_value) : DECIMAL(10,2) [NOT NULL]
-  column(out_of_control) : BOOLEAN [DEFAULT FALSE]
+  column(out_of_control) : BIT [DEFAULT 0]
   column(control_chart_type) : VARCHAR(50)
   column(status) : VARCHAR(50) [NOT NULL]
   column(measured_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
@@ -272,8 +264,8 @@ entity "shipping_schedules" as shipping_schedules <<T>> {
   column(sales_order_id) : VARCHAR(50)
   column(customer_order_id) : INT
   column(product_code) : VARCHAR(50)
-  column(dispatch_date) : DATETIME [NOT NULL]
-  column(expected_delivery_date) : DATETIME
+  column(dispatch_date) : DATETIME2 [NOT NULL]
+  column(expected_delivery_date) : DATETIME2
   column(vehicle_number) : VARCHAR(50) [NOT NULL]
   column(driver_name) : VARCHAR(100)
   column(driver_contact) : VARCHAR(20)
@@ -284,8 +276,8 @@ entity "shipping_schedules" as shipping_schedules <<T>> {
   column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'planned']
   column(created_by) : VARCHAR(150) [NOT NULL]
   column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
-  column(dispatched_at) : DATETIME
-  column(delivered_at) : DATETIME
+  column(dispatched_at) : DATETIME2
+  column(delivered_at) : DATETIME2
 }
 
 entity "bottle_traceability" as bottle_traceability <<T>> {
@@ -315,19 +307,19 @@ entity "maintenance" as maintenance <<T>> {
   column(equipment_id) : VARCHAR(50)
   column(equipment_name) : VARCHAR(100) [NOT NULL]
   column(maintenance_type) : VARCHAR(50) [NOT NULL]
-  column(planned_start_date) : DATETIME
-  column(planned_end_date) : DATETIME
-  column(actual_start_date) : DATETIME
-  column(actual_end_date) : DATETIME
-  column(start_date) : DATETIME [NOT NULL]
-  column(end_date) : DATETIME [NOT NULL]
+  column(planned_start_date) : DATETIME2
+  column(planned_end_date) : DATETIME2
+  column(actual_start_date) : DATETIME2
+  column(actual_end_date) : DATETIME2
+  column(start_date) : DATETIME2 [NOT NULL]
+  column(end_date) : DATETIME2 [NOT NULL]
   column(estimated_duration) : INT
   column(description) : TEXT
   column(assigned_technician) : VARCHAR(100)
   column(status) : VARCHAR(50) [NOT NULL, DEFAULT 'scheduled']
   column(created_by) : VARCHAR(150) [NOT NULL]
   column(created_at) : TIMESTAMP [NOT NULL, DEFAULT CURRENT_TIMESTAMP]
-  column(completed_at) : DATETIME
+  column(completed_at) : DATETIME2
 }
 
 entity "sop_library" as sop_library <<T>> {
@@ -349,7 +341,7 @@ entity "sop_library" as sop_library <<T>> {
 }
 
 entity "delivery_locations" as delivery_locations <<T>> {
-  primary_key(id) : INT [PK, AUTO_INCREMENT]
+  primary_key(id) : INT [PK, IDENTITY(1,1)]
   --
   column(location) : VARCHAR(200) [NOT NULL, UNIQUE]
   column(usage_count) : INT [DEFAULT 1]
@@ -357,7 +349,7 @@ entity "delivery_locations" as delivery_locations <<T>> {
 }
 
 entity "audit_log" as audit_log <<T>> {
-  primary_key(audit_id) : BIGINT [PK, AUTO_INCREMENT]
+  primary_key(audit_id) : BIGINT [PK, IDENTITY(1,1)]
   --
   column(user_email) : VARCHAR(150) [NOT NULL]
   column(action) : VARCHAR(100) [NOT NULL]
@@ -376,8 +368,8 @@ entity "operations" as operations <<T>> {
   column(production_order_id) : VARCHAR(50)
   column(station_id) : VARCHAR(50)
   column(operator_name) : VARCHAR(100)
-  column(start_time) : DATETIME
-  column(end_time) : DATETIME
+  column(start_time) : DATETIME2
+  column(end_time) : DATETIME2
   column(planned_cycle_time) : DECIMAL(6,2)
   column(actual_cycle_time) : DECIMAL(6,2)
   column(status) : VARCHAR(50)
@@ -391,7 +383,7 @@ entity "scada_data" as scada_data <<T>> {
   column(production_order_id) : VARCHAR(50)
   column(station_id) : VARCHAR(50)
   column(tag_value) : DECIMAL(10,3)
-  column(timestamp) : DATETIME
+  column(timestamp) : DATETIME2
   column(data_type) : VARCHAR(50)
 }
 
@@ -408,7 +400,7 @@ entity "dashboard" as dashboard <<T>> {
   column(inventory_alerts) : INT
   column(oee_live) : DECIMAL(5,2)
   column(shift_status) : VARCHAR(50)
-  column(last_refresh) : DATETIME
+  column(last_refresh) : DATETIME2
 }
 
 ' ==================== RELATIONSHIPS (Logical - No FK Constraints) ====================
@@ -427,7 +419,7 @@ production_orders ||--o{ scada_data : "logs"
 inventory ||--o{ material_orders : "issues"
 quality_inspections ||--o{ bottle_traceability : "validates"
 shipping_schedules ||--o{ bottle_traceability : "ships"
-users_tenant ||--o{ dashboard : "views"
+' NOTE: Dashboard table removed - KPIs calculated on-the-fly
 
 @enduml
 

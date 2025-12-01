@@ -74,7 +74,6 @@ graph TB
 erDiagram
     OPERATIONS {
         string operation_id PK
-        string tenant_id FK
         string production_order_id FK
         string operator_name
         timestamp start_time

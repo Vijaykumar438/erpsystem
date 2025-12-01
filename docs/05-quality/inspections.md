@@ -205,7 +205,6 @@ flowchart TD
 erDiagram
     QUALITY_INSPECTIONS {
         string quality_id PK
-        string tenant_id FK
         string production_order_id FK
         string bottle_id FK
         timestamp inspection_date

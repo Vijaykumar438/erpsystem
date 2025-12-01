@@ -131,7 +131,6 @@ graph TB
 erDiagram
     OEE {
         string oee_id PK
-        string tenant_id FK
         string production_order_id FK
         string shift_id FK
         timestamp calculation_date

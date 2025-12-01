@@ -142,7 +142,6 @@ graph TB
 erDiagram
     BOM {
         int bom_id PK
-        string tenant_id FK
         string recipe_id
         string product_code FK
         string product_description
