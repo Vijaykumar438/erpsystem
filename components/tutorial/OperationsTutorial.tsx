@@ -248,6 +248,54 @@ export default function OperationsTutorial() {
         />
       </Card>
 
+      {/* Auto-Seeded Production Stations */}
+      <Card className="bg-blue-50 border-blue-200">
+        <Title level={3}>
+          <ToolOutlined className="mr-2 text-blue-600" />
+          Auto-Seeded Production Stations
+        </Title>
+        <Alert
+          message="6 Production Stations Automatically Created"
+          description="When your tenant database is initialized, 6 production stations are automatically created and ready to use immediately."
+          type="success"
+          showIcon
+          className="mb-4"
+        />
+        <Paragraph>
+          The system automatically seeds these 6 production stations when the database schema is created:
+        </Paragraph>
+        <List
+          bordered
+          dataSource={[
+            { code: 'STN-001', name: 'Bottle Feeding station', order: 1, description: 'Initial bottle feeding into production line' },
+            { code: 'STN-002', name: 'Sorting and filling station', order: 2, description: 'Sorting balls and filling bottles' },
+            { code: 'STN-003', name: 'Capping Station', order: 3, description: 'Capping the filled bottles' },
+            { code: 'STN-004', name: 'Inspection station', order: 4, description: 'Visual inspection of completed bottles' },
+            { code: 'STN-005', name: 'Storing station', order: 5, description: 'Temporary storage before packaging' },
+            { code: 'STN-006', name: 'COBOT Station', order: 6, description: 'Collaborative robot station for automation' },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <Space direction="vertical" size="small" className="w-full">
+                <div className="flex items-center gap-2">
+                  <Tag color="orange" className="font-mono">{item.code}</Tag>
+                  <Text strong>{item.name}</Text>
+                  <Tag color="blue">Sequence: {item.order}</Tag>
+                </div>
+                <Text type="secondary" className="text-xs">{item.description}</Text>
+              </Space>
+            </List.Item>
+          )}
+        />
+        <Alert
+          message="Production Flow"
+          description="These 6 stations represent the sequential production flow. Operations track the work performed at each station during the manufacturing process. The stations are ordered by sequence to match your production line workflow."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
       {/* Purpose */}
       <Card>
         <Title level={3}>

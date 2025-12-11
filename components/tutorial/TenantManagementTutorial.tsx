@@ -87,7 +87,7 @@ export default function TenantManagementTutorial() {
 
         <Alert
           message="Super Admin Module - Super Admin Access Only"
-          description="Tenant Management is accessible only to Super Admins. Use this to create tenants, configure MySQL database connections, initialize schemas, and manage tenant isolation. Each tenant has its own database and operates completely independently. This is critical for multi-tenant architecture."
+          description="Tenant Management is accessible only to Super Admins. Use this to create tenants, configure MS SQL Server 2022 database connections, initialize schemas, and manage tenant isolation. Each tenant has its own database and operates completely independently. This is critical for multi-tenant architecture."
           type="error"
           showIcon
           className="mt-4"
@@ -176,7 +176,7 @@ export default function TenantManagementTutorial() {
           dataSource={[
             'Super Admin access to the system',
             'Tenant information ready (name, email, contact details)',
-            'MySQL database credentials for the tenant (host, database name, username, password, port)',
+            'MS SQL Server 2022 database credentials for the tenant (host, database name, username, password, port)',
             'Understanding of multi-tenancy architecture',
             'Access to Tenant Management page',
           ]}
@@ -231,7 +231,7 @@ export default function TenantManagementTutorial() {
         
         <Alert
           message="SAAS Architecture"
-          description="The ERP system uses a multi-tenant architecture where each tenant has its own dedicated MySQL database, ensuring complete data isolation."
+          description="The ERP system uses a multi-tenant architecture where each tenant has its own dedicated MS SQL Server 2022 database, ensuring complete data isolation."
           type="info"
           showIcon
           className="mb-4"
@@ -245,8 +245,8 @@ export default function TenantManagementTutorial() {
               data: 'Tenant records, user accounts (super admin), tenant DB configurations',
             },
             {
-              level: 'Tenant Level (MySQL)',
-              description: 'Each tenant has its own dedicated MySQL database. Stores all operational data for that tenant.',
+              level: 'Tenant Level (MS SQL Server 2022)',
+              description: 'Each tenant has its own dedicated MS SQL Server 2022 database. Stores all operational data for that tenant.',
               data: 'Orders, production, inventory, quality, OEE, products, materials, shipping, etc.',
             },
             {
@@ -346,15 +346,15 @@ export default function TenantManagementTutorial() {
               title: 'Configure Database Connection',
               description: (
                 <div className="space-y-2">
-                  <Text>Enter MySQL database credentials:</Text>
+                  <Text>Enter MS SQL Server 2022 database credentials:</Text>
                   <List
                     size="small"
                     dataSource={[
-                      'Database Host/IP: Enter MySQL server hostname or IP (e.g., sql12.freesqldatabase.com, required)',
-                      'Database Name: Enter database name (e.g., sql12808213, required)',
-                      'Port: Enter database port (default: 3306, optional)',
-                      'Database Username: Enter MySQL username (required)',
-                      'Database Password: Enter MySQL password (required)',
+                      'Database Host/IP: Enter MS SQL Server hostname or IP (e.g., localhost, your-server.database.windows.net, required)',
+                      'Database Name: Enter database name (e.g., tenant_erp_db, required)',
+                      'Port: Enter database port (default: 1433, optional)',
+                      'Database Username: Enter MS SQL Server username (required)',
+                      'Database Password: Enter MS SQL Server password (required)',
                     ]}
                     renderItem={(item) => (
                       <List.Item>
@@ -398,7 +398,7 @@ export default function TenantManagementTutorial() {
         
         <Alert
           message="Database Setup Process"
-          description="Each tenant requires a dedicated MySQL database. The setup process involves testing connection, creating schema, and optionally seeding data."
+          description="Each tenant requires a dedicated MS SQL Server 2022 database. The setup process involves testing connection, creating schema, and optionally seeding data."
           type="info"
           showIcon
           className="mb-4"
@@ -748,23 +748,23 @@ export default function TenantManagementTutorial() {
           dataSource={[
             {
               field: 'Database Host/IP',
-              description: 'MySQL server hostname or IP address (e.g., sql12.freesqldatabase.com, localhost, 192.168.1.100). Required field. Defaults to localhost.',
+              description: 'MS SQL Server hostname or IP address (e.g., localhost, your-server.database.windows.net, 192.168.1.100). Required field. Defaults to localhost.',
             },
             {
               field: 'Database Name',
-              description: 'Name of the MySQL database for this tenant (e.g., sql12808213, tenant_db). Required field. Must be unique per tenant.',
+              description: 'Name of the MS SQL Server 2022 database for this tenant (e.g., tenant_erp_db, manufacturing_db). Required field. Must be unique per tenant.',
             },
             {
               field: 'Port',
-              description: 'MySQL server port number. Defaults to 3306 (standard MySQL port). Optional field.',
+              description: 'MS SQL Server port number. Defaults to 1433 (standard MS SQL Server port). Optional field.',
             },
             {
               field: 'Database Username',
-              description: 'MySQL username for database access. Required field. Must have appropriate permissions.',
+              description: 'MS SQL Server username for database access. Required field. Must have appropriate permissions.',
             },
             {
               field: 'Database Password',
-              description: 'MySQL password for database access. Required field. Password is masked for security.',
+              description: 'MS SQL Server password for database access. Required field. Password is masked for security.',
             },
           ]}
           renderItem={(item) => (
@@ -902,7 +902,7 @@ export default function TenantManagementTutorial() {
             },
             {
               title: 'Tenant Deleted',
-              description: 'The tenant record will be permanently deleted from the SAAS database. Note: The tenant\'s MySQL database is not deleted automatically.',
+              description: 'The tenant record will be permanently deleted from the SAAS database. Note: The tenant\'s MS SQL Server 2022 database is not deleted automatically.',
             },
           ]}
         />
@@ -915,7 +915,7 @@ export default function TenantManagementTutorial() {
             <div>
               <Text>• Tenant deletion only removes the tenant record from the SAAS database</Text>
               <br />
-              <Text>• The tenant\'s MySQL database and data are NOT automatically deleted</Text>
+              <Text>• The tenant\'s MS SQL Server 2022 database and data are NOT automatically deleted</Text>
               <br />
               <Text>• If you want to delete the database as well, you must do so manually</Text>
               <br />

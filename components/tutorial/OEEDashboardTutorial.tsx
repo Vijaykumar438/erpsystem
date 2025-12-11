@@ -188,6 +188,50 @@ export default function OEEDashboardTutorial() {
         />
       </Card>
 
+      {/* Auto-Seeded Shifts */}
+      <Card className="bg-blue-50 border-blue-200">
+        <Title level={3}>
+          <ClockCircleOutlined className="mr-2 text-blue-600" />
+          Auto-Seeded Shifts
+        </Title>
+        <Alert
+          message="3 Shifts Automatically Created"
+          description="When your tenant database is initialized, 3 shifts are automatically created and ready to use for shift-based OEE tracking."
+          type="success"
+          showIcon
+          className="mb-4"
+        />
+        <Paragraph>
+          The system automatically seeds these 3 shifts when the database schema is created:
+        </Paragraph>
+        <List
+          bordered
+          dataSource={[
+            { id: 'SHIFT-A', name: 'Shift A', description: 'First shift - typically morning shift' },
+            { id: 'SHIFT-B', name: 'Shift B', description: 'Second shift - typically afternoon/evening shift' },
+            { id: 'SHIFT-C', name: 'Shift C', description: 'Third shift - typically night shift' },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <Space direction="vertical" size="small" className="w-full">
+                <div className="flex items-center gap-2">
+                  <Tag color="blue" className="font-mono">{item.id}</Tag>
+                  <Text strong>{item.name}</Text>
+                </div>
+                <Text type="secondary" className="text-xs">{item.description}</Text>
+              </Space>
+            </List.Item>
+          )}
+        />
+        <Alert
+          message="Shift-Based OEE Tracking"
+          description="These 3 shifts enable shift-based OEE tracking and reporting. You can monitor equipment effectiveness for each shift separately, helping identify performance patterns across different time periods. Shifts are active by default and ready to use immediately."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
       {/* Purpose */}
       <Card>
         <Title level={3}>

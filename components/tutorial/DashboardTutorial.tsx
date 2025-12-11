@@ -111,7 +111,7 @@ export default function DashboardTutorial() {
         </Paragraph>
         <Alert
           message="Key Features"
-          description="The Dashboard shows real-time data from your database. Use the Refresh button to update the latest information. All numbers, charts, and alerts are calculated from your actual database - no dummy data!"
+          description="The Dashboard shows real-time data from your tenant's MS SQL Server 2022 database. Use the Refresh button to update the latest information. All numbers, charts, and alerts are calculated from your actual database - no dummy data!"
           type="info"
           showIcon
           className="mt-4"
@@ -183,7 +183,7 @@ export default function DashboardTutorial() {
           Manual Refresh Feature
         </Title>
         <Paragraph>
-          The Dashboard shows data from your database. Click the <strong>Refresh</strong> button (with reload icon) in the top-right corner 
+          The Dashboard shows data from your tenant's MS SQL Server 2022 database. Click the <strong>Refresh</strong> button (with reload icon) in the top-right corner 
           to fetch the latest information whenever you need it.
         </Paragraph>
         <List
@@ -1014,7 +1014,7 @@ export default function DashboardTutorial() {
 
         <Alert
           message="Real-Time Data"
-          description="All calculations happen in real-time when you load the Dashboard. The system queries your database and calculates KPIs on-the-fly. No cached or stale data!"
+          description="All calculations happen in real-time when you load the Dashboard. The system queries your tenant's MS SQL Server 2022 database and calculates KPIs on-the-fly. No cached or stale data!"
           type="success"
           showIcon
           className="mt-4"

@@ -227,6 +227,52 @@ export default function ProductsBOMTutorial() {
         />
       </Card>
 
+      {/* Auto-Seeded Raw Materials */}
+      <Card className="bg-blue-50 border-blue-200">
+        <Title level={3}>
+          <DatabaseOutlined className="mr-2 text-blue-600" />
+          Auto-Seeded Raw Materials
+        </Title>
+        <Alert
+          message="5 Raw Materials Automatically Created"
+          description="When your tenant database is initialized, 5 raw materials are automatically created and ready to use immediately."
+          type="success"
+          showIcon
+          className="mb-4"
+        />
+        <Paragraph>
+          The system automatically seeds these 5 raw materials when the database schema is created:
+        </Paragraph>
+        <List
+          bordered
+          dataSource={[
+            { code: 'BTL-EMPTY', name: 'Bottle', description: 'Empty bottle for manufacturing' },
+            { code: 'BALL-GREEN', name: 'Ball-Green', description: 'Green colored ball component' },
+            { code: 'BALL-BLUE', name: 'Ball-Blue', description: 'Blue colored ball component' },
+            { code: 'BALL-ORANGE', name: 'Ball-Orange', description: 'Orange colored ball component' },
+            { code: 'CAP-STD', name: 'Bottle Cap', description: 'Standard bottle cap' },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <Space direction="vertical" size="small" className="w-full">
+                <div className="flex items-center gap-2">
+                  <Tag color="blue" className="font-mono">{item.code}</Tag>
+                  <Text strong>{item.name}</Text>
+                </div>
+                <Text type="secondary" className="text-xs">{item.description}</Text>
+              </Space>
+            </List.Item>
+          )}
+        />
+        <Alert
+          message="Ready to Use Immediately"
+          description="These 5 raw materials are available immediately after tenant initialization. You can use them directly in your BOM configurations without needing to create them manually in Inventory Management. This ensures you can start creating products and BOMs right away!"
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
       {/* Purpose */}
       <Card>
         <Title level={3}>
@@ -329,7 +375,7 @@ export default function ProductsBOMTutorial() {
             },
             {
               title: 'Save Product',
-              description: `Products are defined through BOM entries. Configure BOM for your products using the 5 allowed raw materials (BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD).`,
+              description: `Products are defined through BOM entries. Configure BOM for your products using the 5 auto-seeded raw materials (BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD).`,
             },
           ]}
         />

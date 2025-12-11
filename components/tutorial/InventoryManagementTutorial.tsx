@@ -190,6 +190,56 @@ export default function InventoryManagementTutorial() {
         />
       </Card>
 
+      {/* Auto-Seeded Raw Materials */}
+      <Card className="bg-blue-50 border-blue-200">
+        <Title level={3}>
+          <DatabaseOutlined className="mr-2 text-blue-600" />
+          Auto-Seeded Raw Materials
+        </Title>
+        <Alert
+          message="5 Raw Materials Automatically Created"
+          description="When your tenant database is initialized, 5 raw materials are automatically added to inventory and ready to use immediately."
+          type="success"
+          showIcon
+          className="mb-4"
+        />
+        <Paragraph>
+          The system automatically seeds these 5 raw materials when the database schema is created:
+        </Paragraph>
+        <List
+          bordered
+          dataSource={[
+            { code: 'BTL-EMPTY', name: 'Bottle', qty: '10,000 pieces', reorder: '2,000', supplier: 'Bottle Suppliers Inc' },
+            { code: 'BALL-GREEN', name: 'Ball-Green', qty: '5,000 pieces', reorder: '1,000', supplier: 'Ball Manufacturers Ltd' },
+            { code: 'BALL-BLUE', name: 'Ball-Blue', qty: '5,000 pieces', reorder: '1,000', supplier: 'Ball Manufacturers Ltd' },
+            { code: 'BALL-ORANGE', name: 'Ball-Orange', qty: '5,000 pieces', reorder: '1,000', supplier: 'Ball Manufacturers Ltd' },
+            { code: 'CAP-STD', name: 'Bottle Cap', qty: '10,000 pieces', reorder: '2,000', supplier: 'Cap Manufacturers Ltd' },
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <Space direction="vertical" size="small" className="w-full">
+                <div className="flex items-center gap-2">
+                  <Tag color="green" className="font-mono">{item.code}</Tag>
+                  <Text strong>{item.name}</Text>
+                </div>
+                <div className="text-xs">
+                  <Text type="secondary">Available: {item.qty} | Reorder Level: {item.reorder}</Text>
+                  <br />
+                  <Text type="secondary">Supplier: {item.supplier}</Text>
+                </div>
+              </Space>
+            </List.Item>
+          )}
+        />
+        <Alert
+          message="Ready to Use Immediately"
+          description="These 5 raw materials are pre-configured with initial quantities, reorder levels, suppliers, and costs. They are immediately available for use in BOM configurations and production. You can modify their quantities and settings as needed, or add additional materials to inventory."
+          type="info"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
       {/* Purpose */}
       <Card>
         <Title level={3}>
