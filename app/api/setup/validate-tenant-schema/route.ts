@@ -184,6 +184,7 @@ export async function POST(request: NextRequest) {
             col => !existingColumnNames.includes(col.toLowerCase())
           );
 
+          // Check for missing columns
           if (missingColumns.length > 0) {
             const alterStatements: Array<{ column: string; sql: string }> = [];
             const typeMap = COLUMN_TYPE_MAPPINGS[tableName] || {};
@@ -216,6 +217,50 @@ export async function POST(request: NextRequest) {
                 columns: alterStatements,
               });
             }
+          }
+
+          // Check for wrong column types (e.g., customer_order_id as INT instead of NVARCHAR)
+          const typeMap = COLUMN_TYPE_MAPPINGS[tableName] || {};
+          const wrongTypeColumns: Array<{ column: string; sql: string; currentType: string; expectedType: string }> = [];
+          
+          for (const existingCol of currentTable.columns) {
+            const colName = existingCol.name.toLowerCase();
+            const expectedType = typeMap[colName];
+            
+            // Only check specific columns that we know need type fixes
+            // Focus on customer_order_id in shipping_schedules (INT -> NVARCHAR for MS SQL Server)
+            if (tableName === 'shipping_schedules' && colName === 'customer_order_id' && expectedType) {
+              const currentType = (existingCol.type || '').toUpperCase();
+              // For MS SQL Server, expected type should be NVARCHAR(50)
+              const expectedTypeForDb = dbType === 'mssql' ? 'NVARCHAR(50)' : expectedType.toUpperCase();
+              const expectedTypeUpper = expectedTypeForDb.toUpperCase();
+              
+              // Check if current type is INT but expected is NVARCHAR/VARCHAR
+              // Also handle case where it might be NVARCHAR already (correct) vs INT (wrong)
+              if (currentType === 'INT' && (expectedTypeUpper.includes('VARCHAR') || expectedTypeUpper.includes('NVARCHAR'))) {
+                const alterSql = dbType === 'mssql'
+                  ? `ALTER TABLE ${tableName} ALTER COLUMN ${existingCol.name} NVARCHAR(50) NULL`
+                  : `ALTER TABLE ${tableName} MODIFY COLUMN ${existingCol.name} ${expectedType} NULL`;
+                
+                wrongTypeColumns.push({
+                  column: existingCol.name,
+                  sql: alterSql,
+                  currentType: currentType,
+                  expectedType: expectedTypeForDb,
+                });
+              }
+            }
+          }
+
+          if (wrongTypeColumns.length > 0) {
+            changes.alterTables.push({
+              table: tableName,
+              columns: wrongTypeColumns.map(wtc => ({
+                column: wtc.column,
+                sql: wtc.sql,
+                reason: `Type mismatch: current type is ${wtc.currentType}, expected ${wtc.expectedType}`,
+              })),
+            });
           }
 
           // Check for UNIQUE constraint on recipe_id in bom table that needs to be removed

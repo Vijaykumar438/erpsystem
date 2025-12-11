@@ -265,7 +265,7 @@ export const COLUMN_TYPE_MAPPINGS: Record<string, Record<string, string>> = {
   shipping_schedules: {
     shipping_id: 'VARCHAR(50)',
     sales_order_id: 'VARCHAR(50)',
-    customer_order_id: 'INT',
+    customer_order_id: 'VARCHAR(50)',
     product_code: 'VARCHAR(50)',
     dispatch_date: 'DATETIME',
     expected_delivery_date: 'DATETIME',

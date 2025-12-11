@@ -216,7 +216,7 @@ export function mapShippingScheduleResponse(s: any) {
   return {
     shippingId: s.shipping_id,
     salesOrderId: s.sales_order_id,
-    customerOrderId: s.customer_order_id ? parseInt(s.customer_order_id) : undefined,
+    customerOrderId: s.customer_order_id || undefined,
     productCode: s.product_code,
     dispatchDate: s.dispatch_date,
     expectedDeliveryDate: s.expected_delivery_date,

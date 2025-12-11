@@ -228,7 +228,7 @@ export function generateShippingSchedulesSchema(dbType: DatabaseType): string {
     CREATE TABLE shipping_schedules (
       shipping_id NVARCHAR(50) PRIMARY KEY,
       sales_order_id NVARCHAR(50),
-      customer_order_id INT,
+      customer_order_id NVARCHAR(50),
       product_code NVARCHAR(50),
       dispatch_date DATETIME2 NOT NULL,
       expected_delivery_date DATETIME2,

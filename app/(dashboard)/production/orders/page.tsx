@@ -23,6 +23,7 @@ import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import ProductionOrdersTutorial from '@/components/tutorial/ProductionOrdersTutorial';
 import { SHIFT_OPTIONS } from '@/lib/utils/shifts';
+import { mmssToSeconds, secondsToMmss, isValidMMSS } from '@/lib/utils/time-format';
 
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
@@ -166,10 +167,15 @@ export default function ProductionOrdersPage() {
 
   const handleEdit = (order: ProductionOrder) => {
     setEditingOrder(order);
-    form.setFieldsValue({
+    // Convert actualCycleTime from seconds to mm:ss format for display
+    const formValues: any = {
       ...order,
       dateRange: [dayjs(order.startDate), dayjs(order.endDate)],
-    });
+    };
+    if (order.actualCycleTime !== undefined && order.actualCycleTime !== null) {
+      formValues.actualCycleTime = secondsToMmss(order.actualCycleTime);
+    }
+    form.setFieldsValue(formValues);
     setModalOpen(true);
   };
 
@@ -209,8 +215,8 @@ export default function ProductionOrdersPage() {
 
     setLoading(true);
     try {
-
-      const orderData = {
+      // Convert actualCycleTime from mm:ss to seconds for storage
+      const orderData: any = {
         ...values,
         tenantId,
         startDate: values.dateRange[0].toISOString(),
@@ -218,6 +224,17 @@ export default function ProductionOrdersPage() {
         createdBy: session?.user?.email,
       };
       delete orderData.dateRange;
+      
+      // Convert mm:ss format to seconds
+      if (orderData.actualCycleTime && typeof orderData.actualCycleTime === 'string') {
+        const seconds = mmssToSeconds(orderData.actualCycleTime);
+        if (seconds === null) {
+          message.error('Invalid Actual Cycle Time format. Please use mm:ss format (e.g., 1:30)');
+          setLoading(false);
+          return;
+        }
+        orderData.actualCycleTime = seconds;
+      }
 
       const url = editingOrder
         ? `/api/production/orders/${editingOrder.productionOrderId}?tenantId=${tenantId}`
@@ -810,10 +827,24 @@ export default function ProductionOrdersPage() {
           {editingOrder && (
             <Form.Item
               name="actualCycleTime"
-              label="Actual Cycle Time (seconds)"
-              tooltip="Measured cycle time during production"
+              label="Actual Cycle Time (mm:ss)"
+              tooltip="Enter time in minutes:seconds format, e.g., 1:30 for 1 minute 30 seconds"
+              rules={[
+                {
+                  validator: (_, value) => {
+                    if (!value) return Promise.resolve();
+                    if (typeof value !== 'string') {
+                      return Promise.reject(new Error('Please enter time in mm:ss format'));
+                    }
+                    if (!isValidMMSS(value)) {
+                      return Promise.reject(new Error('Invalid format. Please use mm:ss (e.g., 1:30 or 0:28)'));
+                    }
+                    return Promise.resolve();
+                  },
+                },
+              ]}
             >
-              <InputNumber className="w-full" placeholder="e.g., 28.5" min={0} step={0.1} />
+              <Input className="w-full" placeholder="e.g., 1:30 (1 min 30 sec)" />
             </Form.Item>
           )}
 

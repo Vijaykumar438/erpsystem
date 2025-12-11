@@ -122,37 +122,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check for duplicate BOM entry
-    const existing: any = await db.query(
-      'SELECT * FROM bom WHERE product_code = ? AND material_code = ?',
-      [body.productCode, body.materialCode]
-    );
-
-    if (Array.isArray(existing) && existing.length > 0) {
-      const existingBOM = existing[0];
-      // Handle boolean for database type
-      const isActiveValue = dbType === 'mssql' 
-        ? (existingBOM.is_active === 1) 
-        : (existingBOM.is_active === 1 || existingBOM.is_active === true);
-      
-      return NextResponse.json(
-        { 
-          success: false, 
-          message: 'BOM item already exists for this product and material',
-          existingBOM: {
-            bomId: existingBOM.bom_id,
-            productCode: existingBOM.product_code,
-            materialCode: existingBOM.material_code,
-            quantityPerUnit: existingBOM.quantity_per_unit,
-            isActive: isActiveValue,
-            effectiveDate: existingBOM.effective_date,
-            expiryDate: existingBOM.expiry_date,
-            recipeId: existingBOM.recipe_id,
-          },
-        },
-        { status: 409 }
-      );
-    }
+    // Note: We removed the strict duplicate check here
+    // The overlap check below will handle preventing overlapping active recipes for the same material
+    // This allows the same material to exist with different date ranges (as long as they don't overlap when both are active)
 
     // Check if product already has maximum number of materials (5)
     const materialCount: any = await db.query(
@@ -179,26 +151,41 @@ export async function POST(request: NextRequest) {
       const effectiveDate = body.effectiveDate ? new Date(body.effectiveDate).toISOString().slice(0, 10) : null;
       const expiryDate = body.expiryDate ? new Date(body.expiryDate).toISOString().slice(0, 10) : null;
 
-      // Query all active BOM items for this product (database-specific boolean)
+      // Query all active BOM items for this product AND material (database-specific boolean)
+      // Only check overlap for the same material_code - different materials can coexist
       const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
       const allActive: any = await db.query(
-        `SELECT bom_id, recipe_id, effective_date, expiry_date 
+        `SELECT bom_id, recipe_id, effective_date, expiry_date, material_code
          FROM bom 
-         WHERE product_code = ? AND is_active = ${booleanValue}`,
-        [body.productCode]
+         WHERE product_code = ? AND material_code = ? AND is_active = ${booleanValue}`,
+        [body.productCode, body.materialCode]
       );
 
       // Check if there are existing materials with the same date range (same recipe)
       // Normalize dates to strings for comparison (SQL Server returns dates as strings or Date objects)
       const normalizeDate = (date: any): string | null => {
         if (!date) return null;
-        if (date instanceof Date) return date.toISOString().slice(0, 10);
+        if (date instanceof Date) {
+          // Handle Date objects - use UTC to avoid timezone issues
+          const year = date.getUTCFullYear();
+          const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+          const day = String(date.getUTCDate()).padStart(2, '0');
+          return `${year}-${month}-${day}`;
+        }
         if (typeof date === 'string') {
           // If it's already in YYYY-MM-DD format, return as is
           if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+          // If it's in YYYY-MM-DDTHH:mm:ss format, extract just the date part
+          if (/^\d{4}-\d{2}-\d{2}T/.test(date)) return date.slice(0, 10);
           // Otherwise try to parse it
           try {
-            return new Date(date).toISOString().slice(0, 10);
+            const parsed = new Date(date);
+            if (!isNaN(parsed.getTime())) {
+              const year = parsed.getUTCFullYear();
+              const month = String(parsed.getUTCMonth() + 1).padStart(2, '0');
+              const day = String(parsed.getUTCDate()).padStart(2, '0');
+              return `${year}-${month}-${day}`;
+            }
           } catch {
             return null;
           }
@@ -214,9 +201,9 @@ export async function POST(request: NextRequest) {
         const existingEnd = normalizeDate(existing.expiry_date);
         // Same recipe if dates match exactly (both NULL or both same values)
         const sameStart = (normalizedEffectiveDate === null && existingStart === null) || 
-                          (normalizedEffectiveDate && existingStart && normalizedEffectiveDate === existingStart);
+                          (normalizedEffectiveDate !== null && existingStart !== null && normalizedEffectiveDate === existingStart);
         const sameEnd = (normalizedExpiryDate === null && existingEnd === null) || 
-                        (normalizedExpiryDate && existingEnd && normalizedExpiryDate === existingEnd);
+                        (normalizedExpiryDate !== null && existingEnd !== null && normalizedExpiryDate === existingEnd);
         return sameStart && sameEnd;
       });
 
