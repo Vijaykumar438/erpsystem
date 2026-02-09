@@ -5,6 +5,37 @@ import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapOperationResponse } from '@/lib/utils/data-mapper';
 
+// SCADA tag names that map to Operations
+const SCADA_OPERATIONS_TAGS = [
+  'S1_BTL_OUT', 'S1_BTL_ID', 'S2_BTL_ID', 'S3_BTL_ID', 'S4_BTL_ID',
+  'S3_CAPS_CONSUMED', 'S5_BTL_STORED_CNT', 'S2_PILL_IN_BTLS', 'S2_PILL_IN_MASHOP',
+  'S1_BTL_PROCESSED_CNT', 'S2_BTL_PROCESSED_CNT', 'S3_BTL_PROCESSED_CNT',
+  'S4_BTL_PROCESSED_CNT', 'S5_BTL_PROCESSED_CNT', 'S6_BTL_PROCESSED_CNT',
+];
+
+// Helper: fetch all SCADA tag values as a key-value map
+async function fetchScadaData(db: any): Promise<Record<string, any>> {
+  try {
+    const scadaRows: any = await db.query(
+      'SELECT tag_name, tag_value, data_type FROM scada_data WHERE tag_name IN (' +
+      SCADA_OPERATIONS_TAGS.map(() => '?').join(', ') + ')',
+      SCADA_OPERATIONS_TAGS
+    );
+    const scadaMap: Record<string, any> = {};
+    for (const row of scadaRows) {
+      const tagName = row.tag_name;
+      if (row.data_type === 'STRING') {
+        scadaMap[tagName] = row.tag_value != null ? String(row.tag_value) : null;
+      } else {
+        scadaMap[tagName] = row.tag_value != null ? parseInt(row.tag_value) : null;
+      }
+    }
+    return scadaMap;
+  } catch {
+    return {};
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -48,6 +79,19 @@ export async function GET(request: NextRequest) {
 
     // Map snake_case to camelCase
     const mappedOperations = operations.map(mapOperationResponse);
+
+    // For in_progress operations, fetch live SCADA data and attach
+    const hasInProgress = mappedOperations.some((op: any) => op.status === 'in_progress');
+    if (hasInProgress) {
+      const scadaMap = await fetchScadaData(db);
+      if (Object.keys(scadaMap).length > 0) {
+        for (const op of mappedOperations) {
+          if (op.status === 'in_progress') {
+            op.scadaLive = scadaMap;
+          }
+        }
+      }
+    }
 
     return NextResponse.json({
       success: true,

@@ -162,27 +162,40 @@ export default function QualityInspectionPage() {
     if (po) {
       // Try to get produced quantity from production order first
       let producedQty = po.producedQty || po.goodCount;
-      
-      // If not available, fetch from SCADA GoodCount tag
-      if (!producedQty || producedQty === 0) {
-        try {
-          const response = await api.get(`/api/scada/data?tenantId=${tenantId}&productionOrderId=${poId}&tagName=GoodCount`);
-          const data = await response.json();
-          if (data.success && data.data && data.data.length > 0) {
-            // Get the latest GoodCount value
-            const latestValue = data.data[0];
-            if (latestValue.tagValue) {
-              producedQty = parseInt(latestValue.tagValue);
+
+      // Fetch SCADA quality tags: S4_Q_OK_CNT (passed) and S4_Q_NOTOK_CNT (failed)
+      let scadaPassed: number | null = null;
+      let scadaFailed: number | null = null;
+      try {
+        const response = await api.get(`/api/scada/data?tenantId=${tenantId}`);
+        const data = await response.json();
+        if (data.success && data.data) {
+          for (const tag of data.data) {
+            if (tag.tagName === 'S4_Q_OK_CNT' && tag.tagValue != null) {
+              scadaPassed = parseInt(tag.tagValue);
+            }
+            if (tag.tagName === 'S4_Q_NOTOK_CNT' && tag.tagValue != null) {
+              scadaFailed = parseInt(tag.tagValue);
+            }
+            // Legacy fallback for GoodCount
+            if (tag.tagName === 'GoodCount' && tag.tagValue != null && (!producedQty || producedQty === 0)) {
+              producedQty = parseInt(tag.tagValue);
             }
           }
-        } catch (error) {
-          console.warn('Failed to fetch SCADA GoodCount:', error);
         }
+      } catch (error) {
+        console.warn('Failed to fetch SCADA data:', error);
       }
-      
-      form.setFieldsValue({
-        inspectedQty: producedQty || 0,
-      });
+
+      // Auto-populate from SCADA quality counts
+      const formValues: any = {};
+      if (scadaPassed != null && scadaFailed != null) {
+        formValues.inspectedQty = scadaPassed + scadaFailed;
+        formValues.passed = scadaPassed;
+      } else {
+        formValues.inspectedQty = producedQty || 0;
+      }
+      form.setFieldsValue(formValues);
     }
   };
 

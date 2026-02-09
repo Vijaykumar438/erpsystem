@@ -10,6 +10,7 @@ import {
   EditOutlined,
   DeleteOutlined,
   ClockCircleOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { Operation, ProductionOrder } from '@/lib/types';
@@ -398,7 +399,7 @@ export default function OperationsPage() {
       title: 'Downtime',
       dataIndex: 'downtimeMinutes',
       key: 'downtimeMinutes',
-      render: (minutes) => minutes ? `${minutes} min` : '-',
+      render: (minutes) => minutes != null ? `${minutes} min` : '-',
     },
     {
       title: 'Status',
@@ -418,6 +419,157 @@ export default function OperationsPage() {
       ],
       onFilter: (value, record) => record.status === value,
     },
+    // SCADA tag columns
+    {
+      title: 'S1_BTL_OUT',
+      key: 's1BtlOut',
+      width: 110,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S1_BTL_OUT : record.s1BtlOut;
+        return val != null ? val : '-';
+      },
+    },
+    {
+      title: 'S1_BTL_ID',
+      key: 's1BtlId',
+      width: 120,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S1_BTL_ID : record.s1BtlId;
+        return val != null && val !== '' ? val : '-';
+      },
+    },
+    {
+      title: 'S2_BTL_ID',
+      key: 's2BtlId',
+      width: 120,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S2_BTL_ID : record.s2BtlId;
+        return val != null && val !== '' ? val : '-';
+      },
+    },
+    {
+      title: 'S3_BTL_ID',
+      key: 's3BtlId',
+      width: 120,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S3_BTL_ID : record.s3BtlId;
+        return val != null && val !== '' ? val : '-';
+      },
+    },
+    {
+      title: 'S4_BTL_ID',
+      key: 's4BtlId',
+      width: 120,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S4_BTL_ID : record.s4BtlId;
+        return val != null && val !== '' ? val : '-';
+      },
+    },
+    {
+      title: 'S3_CAPS_CONSUMED',
+      key: 's3CapsConsumed',
+      width: 150,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S3_CAPS_CONSUMED : record.s3CapsConsumed;
+        return val != null ? val : '-';
+      },
+    },
+    {
+      title: 'S5_BTL_STORED_CNT',
+      key: 's5BtlStoredCnt',
+      width: 160,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S5_BTL_STORED_CNT : record.s5BtlStoredCnt;
+        return val != null ? val : '-';
+      },
+    },
+    {
+      title: 'S2_PILL_IN_BTLS',
+      key: 's2PillInBtls',
+      width: 140,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S2_PILL_IN_BTLS : record.s2PillInBtls;
+        return val != null ? val : '-';
+      },
+    },
+    {
+      title: 'S2_PILL_IN_MASHOP',
+      key: 's2PillInMashop',
+      width: 160,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S2_PILL_IN_MASHOP : record.s2PillInMashop;
+        return val != null ? val : '-';
+      },
+    },
+    {
+      title: 'S1_BTL_PROCESSED',
+      key: 's1BtlProcessedCnt',
+      width: 150,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S1_BTL_PROCESSED_CNT : record.s1BtlProcessedCnt;
+        return val != null ? val : '-';
+      },
+    },
+    {
+      title: 'S2_BTL_PROCESSED',
+      key: 's2BtlProcessedCnt',
+      width: 150,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S2_BTL_PROCESSED_CNT : record.s2BtlProcessedCnt;
+        return val != null ? val : '-';
+      },
+    },
+    {
+      title: 'S3_BTL_PROCESSED',
+      key: 's3BtlProcessedCnt',
+      width: 150,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S3_BTL_PROCESSED_CNT : record.s3BtlProcessedCnt;
+        return val != null ? val : '-';
+      },
+    },
+    {
+      title: 'S4_BTL_PROCESSED',
+      key: 's4BtlProcessedCnt',
+      width: 150,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S4_BTL_PROCESSED_CNT : record.s4BtlProcessedCnt;
+        return val != null ? val : '-';
+      },
+    },
+    {
+      title: 'S5_BTL_PROCESSED',
+      key: 's5BtlProcessedCnt',
+      width: 150,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S5_BTL_PROCESSED_CNT : record.s5BtlProcessedCnt;
+        return val != null ? val : '-';
+      },
+    },
+    {
+      title: 'S6_BTL_PROCESSED',
+      key: 's6BtlProcessedCnt',
+      width: 150,
+      render: (_, record) => {
+        const live = record.status === 'in_progress' && record.scadaLive;
+        const val = live ? record.scadaLive?.S6_BTL_PROCESSED_CNT : record.s6BtlProcessedCnt;
+        return val != null ? val : '-';
+      },
+    },
     {
       title: 'Actions',
       key: 'actions',
@@ -435,13 +587,22 @@ export default function OperationsPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Operations</h1>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={handleAdd}
-        >
-          Create Operation
-        </Button>
+        <Space>
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={fetchOperations}
+            loading={loading}
+          >
+            Refresh SCADA
+          </Button>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={handleAdd}
+          >
+            Create Operation
+          </Button>
+        </Space>
       </div>
 
       <div className="bg-white rounded-lg shadow">
@@ -450,7 +611,7 @@ export default function OperationsPage() {
           dataSource={operations}
           rowKey="operationId"
           loading={loading}
-          scroll={{ x: 1400 }}
+          scroll={{ x: 3600 }}
           pagination={{
             showSizeChanger: true,
             showTotal: (total) => `Total ${total} operations`,

@@ -105,16 +105,16 @@ export async function PUT(
     const updates: string[] = [];
     const values: any[] = [];
 
-    if (body.customerName) { updates.push('customer_name = ?'); values.push(body.customerName); }
-    if (body.deliveryLocation) { updates.push('delivery_location = ?'); values.push(body.deliveryLocation); }
-    if (body.productCode) { updates.push('product_code = ?'); values.push(body.productCode); }
-    if (body.quantity) { updates.push('quantity = ?'); values.push(body.quantity); }
-    if (body.price) { updates.push('price = ?'); values.push(body.price); }
+    if (body.customerName !== undefined) { updates.push('customer_name = ?'); values.push(body.customerName); }
+    if (body.deliveryLocation !== undefined) { updates.push('delivery_location = ?'); values.push(body.deliveryLocation); }
+    if (body.productCode !== undefined) { updates.push('product_code = ?'); values.push(body.productCode); }
+    if (body.quantity !== undefined) { updates.push('quantity = ?'); values.push(body.quantity); }
+    if (body.price !== undefined) { updates.push('price = ?'); values.push(body.price); }
     if (body.tax !== undefined) { updates.push('tax = ?'); values.push(body.tax); }
-    if (body.total) { updates.push('total = ?'); values.push(body.total); }
-    if (body.paymentTerms) { updates.push('payment_terms = ?'); values.push(body.paymentTerms); }
+    if (body.total !== undefined) { updates.push('total = ?'); values.push(body.total); }
+    if (body.paymentTerms !== undefined) { updates.push('payment_terms = ?'); values.push(body.paymentTerms); }
     if (body.internalNotes !== undefined) { updates.push('internal_notes = ?'); values.push(body.internalNotes); }
-    if (body.status) { updates.push('status = ?'); values.push(body.status); }
+    if (body.status !== undefined) { updates.push('status = ?'); values.push(body.status); }
     
     // Use database-specific timestamp function
     const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'NOW()';

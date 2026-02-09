@@ -309,6 +309,22 @@ export function mapOperationResponse(o: any) {
     actualCycleTime: o.actual_cycle_time ? parseFloat(o.actual_cycle_time) : undefined, // in minutes
     status: o.status,
     downtimeMinutes: o.downtime_minutes ? parseInt(o.downtime_minutes) : undefined,
+    // SCADA tag columns
+    s1BtlOut: o.s1_btl_out != null ? parseInt(o.s1_btl_out) : undefined,
+    s1BtlId: o.s1_btl_id || undefined,
+    s2BtlId: o.s2_btl_id || undefined,
+    s3BtlId: o.s3_btl_id || undefined,
+    s4BtlId: o.s4_btl_id || undefined,
+    s3CapsConsumed: o.s3_caps_consumed != null ? parseInt(o.s3_caps_consumed) : undefined,
+    s5BtlStoredCnt: o.s5_btl_stored_cnt != null ? parseInt(o.s5_btl_stored_cnt) : undefined,
+    s2PillInBtls: o.s2_pill_in_btls != null ? parseInt(o.s2_pill_in_btls) : undefined,
+    s2PillInMashop: o.s2_pill_in_mashop != null ? parseInt(o.s2_pill_in_mashop) : undefined,
+    s1BtlProcessedCnt: o.s1_btl_processed_cnt != null ? parseInt(o.s1_btl_processed_cnt) : undefined,
+    s2BtlProcessedCnt: o.s2_btl_processed_cnt != null ? parseInt(o.s2_btl_processed_cnt) : undefined,
+    s3BtlProcessedCnt: o.s3_btl_processed_cnt != null ? parseInt(o.s3_btl_processed_cnt) : undefined,
+    s4BtlProcessedCnt: o.s4_btl_processed_cnt != null ? parseInt(o.s4_btl_processed_cnt) : undefined,
+    s5BtlProcessedCnt: o.s5_btl_processed_cnt != null ? parseInt(o.s5_btl_processed_cnt) : undefined,
+    s6BtlProcessedCnt: o.s6_btl_processed_cnt != null ? parseInt(o.s6_btl_processed_cnt) : undefined,
     createdAt: o.created_at,
   };
 }

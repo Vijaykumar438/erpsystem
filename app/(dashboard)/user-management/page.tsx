@@ -56,9 +56,10 @@ function UserManagementContent() {
   }, [session?.user?.role, session]);
 
   useEffect(() => {
-    // Don't fetch data if tutorial mode is enabled
+    // Don't fetch data if tutorial mode is enabled or session hasn't hydrated yet
     if (isTutorialMode) return;
-    
+    if (!session?.user) return;
+
     fetchUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantIdFromUrl, selectedTenantId, session?.user?.role, isTutorialMode]);
@@ -194,6 +195,7 @@ function UserManagementContent() {
         email: values.email,
         role: values.role,
         status: values.status,
+        mfaPin: values.mfaPin || undefined,
       };
 
       // Only include password if provided (for create or when admin wants to change it)
@@ -546,6 +548,17 @@ function UserManagementContent() {
               <Select.Option value="inactive">Inactive</Select.Option>
             </Select>
           </Form.Item>
+
+          {/* MFA PIN: only shown for super_admin users (no tenant) */}
+          {editingUser && !editingUser.tenantId && (
+            <Form.Item
+              name="mfaPin"
+              label="MFA PIN"
+              tooltip="MFA PIN for super admin login. Leave blank to keep default (123456)."
+            >
+              <Input placeholder="Enter MFA PIN (e.g. 123456)" maxLength={10} />
+            </Form.Item>
+          )}
 
           <Form.Item className="mb-0 mt-6">
             <Space className="w-full justify-end">

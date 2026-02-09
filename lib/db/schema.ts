@@ -23,6 +23,7 @@ export async function initializeAllTables() {
         email VARCHAR(150) NOT NULL UNIQUE,
         contact_person VARCHAR(100),
         phone VARCHAR(20),
+        mfa_pin VARCHAR(10) NOT NULL DEFAULT '123456',
         db_host VARCHAR(150),
         db_name VARCHAR(100),
         db_username VARCHAR(100),
@@ -44,6 +45,7 @@ export async function initializeAllTables() {
         email VARCHAR(150) NOT NULL UNIQUE,
         password VARCHAR(255) NOT NULL,
         role VARCHAR(50) NOT NULL,
+        mfa_pin VARCHAR(10),
         status VARCHAR(20) NOT NULL DEFAULT 'active',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         last_login TIMESTAMP

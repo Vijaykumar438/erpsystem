@@ -448,6 +448,21 @@ export function generateOperationsSchema(dbType: DatabaseType): string {
       actual_cycle_time DECIMAL(6,2),
       status NVARCHAR(50),
       downtime_minutes INT,
+      s1_btl_out INT,
+      s1_btl_id NVARCHAR(100),
+      s2_btl_id NVARCHAR(100),
+      s3_btl_id NVARCHAR(100),
+      s4_btl_id NVARCHAR(100),
+      s3_caps_consumed INT,
+      s5_btl_stored_cnt INT,
+      s2_pill_in_btls INT,
+      s2_pill_in_mashop INT,
+      s1_btl_processed_cnt INT,
+      s2_btl_processed_cnt INT,
+      s3_btl_processed_cnt INT,
+      s4_btl_processed_cnt INT,
+      s5_btl_processed_cnt INT,
+      s6_btl_processed_cnt INT,
       created_at DATETIME2 DEFAULT GETDATE()
     )
     END

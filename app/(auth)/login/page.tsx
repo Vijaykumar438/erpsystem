@@ -37,8 +37,6 @@ export default function LoginPage() {
   const [otpModalVisible, setOtpModalVisible] = useState(false);
   const [otpForm] = Form.useForm();
   const [email, setEmail] = useState('');
-  const [otpTimer, setOtpTimer] = useState(180);
-  const [otpAttempts, setOtpAttempts] = useState(0);
   
   const { login, verifyOtp, checkSession, session } = useAuthStore();
 
@@ -53,16 +51,6 @@ export default function LoginPage() {
     return () => clearTimeout(timer);
   }, [session, router, checkSession]);
 
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (otpModalVisible && otpTimer > 0) {
-      interval = setInterval(() => {
-        setOtpTimer((prev) => prev - 1);
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [otpModalVisible, otpTimer]);
-
   const handleLogin = async (values: { email: string; password: string }) => {
     setLoading(true);
     try {
@@ -70,9 +58,8 @@ export default function LoginPage() {
       if (success) {
         setEmail(values.email);
         setOtpModalVisible(true);
-        setOtpTimer(180);
-        setOtpAttempts(0);
-        message.success('OTP sent to your email');
+        otpForm.resetFields();
+        message.success('Please enter your MFA PIN to continue');
       } else {
         message.error('Invalid email or password');
       }
@@ -84,11 +71,6 @@ export default function LoginPage() {
   };
 
   const handleOtpVerify = async (values: { otp: string }) => {
-    if (otpAttempts >= 3) {
-      message.error('Too many failed attempts. Please contact support@wondersys.com');
-      return;
-    }
-
     setLoading(true);
     try {
       const success = await verifyOtp(email, values.otp);
@@ -99,32 +81,14 @@ export default function LoginPage() {
         sessionStorage.removeItem('redirectAfterLogin');
         router.push(redirectPath);
       } else {
-        const newAttempts = otpAttempts + 1;
-        setOtpAttempts(newAttempts);
-        if (newAttempts >= 3) {
-          message.error('Too many failed attempts. Please contact support@wondersys.com');
-          setOtpModalVisible(false);
-        } else {
-          message.error(`Invalid code. ${3 - newAttempts} attempts remaining.`);
-        }
+        message.error('Invalid MFA PIN. Please try again.');
+        otpForm.resetFields();
       }
     } catch (error) {
       message.error('Verification failed. Please try again.');
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleResendOtp = () => {
-    setOtpTimer(180);
-    setOtpAttempts(0);
-    message.success('New code sent to your email');
-  };
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
   const learningFeatures = [
@@ -453,8 +417,8 @@ export default function LoginPage() {
                   <span className="font-mono">admin@acmeplastics.com / Acme@123</span>
                 </p>
                 <p className="mt-3 pt-3 border-t border-indigo-200">
-                  <span className="font-semibold text-indigo-700">OTP:</span>{' '}
-                  <span className="font-mono text-indigo-800 font-bold">123456</span>
+                  <span className="font-semibold text-indigo-700">MFA PIN:</span>{' '}
+                  <span className="text-gray-600">Configured per tenant</span>
                 </p>
               </div>
             </div>
@@ -469,7 +433,7 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* OTP Verification Modal */}
+      {/* MFA PIN Verification Modal */}
       <Modal
         open={otpModalVisible}
         onCancel={() => setOtpModalVisible(false)}
@@ -495,11 +459,11 @@ export default function LoginPage() {
           </div>
 
           {/* Title */}
-          <h3 className="text-2xl font-bold text-gray-900 mb-2">Two-Factor Authentication</h3>
-          
+          <h3 className="text-2xl font-bold text-gray-900 mb-2">MFA Verification</h3>
+
           {/* Description */}
           <p className="text-gray-600 mb-1">
-            Enter the 6-digit code sent to
+            Enter your MFA PIN to verify
           </p>
           <p className="font-semibold text-gray-900 text-base mb-8">{email}</p>
 
@@ -512,51 +476,20 @@ export default function LoginPage() {
             <Form.Item
               name="otp"
               rules={[
-                { required: true, message: 'Please enter OTP' },
-                { len: 6, message: 'OTP must be 6 digits' },
-                { pattern: /^\d+$/, message: 'OTP must contain only numbers' },
+                { required: true, message: 'Please enter MFA PIN' },
+                { pattern: /^\d+$/, message: 'MFA PIN must contain only numbers' },
               ]}
               className="mb-4"
             >
               <Input
-                placeholder="000000"
-                maxLength={6}
+                placeholder="Enter PIN"
+                maxLength={10}
                 size="large"
                 className="text-center text-2xl tracking-[0.3em] font-mono h-14 border-2 focus:border-indigo-500"
                 autoComplete="off"
                 autoFocus
               />
             </Form.Item>
-
-            {/* Timer */}
-            <div className="text-center mb-4">
-              <p className="text-sm text-gray-600">
-                Code expires in:{' '}
-                <span className={`font-bold text-base ${otpTimer < 60 ? 'text-red-500' : 'text-indigo-600'}`}>
-                  {formatTime(otpTimer)}
-                </span>
-              </p>
-            </div>
-
-            {/* Resend */}
-            <div className="text-center mb-6">
-              {otpTimer > 0 ? (
-                <button
-                  type="button"
-                  onClick={handleResendOtp}
-                  disabled={otpTimer > 150}
-                  className={`text-sm font-medium transition-colors ${
-                    otpTimer > 150 
-                      ? 'text-gray-400 cursor-not-allowed' 
-                      : 'text-indigo-600 hover:text-indigo-700'
-                  }`}
-                >
-                  Didn&apos;t receive? <span className="underline">Resend Code</span>
-                </button>
-              ) : (
-                <p className="text-sm text-red-500 font-medium">Code has expired. Please request a new code.</p>
-              )}
-            </div>
 
             {/* Buttons */}
             <div className="flex gap-3">

@@ -93,17 +93,13 @@ export async function POST(request: NextRequest) {
     let operationsToExecute: Operation[] = [];
 
     if (body.operations && Array.isArray(body.operations) && body.operations.length > 0) {
-      // Resume/Retry mode - use provided operations
-      // Filter to only pending/failed operations and reset their status
-      operationsToExecute = body.operations
-        .filter((op: any) => op.status === 'failed' || op.status === 'pending')
-        .map((op: any) => ({
-          ...op,
-          status: 'pending' as OperationStatus,
-          error: undefined, // Clear previous errors
-        }));
-      
-      if (operationsToExecute.length === 0) {
+      // Resume/Retry mode - regenerate SQL for failed ALTER TABLE operations
+      // to pick up any fixes (e.g. NULL vs NOT NULL, correct quoting)
+      const failedOps = body.operations.filter(
+        (op: any) => op.status === 'failed' || op.status === 'pending'
+      );
+
+      if (failedOps.length === 0) {
         return NextResponse.json({
           success: true,
           message: 'No pending or failed operations to execute',
@@ -112,6 +108,32 @@ export async function POST(request: NextRequest) {
           canResume: false,
         });
       }
+
+      // Regenerate SQL for alter_table operations using current code logic
+      const q = dbType === 'mssql' ? (n: string) => `[${n}]` : (n: string) => `"${n}"`;
+      operationsToExecute = failedOps.map((op: any) => {
+        let regeneratedSql = op.sql;
+        if (op.type === 'alter_table' && op.table && op.column) {
+          const typeMap = COLUMN_TYPE_MAPPINGS[op.table] || {};
+          let colType = typeMap[op.column] || 'VARCHAR(255)';
+          if (dbType === 'mssql') {
+            if (colType === 'BOOLEAN') colType = 'BIT';
+            if (colType === 'TIMESTAMP') colType = 'DATETIME2';
+            if (colType === 'TEXT') colType = 'NVARCHAR(MAX)';
+          }
+          let defaultClause = '';
+          if (op.column === 'created_at') {
+            defaultClause = dbType === 'mssql' ? ' DEFAULT GETDATE()' : ' DEFAULT CURRENT_TIMESTAMP';
+          }
+          regeneratedSql = `ALTER TABLE ${q(op.table)} ADD ${q(op.column)} ${colType} NULL${defaultClause}`;
+        }
+        return {
+          ...op,
+          sql: regeneratedSql,
+          status: 'pending' as OperationStatus,
+          error: undefined,
+        };
+      });
     } else {
       // Full execution mode - build operations from current state
       
@@ -131,7 +153,7 @@ export async function POST(request: NextRequest) {
           id: `create_${tableName}`,
           type: 'create_table',
           table: tableName,
-          sql: `CREATE TABLE \`${tableName}\``,
+          sql: dbType === 'mssql' ? `CREATE TABLE [${tableName}]` : `CREATE TABLE "${tableName}"`,
           status: 'pending',
         });
       }
@@ -185,26 +207,21 @@ export async function POST(request: NextRequest) {
         );
 
         for (const colName of missingColumns) {
-          const colType = typeMap[colName] || 'VARCHAR(255)';
-          
-          // Determine if nullable based on common patterns
-          const isNullable = !colName.includes('_id') && 
-                            colName !== 'status' && 
-                            !colName.includes('created_by') &&
-                            !colName.includes('quantity') &&
-                            !colName.includes('qty') &&
-                            colName !== 'product_code' &&
-                            colName !== 'material_code';
-          
-          const nullableClause = isNullable ? '' : ' NOT NULL';
+          let colType = typeMap[colName] || 'VARCHAR(255)';
+
+          // Convert generic types to SQL Server types
+          if (dbType === 'mssql') {
+            if (colType === 'BOOLEAN') colType = 'BIT';
+            if (colType === 'TIMESTAMP') colType = 'DATETIME2';
+            if (colType === 'TEXT') colType = 'NVARCHAR(MAX)';
+          }
+
+          // When adding columns to existing (non-empty) tables via ALTER TABLE,
+          // always make them NULL — SQL Server rejects NOT NULL without DEFAULT on non-empty tables.
+          // NOT NULL constraints are only enforced during initial CREATE TABLE (schema-generator.ts).
           let defaultClause = '';
-          
           if (colName === 'created_at') {
-            defaultClause = ' DEFAULT CURRENT_TIMESTAMP';
-          } else if (colType.includes('BOOLEAN') && !isNullable) {
-            defaultClause = ' DEFAULT FALSE';
-          } else if (colType.includes('INT') && colName.includes('qty') && !isNullable) {
-            defaultClause = ' DEFAULT 0';
+            defaultClause = dbType === 'mssql' ? ' DEFAULT GETDATE()' : ' DEFAULT CURRENT_TIMESTAMP';
           }
 
           // Validate table and column names to prevent SQL injection
@@ -214,8 +231,9 @@ export async function POST(request: NextRequest) {
             continue;
           }
 
-          // Use backticks for table/column names to handle special characters safely
-          const sql = `ALTER TABLE \`${tableName}\` ADD COLUMN \`${colName}\` ${colType}${nullableClause}${defaultClause}`;
+          // Use database-appropriate quoting: square brackets for MSSQL, double quotes for PostgreSQL
+          const q = dbType === 'mssql' ? (n: string) => `[${n}]` : (n: string) => `"${n}"`;
+          const sql = `ALTER TABLE ${q(tableName)} ADD ${q(colName)} ${colType} NULL${defaultClause}`;
           
           operationsToExecute.push({
             id: `alter_${tableName}_${colName}`,

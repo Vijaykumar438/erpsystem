@@ -500,6 +500,7 @@ export default function TenantManagementPage() {
       formData.append('email', values.email);
       if (values.contactPerson) formData.append('contactPerson', values.contactPerson);
       if (values.phone) formData.append('phone', values.phone);
+      if (values.mfaPin) formData.append('mfaPin', values.mfaPin);
       if (values.dbHost) formData.append('dbHost', values.dbHost);
       if (values.dbName) formData.append('dbName', values.dbName);
       if (values.dbUsername) formData.append('dbUsername', values.dbUsername);
@@ -1023,6 +1024,15 @@ export default function TenantManagementPage() {
             <Input placeholder="+1-234-567-8900" />
           </Form.Item>
 
+          <Form.Item
+            name="mfaPin"
+            label="MFA PIN"
+            rules={[{ required: true, message: 'MFA PIN is required' }]}
+            initialValue="123456"
+          >
+            <Input placeholder="Enter MFA PIN" maxLength={10} />
+          </Form.Item>
+
           <h3 className="text-lg font-semibold mb-4 mt-6">Logo</h3>
           <Form.Item label="Tenant Logo">
             <div className="space-y-4">
@@ -1318,6 +1328,10 @@ export default function TenantManagementPage() {
                   <div>
                     <label className="text-sm text-gray-500">Phone</label>
                     <p className="font-medium">{viewingTenant.phone || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-500">MFA PIN</label>
+                    <p className="font-medium">{viewingTenant.mfaPin ? '••••••' : 'Default (123456)'}</p>
                   </div>
                   <div>
                     <label className="text-sm text-gray-500">Status</label>

@@ -3,6 +3,39 @@
 
 import { sql } from '@vercel/postgres';
 
+// Lazy auto-migration: ensures mfa_pin columns exist on tenants and users tables.
+// Runs once per cold start, cached in-memory to avoid repeated checks.
+let _mfaPinMigrationDone = false;
+
+async function ensureMfaPinColumns() {
+  if (_mfaPinMigrationDone) return;
+  try {
+    const tenantCheck = await sql`
+      SELECT column_name FROM information_schema.columns
+      WHERE table_name = 'tenants' AND column_name = 'mfa_pin'
+    `;
+    if (tenantCheck.rows.length === 0) {
+      await sql`ALTER TABLE tenants ADD COLUMN mfa_pin VARCHAR(10) NOT NULL DEFAULT '123456'`;
+      console.log('✅ Auto-migrated: added mfa_pin to tenants table');
+    }
+
+    const userCheck = await sql`
+      SELECT column_name FROM information_schema.columns
+      WHERE table_name = 'users' AND column_name = 'mfa_pin'
+    `;
+    if (userCheck.rows.length === 0) {
+      await sql`ALTER TABLE users ADD COLUMN mfa_pin VARCHAR(10)`;
+      console.log('✅ Auto-migrated: added mfa_pin to users table');
+    }
+
+    _mfaPinMigrationDone = true;
+  } catch (error: any) {
+    console.error('MFA PIN auto-migration error:', error.message);
+    // Don't throw — let the calling function proceed; queries may still work
+    // if the column already exists or the error is transient
+  }
+}
+
 export async function initSaasDatabase() {
   try {
     // Create sequence for tenant IDs
@@ -19,6 +52,7 @@ export async function initSaasDatabase() {
         email VARCHAR(150) NOT NULL UNIQUE,
         contact_person VARCHAR(100),
         phone VARCHAR(20),
+        mfa_pin VARCHAR(10) NOT NULL DEFAULT '123456',
         db_host VARCHAR(150),
         db_name VARCHAR(100),
         db_username VARCHAR(100),
@@ -51,6 +85,40 @@ export async function initSaasDatabase() {
     } catch (error: any) {
       console.error('Error adding logo_url column:', error.message);
       // Don't throw - column might already exist or table might not exist yet
+    }
+
+    // Add mfa_pin column to existing tenants table if it doesn't exist
+    try {
+      const mfaPinExists = await sql`
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_name = 'tenants'
+        AND column_name = 'mfa_pin'
+      `;
+
+      if (mfaPinExists.rows.length === 0) {
+        await sql`ALTER TABLE tenants ADD COLUMN mfa_pin VARCHAR(10) NOT NULL DEFAULT '123456'`;
+        console.log('✅ Added mfa_pin column to tenants table');
+      }
+    } catch (error: any) {
+      console.error('Error adding mfa_pin column to tenants:', error.message);
+    }
+
+    // Add mfa_pin column to existing users table if it doesn't exist
+    try {
+      const userMfaPinExists = await sql`
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_name = 'users'
+        AND column_name = 'mfa_pin'
+      `;
+
+      if (userMfaPinExists.rows.length === 0) {
+        await sql`ALTER TABLE users ADD COLUMN mfa_pin VARCHAR(10)`;
+        console.log('✅ Added mfa_pin column to users table');
+      }
+    } catch (error: any) {
+      console.error('Error adding mfa_pin column to users:', error.message);
     }
 
     // Create function to generate tenant ID
@@ -86,6 +154,7 @@ export async function initSaasDatabase() {
         email VARCHAR(150) NOT NULL UNIQUE,
         password VARCHAR(255) NOT NULL,
         role VARCHAR(50) NOT NULL,
+        mfa_pin VARCHAR(10),
         status VARCHAR(20) NOT NULL DEFAULT 'active',
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         last_login TIMESTAMP
@@ -149,12 +218,14 @@ export async function initSaasDatabase() {
 export const saasDb = {
   // Get all tenants
   getTenants: async () => {
+    await ensureMfaPinColumns();
     const result = await sql`SELECT * FROM tenants ORDER BY created_at DESC`;
     return result.rows;
   },
 
   // Get tenant by ID
   getTenant: async (tenantId: string) => {
+    await ensureMfaPinColumns();
     const result = await sql`SELECT * FROM tenants WHERE tenant_id = ${tenantId}`;
     return result.rows[0];
   },
@@ -164,12 +235,12 @@ export const saasDb = {
     // Don't include tenant_id - let the trigger generate it automatically
     const result = await sql`
       INSERT INTO tenants (
-        tenant_name, email, contact_person, phone,
+        tenant_name, email, contact_person, phone, mfa_pin,
         db_host, db_name, db_username, db_password, db_port,
         status, logo_url, created_by
       ) VALUES (
         ${tenant.tenantName}, ${tenant.email},
-        ${tenant.contactPerson}, ${tenant.phone}, ${tenant.dbHost},
+        ${tenant.contactPerson}, ${tenant.phone}, ${tenant.mfaPin || '123456'}, ${tenant.dbHost},
         ${tenant.dbName}, ${tenant.dbUsername}, ${tenant.dbPassword},
         ${tenant.dbPort || 1433}, ${tenant.status}, ${tenant.logoUrl || null}, ${tenant.createdBy}
       )
@@ -192,6 +263,7 @@ export const saasDb = {
         email = ${updates.email ?? current.email},
         contact_person = ${updates.contactPerson ?? current.contact_person},
         phone = ${updates.phone ?? current.phone},
+        mfa_pin = ${updates.mfaPin ?? current.mfa_pin},
         db_host = ${updates.dbHost ?? current.db_host},
         db_name = ${updates.dbName ?? current.db_name},
         db_username = ${updates.dbUsername ?? current.db_username},
@@ -243,10 +315,10 @@ export const saasDb = {
     // Don't include user_id - let the trigger generate it automatically
     const result = await sql`
       INSERT INTO users (
-        tenant_id, full_name, email, password, role, status
+        tenant_id, full_name, email, password, role, mfa_pin, status
       ) VALUES (
         ${user.tenantId}, ${user.fullName},
-        ${user.email}, ${user.password}, ${user.role}, ${user.status}
+        ${user.email}, ${user.password}, ${user.role}, ${user.mfaPin ?? null}, ${user.status}
       )
       RETURNING *
     `;
@@ -257,11 +329,11 @@ export const saasDb = {
     // Use COALESCE to only update fields that are provided
     const result = await sql`
       UPDATE users SET
-        full_name = COALESCE(${updates.fullName || null}, full_name),
-        role = COALESCE(${updates.role || null}, role),
-        status = COALESCE(${updates.status || null}, status),
-        password = COALESCE(${updates.password || null}, password),
-        last_updated = CURRENT_TIMESTAMP
+        full_name = COALESCE(${updates.fullName ?? null}, full_name),
+        role = COALESCE(${updates.role ?? null}, role),
+        status = COALESCE(${updates.status ?? null}, status),
+        password = COALESCE(${updates.password ?? null}, password),
+        mfa_pin = COALESCE(${updates.mfaPin ?? null}, mfa_pin)
       WHERE user_id = ${userId}
       RETURNING *
     `;

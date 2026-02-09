@@ -2,22 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { saasDb } from '@/lib/db/saas-db';
 import { generateToken } from '@/lib/utils/jwt';
 
-// Demo OTP is always 123456
-const DEMO_OTP = '123456';
-
 const useDatabase = process.env.POSTGRES_URL ? true : false;
 
 export async function POST(request: NextRequest) {
   try {
     const { email, otp } = await request.json();
-
-    // Verify OTP (in demo, always accept 123456)
-    if (otp !== DEMO_OTP) {
-      return NextResponse.json(
-        { success: false, message: 'Invalid code. Please try again.' },
-        { status: 401 }
-      );
-    }
 
     if (!useDatabase) {
       return NextResponse.json(
@@ -36,15 +25,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Get tenant info
+    // Look up tenant info and MFA PIN
+    let expectedPin: string = '123456'; // fallback default
     let tenantName = 'Wondersys';
     const userTenantId = dbUser.tenant_id;
-    
+
     if (userTenantId) {
+      // Tenant user: get MFA PIN and name from tenant record
       const tenant = await saasDb.getTenant(userTenantId);
       if (tenant) {
         tenantName = tenant.tenant_name;
+        if (tenant.mfa_pin) {
+          expectedPin = tenant.mfa_pin;
+        }
       }
+    } else {
+      // Super admin (no tenant): use user-level MFA PIN
+      if (dbUser.mfa_pin) {
+        expectedPin = dbUser.mfa_pin;
+      }
+    }
+
+    // Verify MFA PIN
+    if (otp !== expectedPin) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid MFA PIN. Please try again.' },
+        { status: 401 }
+      );
     }
 
     // Generate JWT token
@@ -79,11 +86,10 @@ export async function POST(request: NextRequest) {
       message: 'Login successful',
     });
   } catch (error) {
-    console.error('OTP verification error:', error);
+    console.error('MFA verification error:', error);
     return NextResponse.json(
       { success: false, message: 'Verification failed. Please try again.' },
       { status: 500 }
     );
   }
 }
-

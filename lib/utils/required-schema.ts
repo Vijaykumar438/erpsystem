@@ -93,7 +93,13 @@ export const REQUIRED_TABLES_SCHEMA: Record<string, string[]> = {
   operations: [
     'operation_id', 'production_order_id', 'operator_name',
     'start_time', 'end_time', 'planned_cycle_time', 'actual_cycle_time',
-    'status', 'downtime_minutes', 'created_at'
+    'status', 'downtime_minutes',
+    // SCADA tag columns (frozen/snapshotted when operation completes)
+    's1_btl_out', 's1_btl_id', 's2_btl_id', 's3_btl_id', 's4_btl_id',
+    's3_caps_consumed', 's5_btl_stored_cnt', 's2_pill_in_btls', 's2_pill_in_mashop',
+    's1_btl_processed_cnt', 's2_btl_processed_cnt', 's3_btl_processed_cnt',
+    's4_btl_processed_cnt', 's5_btl_processed_cnt', 's6_btl_processed_cnt',
+    'created_at'
     // 'station_id' - REMOVED: Production flows through all 6 stations sequentially
   ],
   scada_data: [
@@ -400,6 +406,22 @@ export const COLUMN_TYPE_MAPPINGS: Record<string, Record<string, string>> = {
     actual_cycle_time: 'DECIMAL(6,2)',
     status: 'VARCHAR(50)',
     downtime_minutes: 'INT',
+    // SCADA tag columns (frozen/snapshotted when operation completes)
+    s1_btl_out: 'INT',
+    s1_btl_id: 'VARCHAR(100)',
+    s2_btl_id: 'VARCHAR(100)',
+    s3_btl_id: 'VARCHAR(100)',
+    s4_btl_id: 'VARCHAR(100)',
+    s3_caps_consumed: 'INT',
+    s5_btl_stored_cnt: 'INT',
+    s2_pill_in_btls: 'INT',
+    s2_pill_in_mashop: 'INT',
+    s1_btl_processed_cnt: 'INT',
+    s2_btl_processed_cnt: 'INT',
+    s3_btl_processed_cnt: 'INT',
+    s4_btl_processed_cnt: 'INT',
+    s5_btl_processed_cnt: 'INT',
+    s6_btl_processed_cnt: 'INT',
     created_at: 'TIMESTAMP',
   },
   scada_data: {

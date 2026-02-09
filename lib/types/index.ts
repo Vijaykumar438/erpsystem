@@ -14,6 +14,7 @@ export interface Tenant {
   email: string;
   contactPerson?: string;
   phone?: string;
+  mfaPin?: string;
   dbHost?: string;
   dbName?: string;
   dbUsername?: string;
@@ -34,6 +35,7 @@ export interface User {
   email: string;
   password: string;
   role: UserRole;
+  mfaPin?: string;
   status: Status;
   createdAt: string;
   lastLogin?: string;
@@ -285,6 +287,7 @@ export interface ShippingSchedule {
 
 // Operation
 // Note: stationId removed - production flows through all 6 stations sequentially
+// SCADA tags are snapshotted into these columns when operation completes
 export interface Operation {
   operationId: string;
   productionOrderId?: string;
@@ -295,6 +298,24 @@ export interface Operation {
   actualCycleTime?: number; // in minutes (decimal, e.g., 1.5 = 1 min 30 sec)
   status?: string;
   downtimeMinutes?: number;
+  // SCADA tag columns (frozen on operation complete)
+  s1BtlOut?: number;
+  s1BtlId?: string;
+  s2BtlId?: string;
+  s3BtlId?: string;
+  s4BtlId?: string;
+  s3CapsConsumed?: number;
+  s5BtlStoredCnt?: number;
+  s2PillInBtls?: number;
+  s2PillInMashop?: number;
+  s1BtlProcessedCnt?: number;
+  s2BtlProcessedCnt?: number;
+  s3BtlProcessedCnt?: number;
+  s4BtlProcessedCnt?: number;
+  s5BtlProcessedCnt?: number;
+  s6BtlProcessedCnt?: number;
+  // Live SCADA data (only present for in_progress operations, not persisted)
+  scadaLive?: Record<string, any>;
   createdAt: string;
 }
 

@@ -61,6 +61,27 @@ export async function GET(
   }
 }
 
+// SCADA tag name → operations column name mapping
+const SCADA_TAG_TO_COLUMN: Record<string, string> = {
+  'S1_BTL_OUT': 's1_btl_out',
+  'S1_BTL_ID': 's1_btl_id',
+  'S2_BTL_ID': 's2_btl_id',
+  'S3_BTL_ID': 's3_btl_id',
+  'S4_BTL_ID': 's4_btl_id',
+  'S3_CAPS_CONSUMED': 's3_caps_consumed',
+  'S5_BTL_STORED_CNT': 's5_btl_stored_cnt',
+  'S2_PILL_IN_BTLS': 's2_pill_in_btls',
+  'S2_PILL_IN_MASHOP': 's2_pill_in_mashop',
+  'S1_BTL_PROCESSED_CNT': 's1_btl_processed_cnt',
+  'S2_BTL_PROCESSED_CNT': 's2_btl_processed_cnt',
+  'S3_BTL_PROCESSED_CNT': 's3_btl_processed_cnt',
+  'S4_BTL_PROCESSED_CNT': 's4_btl_processed_cnt',
+  'S5_BTL_PROCESSED_CNT': 's5_btl_processed_cnt',
+  'S6_BTL_PROCESSED_CNT': 's6_btl_processed_cnt',
+};
+
+const STRING_TAGS = new Set(['S1_BTL_ID', 'S2_BTL_ID', 'S3_BTL_ID', 'S4_BTL_ID']);
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -115,11 +136,11 @@ export async function PUT(
     }
     if (body.plannedCycleTime !== undefined) {
       updateFields.push('planned_cycle_time = ?');
-      updateValues.push(body.plannedCycleTime || null);
+      updateValues.push(body.plannedCycleTime ?? null);
     }
     if (body.actualCycleTime !== undefined) {
       updateFields.push('actual_cycle_time = ?');
-      updateValues.push(body.actualCycleTime || null);
+      updateValues.push(body.actualCycleTime ?? null);
     }
     if (body.status !== undefined) {
       updateFields.push('status = ?');
@@ -127,7 +148,34 @@ export async function PUT(
     }
     if (body.downtimeMinutes !== undefined) {
       updateFields.push('downtime_minutes = ?');
-      updateValues.push(body.downtimeMinutes || null);
+      updateValues.push(body.downtimeMinutes ?? null);
+    }
+
+    // When completing an operation, snapshot current SCADA values
+    if (body.status === 'completed') {
+      try {
+        const tagNames = Object.keys(SCADA_TAG_TO_COLUMN);
+        const scadaRows: any = await db.query(
+          'SELECT tag_name, tag_value, data_type FROM scada_data WHERE tag_name IN (' +
+          tagNames.map(() => '?').join(', ') + ')',
+          tagNames
+        );
+
+        for (const row of scadaRows) {
+          const column = SCADA_TAG_TO_COLUMN[row.tag_name];
+          if (column) {
+            updateFields.push(`${column} = ?`);
+            if (STRING_TAGS.has(row.tag_name)) {
+              updateValues.push(row.tag_value != null ? String(row.tag_value) : null);
+            } else {
+              updateValues.push(row.tag_value != null ? parseInt(row.tag_value) : null);
+            }
+          }
+        }
+      } catch (error) {
+        console.warn('Failed to snapshot SCADA data on operation complete:', error);
+        // Continue without SCADA snapshot — don't block the completion
+      }
     }
 
     if (updateFields.length === 0) {
@@ -155,6 +203,58 @@ export async function PUT(
         { success: false, message: 'Operation not found' },
         { status: 404 }
       );
+    }
+
+    // When completing, store RFID bottle IDs into bottle_traceability
+    if (body.status === 'completed') {
+      const op = updated[0];
+      const bottleIdColumns = ['s1_btl_id', 's2_btl_id', 's3_btl_id', 's4_btl_id'];
+      const productionOrderId = op.production_order_id;
+
+      // Get product_code from production order if available
+      let productCode: string | null = null;
+      if (productionOrderId) {
+        try {
+          const poRows: any = await db.query(
+            'SELECT product_code, operator_name, shift_id FROM production_orders WHERE production_order_id = ?',
+            [productionOrderId]
+          );
+          if (poRows && poRows.length > 0) {
+            productCode = poRows[0].product_code;
+          }
+        } catch { /* ignore */ }
+      }
+
+      for (const col of bottleIdColumns) {
+        const btlId = op[col];
+        if (btlId && String(btlId).trim()) {
+          try {
+            // Check if bottle already exists
+            const existing: any = await db.query(
+              'SELECT bottle_id FROM bottle_traceability WHERE bottle_id = ?',
+              [String(btlId)]
+            );
+            if (!existing || existing.length === 0) {
+              await db.query(
+                `INSERT INTO bottle_traceability (
+                  bottle_id, production_order_id, product_code,
+                  operator_name, production_date,
+                  quality_status, shipping_status, traceability_status,
+                  created_at, last_updated
+                ) VALUES (?, ?, ?, ?, GETDATE(), 'pending', 'pending', 'produced', GETDATE(), GETDATE())`,
+                [
+                  String(btlId),
+                  productionOrderId || null,
+                  productCode,
+                  op.operator_name || null,
+                ]
+              );
+            }
+          } catch (error) {
+            console.warn(`Failed to create traceability for bottle ${btlId}:`, error);
+          }
+        }
+      }
     }
 
     return NextResponse.json({

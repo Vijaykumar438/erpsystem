@@ -13,6 +13,7 @@ function mapUserResponse(u: any) {
     email: u.email,
     password: u.password,
     role: u.role,
+    mfaPin: u.mfa_pin,
     status: u.status,
     createdAt: u.created_at,
     lastLogin: u.last_login,

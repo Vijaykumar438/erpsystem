@@ -94,15 +94,43 @@ export async function POST(request: NextRequest) {
     const inspectionDate = body.inspectionDate !== undefined ? body.inspectionDate : null;
     const inspector = body.inspector !== undefined ? body.inspector : null;
     
-    // Fetch Produced Quantity from SCADA GoodCount tag if not provided
+    // Fetch quality counts from SCADA tags if not provided
     let inspectedQty = body.inspectedQty !== undefined ? body.inspectedQty : null;
+    let passed = body.passed !== undefined ? body.passed : null;
+    let failed = body.failed !== undefined ? body.failed : null;
+
+    // Auto-populate from SCADA: S4_Q_OK_CNT (passed) and S4_Q_NOTOK_CNT (failed)
+    if (passed == null || failed == null) {
+      try {
+        const scadaRows: any = await db.query(
+          "SELECT tag_name, tag_value FROM scada_data WHERE tag_name IN ('S4_Q_OK_CNT', 'S4_Q_NOTOK_CNT')",
+          []
+        );
+        for (const row of scadaRows) {
+          if (row.tag_name === 'S4_Q_OK_CNT' && passed == null && row.tag_value != null) {
+            passed = parseInt(row.tag_value);
+          }
+          if (row.tag_name === 'S4_Q_NOTOK_CNT' && failed == null && row.tag_value != null) {
+            failed = parseInt(row.tag_value);
+          }
+        }
+        // Auto-compute inspectedQty if both passed and failed are now available
+        if (inspectedQty == null && passed != null && failed != null) {
+          inspectedQty = passed + failed;
+        }
+      } catch (error) {
+        console.warn('Failed to fetch SCADA quality tags:', error);
+        // Continue without SCADA data
+      }
+    }
+
+    // Legacy fallback: fetch GoodCount if inspectedQty still not available
     if (!inspectedQty && productionOrderId) {
       try {
-        // Translate LIMIT for SQL Server
         const { translateQuery } = await import('@/lib/db/query-translator');
         const scadaQuery = translateQuery(
-          `SELECT tag_value FROM scada_data 
-           WHERE tag_name = 'GoodCount' AND production_order_id = ? 
+          `SELECT tag_value FROM scada_data
+           WHERE tag_name = 'GoodCount' AND production_order_id = ?
            ORDER BY timestamp DESC LIMIT 1`,
           dbType
         );
@@ -112,11 +140,8 @@ export async function POST(request: NextRequest) {
         }
       } catch (error) {
         console.warn('Failed to fetch SCADA GoodCount:', error);
-        // Continue without SCADA data
       }
     }
-    const passed = body.passed !== undefined ? body.passed : null;
-    const failed = body.failed !== undefined ? body.failed : null;
     const passRate = body.passRate !== undefined ? body.passRate : null;
     const capTightness = body.capTightness !== undefined ? (body.capTightness || null) : null;
     const ballCount = body.ballCount !== undefined ? (body.ballCount || null) : null;
