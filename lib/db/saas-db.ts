@@ -291,8 +291,8 @@ export const saasDb = {
   getUsers: async (tenantId?: string) => {
     if (tenantId) {
       const result = await sql`
-        SELECT * FROM users 
-        WHERE tenant_id = ${tenantId} OR tenant_id IS NULL
+        SELECT * FROM users
+        WHERE tenant_id = ${tenantId}
         ORDER BY created_at DESC
       `;
       return result.rows;

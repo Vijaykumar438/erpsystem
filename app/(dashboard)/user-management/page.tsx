@@ -81,15 +81,10 @@ function UserManagementContent() {
         setLoading(false);
         return;
       }
-      
-      // Super admin can fetch all users if no tenant selected, but we prefer to show a message
-      if (isSuperAdmin && !tenantId) {
-        message.warning('Please select a tenant to view users');
-        setUsers([]);
-        setLoading(false);
-        return;
-      }
-      
+
+      // Super admin with no tenant selected: fetch all users (including super admins)
+      // Super admin with tenant selected: fetch only that tenant's users
+      // Tenant admin: fetch only their tenant's users
       const url = tenantId ? `/api/users?tenantId=${tenantId}` : '/api/users';
       
       const response = await api.get(url);
