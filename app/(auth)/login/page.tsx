@@ -401,28 +401,6 @@ export default function LoginPage() {
               </Form.Item>
             </Form>
 
-            <div className="mt-8 p-5 bg-gradient-to-r from-indigo-50 to-blue-50 rounded-xl border border-indigo-100">
-              <p className="text-xs text-gray-700 font-semibold mb-3 flex items-center gap-2">
-                <span className="text-lg">📋</span> Demo Credentials
-              </p>
-              <div className="space-y-2 text-xs text-gray-600">
-                <p>
-                  <span className="font-semibold text-gray-800">Super Admin:</span>
-                  <br />
-                  <span className="font-mono">superadmin@wondersys.com / Wonder@123</span>
-                </p>
-                <p>
-                  <span className="font-semibold text-gray-800">Tenant Admin:</span>
-                  <br />
-                  <span className="font-mono">admin@acmeplastics.com / Acme@123</span>
-                </p>
-                <p className="mt-3 pt-3 border-t border-indigo-200">
-                  <span className="font-semibold text-indigo-700">MFA PIN:</span>{' '}
-                  <span className="text-gray-600">Configured per tenant</span>
-                </p>
-              </div>
-            </div>
-
             <div className="text-center text-sm text-gray-500 mt-6">
               Need help? Contact{' '}
               <a href="mailto:support@wondersys.com" className="text-indigo-600 hover:text-indigo-700 font-semibold">
