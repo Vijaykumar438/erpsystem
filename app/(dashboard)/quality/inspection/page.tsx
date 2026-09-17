@@ -507,7 +507,7 @@ export default function QualityInspectionPage() {
               onChange={handleProductionOrderChange}
               options={productionOrders.map((po) => ({
                 value: po.productionOrderId,
-                label: `${po.productionOrderId} - ${po.productCode} (${po.producedQty} units produced)`,
+                label: `${po.productionOrderId} - ${po.productCode}`,
               }))}
             />
           </Form.Item>
