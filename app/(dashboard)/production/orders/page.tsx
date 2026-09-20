@@ -111,15 +111,33 @@ export default function ProductionOrdersPage() {
       const response = await api.get(`/api/orders/sales-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        // Only show approved sales orders
+        // Show sales orders that can still receive production orders
         const availableOrders = (data.data || []).filter((so: SalesOrder) => 
-          so.status === 'approved'
+          ['approved', 'released', 'in_production'].includes(so.status)
         );
         setSalesOrders(availableOrders);
       }
     } catch (error) {
       console.error('Failed to load sales orders');
     }
+  };
+
+  const selectedSalesOrderId = Form.useWatch('salesOrderId', form);
+
+  const getAllocatedProductionQty = (salesOrderId: string) => {
+    return orders
+      .filter((order) => order.salesOrderId === salesOrderId && order.status !== 'cancelled')
+      .reduce((sum, order) => sum + (order.plannedQty || 0), 0);
+  };
+
+  const getRemainingSalesOrderQty = (salesOrderId?: string) => {
+    if (!salesOrderId) return 0;
+
+    const salesOrder = salesOrders.find((so) => so.salesOrderId === salesOrderId);
+    if (!salesOrder) return 0;
+
+    const allocatedQty = getAllocatedProductionQty(salesOrderId);
+    return Math.max((salesOrder.quantity || 0) - allocatedQty, 0);
   };
 
   const showMaterialShortageNotification = (shortMaterials: any[]) => {
@@ -264,7 +282,7 @@ export default function ProductionOrdersPage() {
     if (salesOrder) {
       form.setFieldsValue({
         productCode: salesOrder.productCode,
-        plannedQty: salesOrder.quantity + Math.round(salesOrder.quantity * 0.1), // 10% buffer
+        plannedQty: getRemainingSalesOrderQty(salesOrderId),
       });
     }
   };
@@ -730,8 +748,10 @@ export default function ProductionOrdersPage() {
               onChange={handleSalesOrderChange}
               options={salesOrders.map((so) => ({
                 value: so.salesOrderId,
-                label: `${so.salesOrderId} - ${so.productCode} (${so.quantity} units)`,
+                label: `${so.salesOrderId} - ${so.productCode} (${so.quantity} units, remaining ${getRemainingSalesOrderQty(so.salesOrderId)} units)`,
+                disabled: getRemainingSalesOrderQty(so.salesOrderId) <= 0,
               }))}
+              disabled={!!editingOrder}
             />
           </Form.Item>
 
@@ -758,8 +778,15 @@ export default function ProductionOrdersPage() {
                 { type: 'number', min: 1, message: 'Quantity must be at least 1' },
               ]}
               className="flex-1"
+              extra={selectedSalesOrderId ? `Maximum allowed for this sales order: ${getRemainingSalesOrderQty(selectedSalesOrderId).toLocaleString()} units` : 'Select a sales order to auto-fill the quantity.'}
             >
-              <InputNumber className="w-full" placeholder="Enter quantity" min={1} />
+              <InputNumber
+                className="w-full"
+                placeholder="Enter quantity"
+                min={1}
+                max={selectedSalesOrderId ? getRemainingSalesOrderQty(selectedSalesOrderId) : undefined}
+                disabled={!selectedSalesOrderId || !!editingOrder}
+              />
             </Form.Item>
           </Space>
 

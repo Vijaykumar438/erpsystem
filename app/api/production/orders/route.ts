@@ -6,6 +6,26 @@ import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapProductionOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
+async function getSalesOrderDetails(db: any, salesOrderId: string) {
+  const salesOrders: any = await db.query(
+    'SELECT sales_order_id, product_code, quantity FROM sales_orders WHERE sales_order_id = ?',
+    [salesOrderId]
+  );
+
+  return salesOrders && salesOrders.length > 0 ? salesOrders[0] : null;
+}
+
+async function getAllocatedProductionQty(db: any, salesOrderId: string) {
+  const productionOrders: any = await db.query(
+    "SELECT COALESCE(SUM(planned_qty), 0) AS allocated_qty FROM production_orders WHERE sales_order_id = ? AND status <> 'cancelled'",
+    [salesOrderId]
+  );
+
+  return productionOrders && productionOrders.length > 0
+    ? Number(productionOrders[0].allocated_qty || 0)
+    : 0;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -117,6 +137,39 @@ export async function POST(request: NextRequest) {
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
 
+    if (!body.salesOrderId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Sales Order is required',
+      }, { status: 400 });
+    }
+
+    const salesOrder = await getSalesOrderDetails(db, body.salesOrderId);
+    if (!salesOrder) {
+      return NextResponse.json({
+        success: false,
+        message: 'Selected sales order was not found',
+      }, { status: 404 });
+    }
+
+    const allocatedQty = await getAllocatedProductionQty(db, body.salesOrderId);
+    const remainingQty = Math.max(Number(salesOrder.quantity || 0) - allocatedQty, 0);
+
+    const requestedPlannedQty = body.plannedQty !== undefined ? Number(body.plannedQty) : remainingQty;
+    if (!Number.isFinite(requestedPlannedQty) || requestedPlannedQty <= 0) {
+      return NextResponse.json({
+        success: false,
+        message: 'Planned Quantity must be at least 1',
+      }, { status: 400 });
+    }
+
+    if (requestedPlannedQty > remainingQty) {
+      return NextResponse.json({
+        success: false,
+        message: `Planned Quantity cannot exceed the remaining quantity for this sales order (${remainingQty}).`,
+      }, { status: 400 });
+    }
+
     // Generate production order ID if not provided
     const existing: any = await db.query('SELECT COUNT(*) as count FROM production_orders');
     const count = existing[0]?.count || 0;
@@ -124,8 +177,8 @@ export async function POST(request: NextRequest) {
 
     // Convert undefined to null for SQL parameters
     const salesOrderId = body.salesOrderId !== undefined ? body.salesOrderId : null;
-    const productCode = body.productCode !== undefined ? body.productCode : null;
-    const plannedQty = body.plannedQty !== undefined ? body.plannedQty : null;
+    const productCode = salesOrder.product_code;
+    const plannedQty = requestedPlannedQty;
     const producedQty = body.producedQty !== undefined ? (body.producedQty || 0) : 0;
     const goodCount = body.goodCount !== undefined ? (body.goodCount || 0) : 0;
     const rejectCount = body.rejectCount !== undefined ? (body.rejectCount || 0) : 0;
@@ -191,7 +244,7 @@ export async function POST(request: NextRequest) {
       );
 
       for (const bomItem of bomItems) {
-        const quantityRequired = Math.ceil(bomItem.quantity_per_unit * body.plannedQty);
+        const quantityRequired = Math.ceil(bomItem.quantity_per_unit * plannedQty);
         const availableQty = bomItem.available_qty || 0;
         const shortageFlag = availableQty < quantityRequired;
 

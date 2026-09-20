@@ -7,6 +7,17 @@ import { mapSalesOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { RAW_MATERIAL_CODES } from '@/lib/utils/raw-materials';
 
+async function getAllocatedProductionQty(db: any, salesOrderId: string) {
+  const productionOrders: any = await db.query(
+    "SELECT COALESCE(SUM(planned_qty), 0) AS allocated_qty FROM production_orders WHERE sales_order_id = ? AND status <> 'cancelled'",
+    [salesOrderId]
+  );
+
+  return productionOrders && productionOrders.length > 0
+    ? Number(productionOrders[0].allocated_qty || 0)
+    : 0;
+}
+
 async function getCustomerOrderQuantity(db: any, customerOrderId: string | null | undefined) {
   if (!customerOrderId) {
     return null;
@@ -220,7 +231,22 @@ export async function PUT(
     if (newStatus === 'released' && currentStatus !== 'released') {
       try {
         const salesOrder = current[0];
-        const orderQuantity = customerOrderQuantity;
+        const allocatedQty = await getAllocatedProductionQty(db, salesOrder.sales_order_id);
+        const orderQuantity = Math.max(Number(salesOrder.quantity || customerOrderQuantity || 0) - allocatedQty, 0);
+
+        if (orderQuantity <= 0) {
+          const updatedNoPo: any = await db.query(
+            'SELECT * FROM sales_orders WHERE sales_order_id = ?',
+            [params.id]
+          );
+
+          return NextResponse.json({
+            success: true,
+            data: mapSalesOrderResponse(updatedNoPo[0]),
+            productionOrder: null,
+            message: 'Sales order released successfully. No remaining quantity available for a new production order.',
+          });
+        }
         
         // Stock Validation: Check inventory availability for all 5 raw materials
         // Use database-specific date function and boolean
