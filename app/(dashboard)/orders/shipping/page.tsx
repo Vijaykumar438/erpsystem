@@ -15,7 +15,7 @@ import {
   SyncOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { ShippingSchedule, SalesOrder, ProductionOrder } from '@/lib/types';
+import type { ShippingSchedule, SalesOrder, ProductionOrder, Quality } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
@@ -26,7 +26,9 @@ const { TextArea } = Input;
 export default function ShippingPage() {
   const [shipments, setShipments] = useState<ShippingSchedule[]>([]);
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([]);
+  const [salesOrderCandidates, setSalesOrderCandidates] = useState<SalesOrder[]>([]);
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
+  const [qualityInspections, setQualityInspections] = useState<Quality[]>([]);
   const [bottleIds, setBottleIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -46,6 +48,7 @@ export default function ShippingPage() {
       fetchShipments();
       fetchSalesOrders();
       fetchProductionOrders();
+      fetchQualityInspections();
       fetchBottleIds();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,23 +99,28 @@ export default function ShippingPage() {
       const response = await api.get(`/api/orders/sales-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success && Array.isArray(data.data)) {
-        // Show sales orders with status: released, approved, completed, or in_production
-        // Also include orders linked to production orders that are ≥80% complete
-        const availableOrders = data.data.filter((so: SalesOrder) =>
-          so && so.status && (
-            so.status === 'released' || 
-            so.status === 'approved' || 
-            so.status === 'completed' || 
-            so.status === 'in_production'
-          )
-        );
-        setSalesOrders(availableOrders);
+        setSalesOrderCandidates(data.data || []);
       } else {
-        setSalesOrders([]);
+        setSalesOrderCandidates([]);
       }
     } catch (error) {
       // Silently fail - will retry on next render
-      setSalesOrders([]);
+      setSalesOrderCandidates([]);
+    }
+  };
+
+  const fetchQualityInspections = async () => {
+    if (!tenantId) return;
+    try {
+      const response = await api.get(`/api/quality/inspections?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success && Array.isArray(data.data)) {
+        setQualityInspections(data.data);
+      } else {
+        setQualityInspections([]);
+      }
+    } catch (error) {
+      setQualityInspections([]);
     }
   };
 
@@ -132,12 +140,46 @@ export default function ShippingPage() {
   };
 
   const getLatestProductionEndDate = (salesOrderId: string) => {
+    const approvedProductionOrderIds = new Set(
+      qualityInspections
+        .filter((inspection) => inspection.approvedForShipping)
+        .map((inspection) => inspection.productionOrderId)
+    );
+
     const linkedProductionOrders = productionOrders
-      .filter((po) => po.salesOrderId === salesOrderId && po.status !== 'cancelled')
+      .filter((po) => po.salesOrderId === salesOrderId && po.status !== 'cancelled' && approvedProductionOrderIds.has(po.productionOrderId))
       .sort((a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime());
 
     return linkedProductionOrders[0]?.endDate || null;
   };
+
+  useEffect(() => {
+    const approvedProductionOrderIds = new Set(
+      qualityInspections
+        .filter((inspection) => inspection.approvedForShipping)
+        .map((inspection) => inspection.productionOrderId)
+    );
+
+    const approvedSalesOrderIds = new Set(
+      productionOrders
+        .filter((productionOrder) => approvedProductionOrderIds.has(productionOrder.productionOrderId))
+        .map((productionOrder) => productionOrder.salesOrderId)
+    );
+
+    const availableOrders = salesOrderCandidates.filter((salesOrder) =>
+      salesOrder &&
+      salesOrder.status &&
+      approvedSalesOrderIds.has(salesOrder.salesOrderId) &&
+      (
+        salesOrder.status === 'released' ||
+        salesOrder.status === 'approved' ||
+        salesOrder.status === 'completed' ||
+        salesOrder.status === 'in_production'
+      )
+    );
+
+    setSalesOrders(availableOrders);
+  }, [salesOrderCandidates, productionOrders, qualityInspections]);
 
   useEffect(() => {
     if (!modalOpen || editingShipment) return;

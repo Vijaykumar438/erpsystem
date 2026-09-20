@@ -6,13 +6,33 @@ import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapShippingScheduleResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
-async function getLatestProductionEndDate(db: any, salesOrderId: string) {
+async function getLatestProductionEndDate(db: any, salesOrderId: string, approvedValue: any) {
   const rows: any = await db.query(
-    'SELECT end_date FROM production_orders WHERE sales_order_id = ? AND status <> ? ORDER BY end_date DESC',
-    [salesOrderId, 'cancelled']
+    `SELECT po.end_date
+     FROM production_orders po
+     INNER JOIN quality_inspections qi ON qi.production_order_id = po.production_order_id
+     WHERE po.sales_order_id = ?
+       AND po.status <> ?
+       AND qi.approved_for_shipping = ?
+     ORDER BY po.end_date DESC`,
+    [salesOrderId, 'cancelled', approvedValue]
   );
 
   return rows && rows.length > 0 ? rows[0].end_date : null;
+}
+
+async function hasApprovedInspectionForSalesOrder(db: any, salesOrderId: string, approvedValue: any) {
+  const rows: any = await db.query(
+    `SELECT DISTINCT so.sales_order_id
+     FROM sales_orders so
+     INNER JOIN production_orders po ON po.sales_order_id = so.sales_order_id
+     INNER JOIN quality_inspections qi ON qi.production_order_id = po.production_order_id
+     WHERE so.sales_order_id = ?
+       AND qi.approved_for_shipping = ?`,
+    [salesOrderId, approvedValue]
+  );
+
+  return Array.isArray(rows) && rows.length > 0;
 }
 
 export async function GET(request: NextRequest) {
@@ -96,18 +116,28 @@ export async function POST(request: NextRequest) {
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
+    const approvedValue = dbType === 'mssql' ? 1 : true;
 
     // Convert undefined to null for SQL parameters
     const shippingId = body.shippingId !== undefined ? body.shippingId : `SHIP-${Date.now()}`;
     const salesOrderId = body.salesOrderId !== undefined ? body.salesOrderId : null;
     const customerOrderId = body.customerOrderId !== undefined ? (body.customerOrderId || null) : null;
     const productCode = body.productCode !== undefined ? (body.productCode || null) : null;
-    const productionDispatchDate = salesOrderId ? await getLatestProductionEndDate(db, salesOrderId) : null;
+    if (salesOrderId && !(await hasApprovedInspectionForSalesOrder(db, salesOrderId, approvedValue))) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Shipping can only be scheduled after inspection approval',
+        },
+        { status: 400 }
+      );
+    }
+    const productionDispatchDate = salesOrderId ? await getLatestProductionEndDate(db, salesOrderId, approvedValue) : null;
     if (salesOrderId && !productionDispatchDate) {
       return NextResponse.json(
         {
           success: false,
-          message: 'No production end date found for the selected sales order',
+          message: 'No approved production end date found for the selected sales order',
         },
         { status: 400 }
       );
