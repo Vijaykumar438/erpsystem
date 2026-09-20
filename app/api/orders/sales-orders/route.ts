@@ -6,6 +6,19 @@ import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapSalesOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
+async function getCustomerOrderQuantity(db: any, customerOrderId: string) {
+  const customerOrders: any = await db.query(
+    'SELECT quantity FROM customer_orders WHERE customer_order_id = ?',
+    [customerOrderId]
+  );
+
+  if (!customerOrders || customerOrders.length === 0) {
+    return null;
+  }
+
+  return customerOrders[0].quantity;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -88,6 +101,21 @@ export async function POST(request: NextRequest) {
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
 
+      if (!body.customerOrderId) {
+        return NextResponse.json({
+          success: false,
+          message: 'Customer Order is required',
+        }, { status: 400 });
+      }
+
+      const customerOrderQuantity = await getCustomerOrderQuantity(db, body.customerOrderId);
+      if (customerOrderQuantity === null) {
+        return NextResponse.json({
+          success: false,
+          message: 'Selected customer order was not found',
+        }, { status: 404 });
+      }
+
     // Generate sales order ID if not provided
     const existing: any = await db.query('SELECT COUNT(*) as count FROM sales_orders');
     const count = existing[0]?.count || 0;
@@ -97,7 +125,7 @@ export async function POST(request: NextRequest) {
     const customerOrderId = body.customerOrderId !== undefined ? body.customerOrderId : null;
     const productCode = body.productCode !== undefined ? body.productCode : null;
     const productDescription = body.productDescription !== undefined ? (body.productDescription || null) : null;
-    const quantity = body.quantity !== undefined ? body.quantity : null;
+    const quantity = customerOrderQuantity;
     const manufacturingPlant = body.manufacturingPlant !== undefined ? (body.manufacturingPlant || null) : null;
     const dueDate = body.dueDate !== undefined ? body.dueDate : null;
     const transportMode = body.transportMode !== undefined ? (body.transportMode || null) : null;

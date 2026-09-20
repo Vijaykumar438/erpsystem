@@ -7,6 +7,23 @@ import { mapSalesOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { RAW_MATERIAL_CODES } from '@/lib/utils/raw-materials';
 
+async function getCustomerOrderQuantity(db: any, customerOrderId: string | null | undefined) {
+  if (!customerOrderId) {
+    return null;
+  }
+
+  const customerOrders: any = await db.query(
+    'SELECT quantity FROM customer_orders WHERE customer_order_id = ?',
+    [customerOrderId]
+  );
+
+  if (!customerOrders || customerOrders.length === 0) {
+    return null;
+  }
+
+  return customerOrders[0].quantity;
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -112,6 +129,14 @@ export async function PUT(
 
     const currentStatus = current[0]?.status;
     const newStatus = body.status;
+
+    const customerOrderQuantity = await getCustomerOrderQuantity(db, current[0]?.customer_order_id);
+    if (customerOrderQuantity === null) {
+      return NextResponse.json(
+        { success: false, message: 'Linked customer order not found' },
+        { status: 404 }
+      );
+    }
     
     // Sales Order Approval Validation: Require approved_by and approval_date when status changes to "released"
     let approvedBy = body.approvedBy;
@@ -154,6 +179,15 @@ export async function PUT(
       updateFields.push('production_notes = ?');
       updateValues.push(body.productionNotes || null);
     }
+    if (body.quantity !== undefined && body.quantity !== current[0]?.quantity && body.quantity !== customerOrderQuantity) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Sales order quantity cannot be modified manually. It must match the linked customer order.',
+        },
+        { status: 400 }
+      );
+    }
     if (approvedBy !== undefined) {
       updateFields.push('approved_by = ?');
       updateValues.push(approvedBy || null);
@@ -186,6 +220,7 @@ export async function PUT(
     if (newStatus === 'released' && currentStatus !== 'released') {
       try {
         const salesOrder = current[0];
+        const orderQuantity = customerOrderQuantity;
         
         // Stock Validation: Check inventory availability for all 5 raw materials
         // Use database-specific date function and boolean
@@ -218,7 +253,6 @@ export async function PUT(
         }
 
         // Validate stock availability for each material
-        const orderQuantity = salesOrder.quantity;
         const stockIssues: Array<{ materialCode: string; materialDescription: string; required: number; available: number; shortage: number }> = [];
 
         for (const bomItem of bomItems) {

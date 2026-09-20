@@ -240,6 +240,7 @@ export default function SalesOrdersPage() {
     if (customerOrder) {
       const product = products.find(p => p.productCode === customerOrder.productCode);
       form.setFieldsValue({
+        customerOrderId: customerOrder.customerOrderId,
         productCode: customerOrder.productCode,
         productDescription: product?.description || product?.productName || '',
         quantity: customerOrder.quantity,
@@ -528,7 +529,12 @@ export default function SalesOrdersPage() {
               ]}
               className="flex-1"
             >
-              <InputNumber className="w-full" placeholder="Enter quantity" min={1} />
+                <InputNumber
+                  className="w-full"
+                  placeholder="Auto-filled from customer order"
+                  min={1}
+                  disabled
+                />
             </Form.Item>
 
             <Form.Item
