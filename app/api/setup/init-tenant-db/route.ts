@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Tenant database ${config.dbName} initialized successfully. Schema created, 5 raw materials, 6 stations, and 3 shifts seeded.`,
+      message: `Tenant database ${config.dbName} initialized successfully. Schema created, 3 raw materials, 6 stations, and 3 shifts seeded.`,
       tenantId: body.tenantId || 'manual',
       tables: requiredTables,
       tableCount: requiredTables.length,
@@ -130,10 +130,10 @@ export async function POST(request: NextRequest) {
         requiredCount: requiredTables.length,
       },
       seeded: {
-        rawMaterials: 5,
+        rawMaterials: 3,
         stations: 6,
         shifts: 3,
-        message: '5 predefined raw materials, 6 production stations, and 3 static shifts automatically seeded',
+        message: '3 predefined raw materials, 6 production stations, and 3 static shifts automatically seeded',
       },
     });
   } catch (error: any) {

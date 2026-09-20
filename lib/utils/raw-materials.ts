@@ -1,12 +1,7 @@
 // Raw Material Constants
-// Five predefined raw materials for the ERP system
+// Three predefined raw materials for the ERP system
 
 export const RAW_MATERIALS = {
-  BOTTLE: {
-    code: 'BTL-EMPTY',
-    name: 'Bottle',
-    description: 'Bottle',
-  },
   BALL_GREEN: {
     code: 'BALL-GREEN',
     name: 'Ball-Green',
@@ -22,19 +17,12 @@ export const RAW_MATERIALS = {
     name: 'Ball-Orange',
     description: 'Ball-Orange',
   },
-  CAP: {
-    code: 'CAP-STD',
-    name: 'Bottle Cap',
-    description: 'Bottle Cap',
-  },
 } as const;
 
 export const RAW_MATERIAL_CODES = [
-  RAW_MATERIALS.BOTTLE.code,
   RAW_MATERIALS.BALL_GREEN.code,
   RAW_MATERIALS.BALL_BLUE.code,
   RAW_MATERIALS.BALL_ORANGE.code,
-  RAW_MATERIALS.CAP.code,
 ] as const;
 
 export const RAW_MATERIAL_LIST = Object.values(RAW_MATERIALS);

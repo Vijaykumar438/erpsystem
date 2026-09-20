@@ -111,12 +111,12 @@ export async function POST(request: NextRequest) {
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
 
-    // Validate material code is one of the 5 allowed raw materials
+    // Validate material code is one of the allowed raw materials
     if (!isValidRawMaterialCode(body.materialCode)) {
       return NextResponse.json(
         {
           success: false,
-          message: `Invalid material code. Only the following 5 raw materials are allowed: BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD`,
+          message: `Invalid material code. Only the following raw materials are allowed: BALL-GREEN, BALL-BLUE, BALL-ORANGE`,
         },
         { status: 400 }
       );

@@ -197,23 +197,21 @@ export default function InventoryManagementTutorial() {
           Auto-Seeded Raw Materials
         </Title>
         <Alert
-          message="5 Raw Materials Automatically Created"
-          description="When your tenant database is initialized, 5 raw materials are automatically added to inventory and ready to use immediately."
+          message="3 Raw Materials Automatically Created"
+          description="When your tenant database is initialized, 3 raw materials are automatically added to inventory and ready to use immediately."
           type="success"
           showIcon
           className="mb-4"
         />
         <Paragraph>
-          The system automatically seeds these 5 raw materials when the database schema is created:
+          The system automatically seeds these 3 raw materials when the database schema is created:
         </Paragraph>
         <List
           bordered
           dataSource={[
-            { code: 'BTL-EMPTY', name: 'Bottle', qty: '10,000 pieces', reorder: '2,000', supplier: 'Bottle Suppliers Inc' },
             { code: 'BALL-GREEN', name: 'Ball-Green', qty: '5,000 pieces', reorder: '1,000', supplier: 'Ball Manufacturers Ltd' },
             { code: 'BALL-BLUE', name: 'Ball-Blue', qty: '5,000 pieces', reorder: '1,000', supplier: 'Ball Manufacturers Ltd' },
             { code: 'BALL-ORANGE', name: 'Ball-Orange', qty: '5,000 pieces', reorder: '1,000', supplier: 'Ball Manufacturers Ltd' },
-            { code: 'CAP-STD', name: 'Bottle Cap', qty: '10,000 pieces', reorder: '2,000', supplier: 'Cap Manufacturers Ltd' },
           ]}
           renderItem={(item) => (
             <List.Item>
@@ -233,7 +231,7 @@ export default function InventoryManagementTutorial() {
         />
         <Alert
           message="Ready to Use Immediately"
-          description="These 5 raw materials are pre-configured with initial quantities, reorder levels, suppliers, and costs. They are immediately available for use in BOM configurations and production. You can modify their quantities and settings as needed, or add additional materials to inventory."
+          description="These 3 raw materials are pre-configured with initial quantities, reorder levels, suppliers, and costs. They are immediately available for use in BOM configurations and production. You can modify their quantities and settings as needed, or add additional materials to inventory."
           type="info"
           showIcon
           className="mt-4"

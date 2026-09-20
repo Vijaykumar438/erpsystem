@@ -113,7 +113,7 @@ export async function PUT(
       return NextResponse.json(
         {
           success: false,
-          message: 'Invalid material code. Only the following 5 raw materials are allowed: BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD',
+          message: 'Invalid material code. Only the following raw materials are allowed: BALL-GREEN, BALL-BLUE, BALL-ORANGE',
         },
         { status: 400 }
       );

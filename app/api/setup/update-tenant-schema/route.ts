@@ -445,7 +445,7 @@ export async function POST(request: NextRequest) {
       seeding: seedingResult,
       canResume: failed > 0 || pending > 0,
       message: success
-        ? `Schema update completed successfully. ${completed} operation(s) completed.${seedingResult && seedingResult.errors.length === 0 ? ' Initial data (5 raw materials, 6 stations, 3 shifts) seeded successfully.' : seedingResult ? ` Initial data seeding completed with ${seedingResult.errors.length} error(s).` : ''}`
+        ? `Schema update completed successfully. ${completed} operation(s) completed.${seedingResult && seedingResult.errors.length === 0 ? ' Initial data (3 raw materials, 6 stations, 3 shifts) seeded successfully.' : seedingResult ? ` Initial data seeding completed with ${seedingResult.errors.length} error(s).` : ''}`
         : `Schema update completed with ${failed} error(s). ${completed} operation(s) completed, ${pending} pending.`,
     });
   } catch (error: any) {

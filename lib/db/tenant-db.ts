@@ -181,7 +181,7 @@ export async function initTenantDatabase(config: TenantConfig) {
 
     console.log(`✅ Tenant database schema initialized (${dbType.toUpperCase()}) - ALL 20 tables created`);
 
-    // Seed the 5 predefined raw materials automatically
+    // Seed the predefined raw materials automatically
     await seedRawMaterials(db, dbType);
 
     // Seed the 6 predefined stations automatically
@@ -198,23 +198,11 @@ export async function initTenantDatabase(config: TenantConfig) {
 }
 
 /**
- * Seed the 5 predefined raw materials into the inventory table
+ * Seed the predefined raw materials into the inventory table
  * This is called automatically when creating the database schema
  */
 export async function seedRawMaterials(db: DatabaseConnection, dbType: DatabaseType): Promise<void> {
   const inventory = [
-    {
-      materialCode: RAW_MATERIALS.BOTTLE.code,
-      materialDescription: RAW_MATERIALS.BOTTLE.description,
-      category: 'Raw Material',
-      availableQty: 10000,
-      reorderLevel: 2000,
-      unitOfMeasure: 'pieces',
-      supplierName: 'Bottle Suppliers Inc',
-      leadTimeDays: 7,
-      costPerUnit: 5.00,
-      maxStockLevel: 20000,
-    },
     {
       materialCode: RAW_MATERIALS.BALL_GREEN.code,
       materialDescription: RAW_MATERIALS.BALL_GREEN.description,
@@ -252,16 +240,16 @@ export async function seedRawMaterials(db: DatabaseConnection, dbType: DatabaseT
       maxStockLevel: 10000,
     },
     {
-      materialCode: RAW_MATERIALS.CAP.code,
-      materialDescription: RAW_MATERIALS.CAP.description,
+      materialCode: RAW_MATERIALS.BALL_ORANGE.code,
+      materialDescription: RAW_MATERIALS.BALL_ORANGE.description,
       category: 'Raw Material',
-      availableQty: 10000,
-      reorderLevel: 2000,
+      availableQty: 5000,
+      reorderLevel: 1000,
       unitOfMeasure: 'pieces',
-      supplierName: 'Cap Manufacturers Ltd',
+      supplierName: 'Ball Manufacturers Ltd',
       leadTimeDays: 5,
-      costPerUnit: 1.50,
-      maxStockLevel: 20000,
+      costPerUnit: 2.50,
+      maxStockLevel: 10000,
     },
   ];
 
@@ -532,8 +520,8 @@ export async function seedInitialData(db: DatabaseConnection, dbType: DatabaseTy
     await seedRawMaterials(db, dbType);
     // Check how many materials were actually seeded by querying the database
     const materials: any = await db.query(
-      'SELECT COUNT(*) as count FROM inventory WHERE material_code IN (?, ?, ?, ?, ?)', 
-      ['BTL-EMPTY', 'BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE', 'CAP-STD']
+      'SELECT COUNT(*) as count FROM inventory WHERE material_code IN (?, ?, ?)', 
+      ['BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE']
     );
     // MS SQL returns array with object containing count property
     results.rawMaterials = Array.isArray(materials) && materials.length > 0 

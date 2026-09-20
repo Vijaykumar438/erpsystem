@@ -248,7 +248,7 @@ export async function PUT(
           });
         }
         
-        // Stock Validation: Check inventory availability for all 5 raw materials
+        // Stock Validation: Check inventory availability for all allowed raw materials
         // Use database-specific date function and boolean
         const dateFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURDATE()';
         const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
@@ -264,7 +264,7 @@ export async function PUT(
           [salesOrder.product_code]
         );
 
-        // Check if all 5 raw materials are present in BOM
+        // Check if all allowed raw materials are present in BOM
         const bomMaterialCodes = bomItems.map((item: any) => item.material_code);
         const missingMaterials = RAW_MATERIAL_CODES.filter(code => !bomMaterialCodes.includes(code));
         
@@ -272,7 +272,7 @@ export async function PUT(
           return NextResponse.json(
             {
               success: false,
-              message: `BOM is incomplete. Missing materials: ${missingMaterials.join(', ')}. All 5 raw materials must be present in BOM.`,
+              message: `BOM is incomplete. Missing materials: ${missingMaterials.join(', ')}. All allowed raw materials must be present in BOM.`,
             },
             { status: 400 }
           );

@@ -64,11 +64,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  // Block creation of new materials - only 5 predefined materials allowed
+  // Block creation of new materials - only predefined materials allowed
   return NextResponse.json(
     {
       success: false,
-      message: 'Creating new materials is not allowed. Only the following 5 raw materials are available: BTL-EMPTY (Bottle), BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD (Bottle Cap).',
+      message: 'Creating new materials is not allowed. Only the following raw materials are available: BALL-GREEN, BALL-BLUE, BALL-ORANGE.',
     },
     { status: 403 }
   );

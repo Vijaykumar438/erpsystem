@@ -59,8 +59,8 @@ export async function POST(request: NextRequest) {
       }
     } else {
       // Check if data already exists by querying counts
-      const materialsCount: any = await db.query('SELECT COUNT(*) as count FROM inventory WHERE material_code IN (?, ?, ?, ?, ?)', 
-        ['BTL-EMPTY', 'BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE', 'CAP-STD']);
+      const materialsCount: any = await db.query('SELECT COUNT(*) as count FROM inventory WHERE material_code IN (?, ?, ?)', 
+        ['BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE']);
       const stationsCount: any = await db.query('SELECT COUNT(*) as count FROM stations');
       const shiftsCount: any = await db.query('SELECT COUNT(*) as count FROM shifts');
       
@@ -71,8 +71,8 @@ export async function POST(request: NextRequest) {
       const shfCount = Array.isArray(shiftsCount) && shiftsCount.length > 0 
         ? (shiftsCount[0]?.count ?? shiftsCount[0]?.[''] ?? 0) : 0;
 
-      if (matCount >= 5 && stnCount >= 6 && shfCount >= 3) {
-        successMessage = 'All initial data already exists (5 raw materials, 6 stations, 3 shifts). No new data seeded.';
+      if (matCount >= 3 && stnCount >= 6 && shfCount >= 3) {
+        successMessage = 'All initial data already exists (3 raw materials, 6 stations, 3 shifts). No new data seeded.';
       } else {
         successMessage = 'No new data was seeded.';
         if (seedingResult.errors.length > 0) {

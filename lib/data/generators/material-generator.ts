@@ -1,12 +1,12 @@
 // Material Generator
-// Generates only the 5 predefined raw materials for the tenant
+// Generates only the 3 predefined raw materials for the tenant
 
 import { BaseGenerator } from './base-generator';
 import { RAW_MATERIALS } from '@/lib/utils/raw-materials';
 
 export class MaterialGenerator extends BaseGenerator {
   async generate(): Promise<number> {
-    // Only generate the 5 predefined raw materials
+    // Only generate the 3 predefined raw materials
     const materials: Array<{
       materialCode: string;
       materialDescription: string;
@@ -23,19 +23,8 @@ export class MaterialGenerator extends BaseGenerator {
       suggestedOrderQty: number | null;
     }> = [];
 
-    // Define the 5 predefined materials with random quantities
+    // Define the 3 predefined materials with random quantities
     const predefinedMaterials = [
-      {
-        code: RAW_MATERIALS.BOTTLE.code,
-        description: RAW_MATERIALS.BOTTLE.description,
-        category: 'Raw Material',
-        reorderLevel: 2000,
-        maxStockLevel: 20000,
-        unitOfMeasure: 'pieces',
-        supplierName: 'Bottle Suppliers Inc',
-        leadTimeDays: 7,
-        costPerUnit: 5.00,
-      },
       {
         code: RAW_MATERIALS.BALL_GREEN.code,
         description: RAW_MATERIALS.BALL_GREEN.description,
@@ -68,17 +57,6 @@ export class MaterialGenerator extends BaseGenerator {
         supplierName: 'Ball Manufacturers Ltd',
         leadTimeDays: 5,
         costPerUnit: 2.50,
-      },
-      {
-        code: RAW_MATERIALS.CAP.code,
-        description: RAW_MATERIALS.CAP.description,
-        category: 'Raw Material',
-        reorderLevel: 2000,
-        maxStockLevel: 20000,
-        unitOfMeasure: 'pieces',
-        supplierName: 'Cap Manufacturers Ltd',
-        leadTimeDays: 5,
-        costPerUnit: 1.50,
       },
     ];
 

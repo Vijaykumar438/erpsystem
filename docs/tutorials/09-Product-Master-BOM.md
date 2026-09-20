@@ -9,11 +9,9 @@
 **Maximum 5 Raw Materials**: Each product can have a maximum of 5 raw materials in its BOM.
 
 **Allowed Materials Only**: Only the following 5 raw materials are available:
-- BTL-EMPTY (Bottle)
 - BALL-GREEN
 - BALL-BLUE
 - BALL-ORANGE
-- CAP-STD (Bottle Cap)
 
 **Stock Validation**: During order creation, the system automatically checks inventory availability of all 5 raw materials before confirming the order.
 

@@ -201,7 +201,7 @@ export default function ProductMasterPage() {
         } else if (response.status === 400 && data.message?.includes('Invalid material code')) {
           notification.error({
             message: 'Invalid Material Code',
-            description: data.message || 'Only the following 5 raw materials are allowed: BTL-EMPTY, BALL-GREEN, BALL-BLUE, BALL-ORANGE, CAP-STD',
+            description: data.message || 'Only the following raw materials are allowed: BALL-GREEN, BALL-BLUE, BALL-ORANGE',
             placement: 'topRight',
             duration: 5,
           });

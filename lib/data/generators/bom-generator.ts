@@ -1,23 +1,21 @@
 // BOM Generator
 // Generates Bill of Materials relationships between products and materials
 // Products are created through BOM entries (products table removed)
-// Creates exactly 5 products, one for each of the 5 predefined raw materials:
-// - Bottle (uses BTL-EMPTY)
+// Creates exactly 3 products, one for each of the 3 predefined raw materials:
 // - Ball-Green (uses BALL-GREEN)
 // - Ball-Blue (uses BALL-BLUE)
 // - Ball-Orange (uses BALL-ORANGE)
-// - Bottle Cap (uses CAP-STD)
 
 import { BaseGenerator } from './base-generator';
 import { RAW_MATERIALS } from '@/lib/utils/raw-materials';
 
 export class BOMGenerator extends BaseGenerator {
   async generate(): Promise<number> {
-    // Get only the 5 allowed raw materials
+     // Get only the allowed raw materials
     const [materials]: any = await this.executeQuery(
       `SELECT material_code, category, material_description
        FROM inventory 
-       WHERE material_code IN ('BTL-EMPTY', 'BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE', 'CAP-STD')
+       WHERE material_code IN ('BALL-GREEN', 'BALL-BLUE', 'BALL-ORANGE')
        ORDER BY material_code`
     );
 
@@ -26,19 +24,13 @@ export class BOMGenerator extends BaseGenerator {
       return 0;
     }
 
-    if (materials.length !== 5) {
-      console.warn(`Expected 5 materials, found ${materials.length}. Please seed all 5 raw materials first.`);
+    if (materials.length !== 3) {
+      console.warn(`Expected 3 materials, found ${materials.length}. Please seed all 3 raw materials first.`);
       return 0;
     }
 
-    // Define the 5 products - one for each raw material
+    // Define the 3 products - one for each raw material
     const products = [
-      {
-        productCode: 'Bottle',
-        productDescription: 'Bottle',
-        materialCode: 'BTL-EMPTY',
-        materialDescription: 'Bottle',
-      },
       {
         productCode: 'Ball-Green',
         productDescription: 'Ball-Green',
@@ -56,12 +48,6 @@ export class BOMGenerator extends BaseGenerator {
         productDescription: 'Ball-Orange',
         materialCode: 'BALL-ORANGE',
         materialDescription: 'Ball-Orange',
-      },
-      {
-        productCode: 'Bottle Cap',
-        productDescription: 'Bottle Cap',
-        materialCode: 'CAP-STD',
-        materialDescription: 'Bottle Cap',
       },
     ];
 
@@ -131,7 +117,7 @@ export class BOMGenerator extends BaseGenerator {
 
     // Final progress update
     this.updateProgress({
-      currentOperation: `Completed generating ${count} BOM entries for 5 products`,
+      currentOperation: `Completed generating ${count} BOM entries for 3 products`,
       recordsGenerated: count,
       totalRecords: count,
       progressPercentage: 100,
