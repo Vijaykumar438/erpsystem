@@ -238,12 +238,14 @@ export default function ProcessFlowPage() {
   }
 
   return (
-    <div>
-      <h1 className="text-3xl font-bold text-gray-800 mb-6">Process Flow Visualizer</h1>
+    <div className="h-screen overflow-hidden p-4 md:p-6 flex flex-col bg-slate-50">
+      <div className="flex-none mb-3">
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-800">Process Flow Visualizer</h1>
+        <p className="text-sm text-gray-500 mt-1">One-screen order-to-cash overview</p>
+      </div>
 
-      {/* Summary Stats */}
-      <Card className="mb-6" loading={loading}>
-        <div className="flex gap-6 justify-center">
+      <Card className="flex-none mb-3" loading={loading}>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
           <Statistic 
             title="Active Orders" 
             value={activeCustomerOrders.length + activeSalesOrders.length}
@@ -265,47 +267,46 @@ export default function ProcessFlowPage() {
       </Card>
 
       {/* Flow Visualization */}
-      <Card title="Order-to-Cash Flow" className="mb-6" loading={loading}>
+      <Card title="Order-to-Cash Flow" className="flex-1 overflow-hidden" loading={loading}>
         {flowNodes.length === 0 && !loading ? (
-          <div className="text-center py-12 text-gray-500">
-            <p>No active orders in the process flow</p>
-            <p className="text-sm mt-2">Create orders to see them in the flow visualization</p>
+          <div className="h-full flex items-center justify-center text-center text-gray-500">
+            <div>
+              <p>No active orders in the process flow</p>
+              <p className="text-sm mt-2">Create orders to see them in the flow visualization</p>
+            </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-8 py-8">
-            {flowNodes.map((node, index) => (
-              <div key={node.id}>
+          <div className="h-full flex flex-col justify-between gap-3 py-2 overflow-hidden">
+            <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 lg:gap-4 items-stretch">
+              {flowNodes.map((node) => (
                 <button
+                  key={node.id}
                   onClick={() => handleNodeClick(node)}
-                  className="bg-white border-2 rounded-xl p-6 w-64 hover:shadow-lg transition-all transform hover:scale-105 cursor-pointer"
+                  className="bg-white border-2 rounded-xl p-3 lg:p-4 hover:shadow-lg transition-all transform hover:-translate-y-0.5 cursor-pointer min-h-[120px] lg:min-h-[150px]"
                   style={{ borderColor: node.color }}
                 >
-                  <div className="flex flex-col items-center gap-3">
+                  <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
                     <div style={{ color: node.color }}>{node.icon}</div>
-                    <h3 className="font-bold text-lg text-gray-800">{node.title}</h3>
+                    <h3 className="font-semibold text-sm lg:text-base text-gray-800 leading-tight">{node.title}</h3>
                     <div className="flex items-center gap-2">
                       <div 
-                        className="text-3xl font-bold"
+                        className="text-2xl lg:text-3xl font-bold"
                         style={{ color: node.color }}
                       >
                         {node.count}
                       </div>
                       {node.id === 'production-orders' && node.count > 0 && (
-                        <Tag color="processing">ACTIVE</Tag>
+                        <Tag color="processing" className="m-0">ACTIVE</Tag>
                       )}
                     </div>
                   </div>
                 </button>
-                
-                {index < flowNodes.length - 1 && (
-                  <div className="flex justify-center py-2">
-                    <div className="text-4xl text-gray-300">↓</div>
-                  </div>
-                )}
-              </div>
-            ))}
-            <div className="text-center text-sm text-gray-500 mt-6">
-              Click any node to see details
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 text-xs text-gray-500">
+              <span>Click any node to see details</span>
+              <span>Flow: Customer Order → Sales Order → Production → Materials → Quality → Shipping</span>
             </div>
           </div>
         )}
