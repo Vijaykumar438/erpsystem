@@ -298,7 +298,7 @@ export default function ShippingScheduleTutorial() {
             },
             {
               title: 'Enter Dispatch Date & Time',
-              description: 'Select when the shipment will be dispatched (defaults to current date/time)',
+              description: 'Auto-filled from the latest production end date for the selected sales order',
               status: 'finish',
             },
             {
@@ -373,8 +373,8 @@ export default function ShippingScheduleTutorial() {
             {
               field: 'Dispatch Date & Time',
               description: 'When the shipment will be dispatched',
-              validation: 'Required, defaults to current date/time',
-              tip: 'You can change this to schedule future dispatches',
+              validation: 'Required, auto-filled from the latest production end date',
+              tip: 'Change the linked production schedule if this date needs to move',
             },
             {
               field: 'Vehicle Number',

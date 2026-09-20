@@ -6,6 +6,15 @@ import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapShippingScheduleResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
+async function getLatestProductionEndDate(db: any, salesOrderId: string) {
+  const rows: any = await db.query(
+    'SELECT end_date FROM production_orders WHERE sales_order_id = ? AND status <> ? ORDER BY end_date DESC',
+    [salesOrderId, 'cancelled']
+  );
+
+  return rows && rows.length > 0 ? rows[0].end_date : null;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -93,7 +102,17 @@ export async function POST(request: NextRequest) {
     const salesOrderId = body.salesOrderId !== undefined ? body.salesOrderId : null;
     const customerOrderId = body.customerOrderId !== undefined ? (body.customerOrderId || null) : null;
     const productCode = body.productCode !== undefined ? (body.productCode || null) : null;
-    const dispatchDate = body.dispatchDate !== undefined ? body.dispatchDate : null;
+    const productionDispatchDate = salesOrderId ? await getLatestProductionEndDate(db, salesOrderId) : null;
+    if (salesOrderId && !productionDispatchDate) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'No production end date found for the selected sales order',
+        },
+        { status: 400 }
+      );
+    }
+    const dispatchDate = salesOrderId ? productionDispatchDate : (body.dispatchDate !== undefined ? body.dispatchDate : null);
     const expectedDeliveryDate = body.expectedDeliveryDate !== undefined ? (body.expectedDeliveryDate || null) : null;
     const vehicleNumber = body.vehicleNumber !== undefined ? (body.vehicleNumber || null) : null;
     const driverName = body.driverName !== undefined ? (body.driverName || null) : null;

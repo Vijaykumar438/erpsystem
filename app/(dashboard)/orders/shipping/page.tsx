@@ -15,7 +15,7 @@ import {
   SyncOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { ShippingSchedule, SalesOrder } from '@/lib/types';
+import { ShippingSchedule, SalesOrder, ProductionOrder } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
@@ -26,6 +26,7 @@ const { TextArea } = Input;
 export default function ShippingPage() {
   const [shipments, setShipments] = useState<ShippingSchedule[]>([]);
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([]);
+  const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [bottleIds, setBottleIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -44,6 +45,7 @@ export default function ShippingPage() {
     if (!tenantLoading && tenantId) {
       fetchShipments();
       fetchSalesOrders();
+      fetchProductionOrders();
       fetchBottleIds();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,12 +116,47 @@ export default function ShippingPage() {
     }
   };
 
+  const fetchProductionOrders = async () => {
+    if (!tenantId) return;
+    try {
+      const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success && Array.isArray(data.data)) {
+        setProductionOrders(data.data);
+      } else {
+        setProductionOrders([]);
+      }
+    } catch (error) {
+      setProductionOrders([]);
+    }
+  };
+
+  const getLatestProductionEndDate = (salesOrderId: string) => {
+    const linkedProductionOrders = productionOrders
+      .filter((po) => po.salesOrderId === salesOrderId && po.status !== 'cancelled')
+      .sort((a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime());
+
+    return linkedProductionOrders[0]?.endDate || null;
+  };
+
+  useEffect(() => {
+    if (!modalOpen || editingShipment) return;
+
+    const selectedSalesOrderId = form.getFieldValue('salesOrderId');
+    if (!selectedSalesOrderId) return;
+
+    const latestProductionEndDate = getLatestProductionEndDate(selectedSalesOrderId);
+    if (latestProductionEndDate) {
+      form.setFieldsValue({
+        dispatchDate: dayjs(latestProductionEndDate),
+      });
+    }
+  }, [modalOpen, editingShipment, productionOrders, form]);
+
   const handleAdd = () => {
     setEditingShipment(null);
     form.resetFields();
-    form.setFieldsValue({
-      dispatchDate: dayjs(),
-    });
+    form.setFieldsValue({});
     setModalOpen(true);
   };
 
@@ -365,10 +402,12 @@ export default function ShippingPage() {
   const handleSalesOrderChange = (soId: string) => {
     const so = salesOrders.find(s => s.salesOrderId === soId);
     if (so) {
+      const latestProductionEndDate = getLatestProductionEndDate(soId);
       form.setFieldsValue({
         quantity: so.quantity,
         customerOrderId: so.customerOrderId,
         productCode: so.productCode,
+        dispatchDate: latestProductionEndDate ? dayjs(latestProductionEndDate) : undefined,
       });
     }
   };
@@ -628,6 +667,7 @@ export default function ShippingPage() {
                 value: so.salesOrderId,
                 label: `${so.salesOrderId} - ${so.productCode} (${so.quantity} units)`,
               }))}
+              disabled={!!editingShipment}
             />
           </Form.Item>
 
@@ -660,8 +700,9 @@ export default function ShippingPage() {
               label="Dispatch Date & Time"
               rules={[{ required: true, message: 'Dispatch date is required' }]}
               className="flex-1"
+              extra="Auto-filled from the latest production order end date for the selected sales order."
             >
-              <DatePicker showTime className="w-full" />
+              <DatePicker showTime className="w-full" disabled />
             </Form.Item>
             <Form.Item
               name="expectedDeliveryDate"

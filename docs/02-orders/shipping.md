@@ -141,7 +141,7 @@ sequenceDiagram
 | sales_order_id | NVARCHAR(50) | NULL | - | Reference to sales order |
 | customer_order_id | INT | NULL | - | Reference to customer order (INT type) |
 | product_code | NVARCHAR(50) | NULL | - | Product code |
-| dispatch_date | DATETIME2 | NOT NULL | - | Dispatch date |
+| dispatch_date | DATETIME2 | NOT NULL | - | Dispatch date, auto-derived from the latest production end date for the selected sales order |
 | expected_delivery_date | DATETIME2 | NULL | - | Expected delivery date |
 | vehicle_number | NVARCHAR(50) | NOT NULL | - | Vehicle number |
 | driver_name | NVARCHAR(100) | NULL | - | Driver name |
