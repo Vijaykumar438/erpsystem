@@ -38,13 +38,11 @@ export default function CustomerOrdersPage() {
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
 
-  // Watch price, quantity, and tax to calculate total
+  // Watch price and quantity to calculate total
   const quantity = Form.useWatch('quantity', form) || 0;
   const price = Form.useWatch('price', form) || 0;
-  const tax = Form.useWatch('tax', form) || 0;
 
-  const subtotal = price * quantity;
-  const total = subtotal + tax;
+  const total = price * quantity;
 
   useEffect(() => {
     if (!tenantLoading && tenantId) {
@@ -80,29 +78,13 @@ export default function CustomerOrdersPage() {
   const fetchProducts = async () => {
     if (!tenantId) return;
     try {
-      // Get products from BOM table (products table removed)
-      const response = await api.get(`/api/bom?tenantId=${tenantId}&includeInactive=false`);
+      const response = await api.get(`/api/products?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        // Extract unique products from BOM
-        const uniqueProducts = new Map<string, Product>();
-        (data.data || []).forEach((bom: any) => {
-          if (!uniqueProducts.has(bom.productCode)) {
-            uniqueProducts.set(bom.productCode, {
-              productCode: bom.productCode,
-              productName: bom.productDescription || bom.productCode,
-              description: bom.productDescription,
-              standardPrice: undefined, // Price not stored in BOM
-              status: 'active' as const,
-              createdAt: new Date().toISOString(),
-              lastUpdated: undefined,
-            });
-          }
-        });
-        setProducts(Array.from(uniqueProducts.values()));
+        setProducts(data.data || []);
       }
     } catch (error) {
-      console.error('Failed to load products from BOM', error);
+      console.error('Failed to load products', error);
     }
   };
 
@@ -134,7 +116,6 @@ export default function CustomerOrdersPage() {
     form.resetFields();
     form.setFieldsValue({
       orderDate: dayjs(),
-      tax: 0,
     });
     setModalOpen(true);
   };
@@ -192,6 +173,7 @@ export default function CustomerOrdersPage() {
         orderDate: values.orderDate.toISOString(),
         deliveryDate: values.deliveryDate.toISOString(),
         total: parseFloat(values.total),
+        tax: 0,
         createdBy: session?.user?.email,
       };
 
@@ -723,6 +705,8 @@ export default function CustomerOrdersPage() {
                 const product = products.find((p) => p.productCode === value);
                 if (product && product.standardPrice) {
                   form.setFieldsValue({ price: product.standardPrice });
+                } else {
+                  form.setFieldsValue({ price: 0 });
                 }
               }}
             />
@@ -742,38 +726,16 @@ export default function CustomerOrdersPage() {
 
             <Form.Item
               name="price"
-              label="Price (per unit)"
-              rules={[
-                { required: true, message: 'Price is required' },
-                { type: 'number', min: 0.01, message: 'Price must be greater than 0' },
-              ]}
+              hidden
             >
-              <InputNumber className="w-full" placeholder="Enter price" min={0.01} step={0.01} prefix="₹" />
-            </Form.Item>
-
-            <Form.Item
-              name="tax"
-              label="Tax Amount (₹)"
-              rules={[
-                { required: true, message: 'Tax amount is required' },
-                { type: 'number', min: 0, message: 'Tax cannot be negative' },
-              ]}
-              tooltip="Enter tax amount in Rupees"
-            >
-              <InputNumber className="w-full" placeholder="Enter tax amount" min={0} step={0.01} prefix="₹" />
+              <InputNumber className="w-full" min={0} step={0.01} />
             </Form.Item>
           </Space>
 
           <div className="bg-blue-50 p-4 rounded-lg mb-4">
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Subtotal:</span>
-                <span className="font-semibold">₹{subtotal.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Tax:</span>
-                <span className="font-semibold">₹{tax.toFixed(2)}</span>
-              </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">Subtotal:</span>
+              <span className="font-semibold">₹{total.toFixed(2)}</span>
             </div>
           </div>
 
@@ -932,10 +894,6 @@ export default function CustomerOrdersPage() {
                 <div>
                   <label className="text-sm text-gray-500">Price per Unit</label>
                   <p className="font-medium">₹{viewingOrder.price.toLocaleString()}</p>
-                </div>
-                <div>
-                  <label className="text-sm text-gray-500">Tax Amount</label>
-                  <p className="font-medium">₹{viewingOrder.tax.toLocaleString()}</p>
                 </div>
                 <div className="col-span-2">
                   <label className="text-sm text-gray-500">Total Amount</label>

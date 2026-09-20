@@ -36,30 +36,11 @@ export async function GET(request: NextRequest) {
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
 
-    // Products table removed - get products from BOM table instead
-    // Use database-specific date function
-    const dateFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURDATE()';
-    const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
-    
-    const bomItems: any = await db.query(
-      `SELECT DISTINCT product_code, product_description 
-       FROM bom 
-       WHERE is_active = ${booleanValue}
-       AND (effective_date IS NULL OR effective_date <= ${dateFunction})
-       AND (expiry_date IS NULL OR expiry_date >= ${dateFunction})
-       ORDER BY product_code`
+    const products: any = await db.query(
+      'SELECT * FROM products ORDER BY created_at DESC'
     );
 
-    // Map BOM data to Product format
-    const mappedProducts = bomItems.map((item: any) => ({
-      productCode: item.product_code,
-      productName: item.product_description || item.product_code,
-      description: item.product_description,
-      standardPrice: undefined, // Price not stored in BOM
-      status: 'active' as const,
-      createdAt: new Date().toISOString(),
-      lastUpdated: undefined,
-    }));
+    const mappedProducts = products.map((item: any) => mapProductResponse(item));
 
     return NextResponse.json({
       success: true,
@@ -76,7 +57,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  // Products table removed - products are managed through BOM
+  // Products are managed through the product master table
   return NextResponse.json(
     {
       success: false,

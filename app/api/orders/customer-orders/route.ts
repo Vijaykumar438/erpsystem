@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
     const productCode = body.productCode !== undefined ? body.productCode : null;
     const quantity = body.quantity !== undefined ? body.quantity : null;
     const price = body.price !== undefined ? body.price : null;
-    const tax = body.tax !== undefined ? body.tax : null;
+    const tax = body.tax !== undefined ? body.tax : 0;
     const total = body.total !== undefined ? body.total : null;
     const paymentTerms = body.paymentTerms !== undefined ? body.paymentTerms : null;
     const internalNotes = body.internalNotes !== undefined ? (body.internalNotes || null) : null;
