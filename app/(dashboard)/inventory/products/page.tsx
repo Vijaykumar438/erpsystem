@@ -69,7 +69,7 @@ export default function ProductMasterPage() {
   const fetchBOMs = async () => {
     if (!tenantId) return;
     try {
-      const response = await api.get(`/api/bom?tenantId=${tenantId}`);
+      const response = await api.get(`/api/bom?tenantId=${tenantId}&includeInactive=true`);
       const data = await response.json();
       if (data.success) {
         setBoms(data.data || []);
