@@ -1,10 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
-import { getTenantDb } from '@/lib/db/tenant-db';
+import { getTenantDb, initTenantDatabase } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapProductResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
+
+async function fetchBomRows(db: any, config: any) {
+  try {
+    return await db.query(
+      `SELECT product_code, product_description, is_active, created_at
+       FROM bom
+       ORDER BY created_at DESC`
+    );
+  } catch (error: any) {
+    const message = (error?.message || '').toLowerCase();
+    if (message.includes('invalid object name') || message.includes('does not exist')) {
+      await initTenantDatabase(config);
+      return await db.query(
+        `SELECT product_code, product_description, is_active, created_at
+         FROM bom
+         ORDER BY created_at DESC`
+      );
+    }
+    throw error;
+  }
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -36,11 +57,7 @@ export async function GET(request: NextRequest) {
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
 
-    const bomRows: any = await db.query(
-      `SELECT product_code, product_description, is_active, created_at
-       FROM bom
-       ORDER BY created_at DESC`
-    );
+    const bomRows: any = await fetchBomRows(db, config);
 
     const productMap = new Map<string, any>();
 

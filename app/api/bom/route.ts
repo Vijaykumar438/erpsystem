@@ -1,11 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
-import { getTenantDb } from '@/lib/db/tenant-db';
+import { getTenantDb, initTenantDatabase } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapBOMResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { MAX_BOM_MATERIALS, isValidRawMaterialCode } from '@/lib/utils/raw-materials';
+
+async function fetchBoms(db: any, config: any, query: string, params: any[]) {
+  try {
+    return await db.query(query, params);
+  } catch (error: any) {
+    const message = (error?.message || '').toLowerCase();
+    if (message.includes('invalid object name') || message.includes('does not exist')) {
+      await initTenantDatabase(config);
+      return await db.query(query, params);
+    }
+    throw error;
+  }
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -61,7 +74,7 @@ export async function GET(request: NextRequest) {
 
     query += ' ORDER BY created_at DESC';
 
-    const boms: any = await db.query(query, params);
+    const boms: any = await fetchBoms(db, config, query, params);
 
     const mappedBoms = boms.map(mapBOMResponse);
 
