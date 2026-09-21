@@ -619,14 +619,6 @@ export default function OperationsTutorial() {
                 <td className="border border-orange-200 px-3 py-2">Production will not continue for this operation chain.</td>
               </tr>
               <tr>
-                <td className="border border-orange-200 px-3 py-2"><Tag color="blue">Inspection Approved</Tag></td>
-                <td className="border border-orange-200 px-3 py-2">Ready for shipping</td>
-                <td className="border border-orange-200 px-3 py-2">No direct change</td>
-                <td className="border border-orange-200 px-3 py-2">No direct change</td>
-                <td className="border border-orange-200 px-3 py-2">Eligible</td>
-                <td className="border border-orange-200 px-3 py-2">Inspection approval completes the production order and unlocks shipping. Sales and customer completion still wait for Delivered.</td>
-              </tr>
-              <tr>
                 <td className="border border-orange-200 px-3 py-2"><Tag color="green">Delivered</Tag></td>
                 <td className="border border-orange-200 px-3 py-2">No direct change</td>
                 <td className="border border-orange-200 px-3 py-2">Completed</td>
@@ -654,8 +646,8 @@ export default function OperationsTutorial() {
         </Title>
         <List
           dataSource={[
-            'Quality Inspection approval completes the Production Order and unlocks shipping eligibility.',
-            'When inspection is approved, the product is considered ready for shipping.',
+            'Quality Inspection approval happens in the Quality Inspection module, not as an Operations status.',
+            'When inspection is approved, the Production Order is completed and the shipment becomes eligible for shipping.',
             'When shipment status becomes Delivered, the linked Sales Order becomes Completed.',
             'A Customer Order becomes Completed only when all linked Sales Orders are Completed.',
             'A Customer Order becomes Cancelled only when all linked Sales Orders are Cancelled.',

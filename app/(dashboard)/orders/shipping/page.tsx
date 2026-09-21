@@ -500,7 +500,7 @@ export default function ShippingPage() {
         icon: <EditOutlined />,
         label: 'Edit Shipment',
         onClick: () => handleEdit(shipment),
-        disabled: shipment.status === 'delivered' || shipment.status === 'in_transit',
+        disabled: shipment.status === 'delivered',
       },
     ];
 

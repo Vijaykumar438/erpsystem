@@ -498,7 +498,8 @@ export default function ShippingScheduleTutorial() {
           dataSource={[
             'A Sales Order appears in Shipping only when linked production has passed inspection approval for shipping.',
             'Inspection approval completes the Production Order and unlocks shipping eligibility. It does not complete the Sales Order or Customer Order.',
-            'When shipment status becomes Delivered, the linked Sales Order becomes Completed.',
+            'In the current UI, shipment editing is available for In Transit shipments so you can change status to Delivered.',
+            'The backend records Delivered and then the linked Sales Order becomes Completed.',
             'A Customer Order becomes Completed only when all linked Sales Orders are Completed.',
             'If multiple Sales Orders belong to one Customer Order, one delivery does not complete the full Customer Order unless every linked Sales Order is completed.',
           ]}
@@ -555,7 +556,8 @@ export default function ShippingScheduleTutorial() {
                     <ul className="list-disc ml-4 mt-1">
                       <li>Dispatched At timestamp is automatically set</li>
                       <li>Shipment is on the way to customer</li>
-                      <li>Cannot be edited or deleted</li>
+                      <li>Can still be edited to change status to Delivered</li>
+                      <li>Cannot be deleted</li>
                     </ul>
                   </div>
                 </div>
@@ -860,8 +862,8 @@ export default function ShippingScheduleTutorial() {
             {
               action: 'Edit Shipment',
               location: 'Actions dropdown',
-              description: 'Edit shipment details. Disabled if status is Delivered or In Transit.',
-              restrictions: 'Cannot edit Delivered or In Transit shipments.',
+              description: 'Edit shipment details. Available for Draft, Planned, and In Transit shipments.',
+              restrictions: 'Cannot edit Delivered shipments from the actions menu.',
             },
             {
               action: 'Dispatch Now',
@@ -1008,8 +1010,8 @@ export default function ShippingScheduleTutorial() {
             },
             {
               issue: 'Cannot Edit Shipment',
-              cause: 'Shipment status is "Delivered" or "In Transit".',
-              solution: `Shipments with status "Delivered" or "In Transit" cannot be edited. Create a new shipping schedule if needed.`,
+              cause: 'Shipment status is "Delivered".',
+              solution: `Shipments with status "Delivered" cannot be edited from the actions menu. Shipments with status "In Transit" can be edited to change status to "Delivered".`,
             },
             {
               issue: 'Cannot Delete Shipment',
@@ -1045,7 +1047,7 @@ export default function ShippingScheduleTutorial() {
             {
               issue: 'Delivered At Not Set Automatically',
               cause: 'Status change might not have triggered the auto-timestamp update.',
-              solution: `Ensure you're changing status to "Delivered" through the edit form. Refresh the page if needed.`,
+              solution: `Ensure you're changing status to "Delivered" through the edit form while the shipment is still editable (for example, when status is "In Transit"). Refresh the page if needed.`,
             },
           ]}
           renderItem={(item: any) => (
