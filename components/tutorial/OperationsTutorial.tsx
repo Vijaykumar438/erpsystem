@@ -573,6 +573,7 @@ export default function OperationsTutorial() {
                 <th className="border border-orange-200 px-3 py-2">Production Order</th>
                 <th className="border border-orange-200 px-3 py-2">Sales Order</th>
                 <th className="border border-orange-200 px-3 py-2">Customer Order</th>
+                <th className="border border-orange-200 px-3 py-2">Shipping</th>
                 <th className="border border-orange-200 px-3 py-2">Meaning</th>
               </tr>
             </thead>
@@ -582,6 +583,7 @@ export default function OperationsTutorial() {
                 <td className="border border-orange-200 px-3 py-2">No forced change</td>
                 <td className="border border-orange-200 px-3 py-2">No forced change</td>
                 <td className="border border-orange-200 px-3 py-2">No forced change</td>
+                <td className="border border-orange-200 px-3 py-2">Not eligible</td>
                 <td className="border border-orange-200 px-3 py-2">Operation is prepared but work has not started.</td>
               </tr>
               <tr>
@@ -589,6 +591,7 @@ export default function OperationsTutorial() {
                 <td className="border border-orange-200 px-3 py-2">In Progress</td>
                 <td className="border border-orange-200 px-3 py-2">In Production</td>
                 <td className="border border-orange-200 px-3 py-2">In Production</td>
+                <td className="border border-orange-200 px-3 py-2">Not eligible</td>
                 <td className="border border-orange-200 px-3 py-2">Live manufacturing has started.</td>
               </tr>
               <tr>
@@ -596,6 +599,7 @@ export default function OperationsTutorial() {
                 <td className="border border-orange-200 px-3 py-2">Scheduled</td>
                 <td className="border border-orange-200 px-3 py-2">In Production</td>
                 <td className="border border-orange-200 px-3 py-2">In Production</td>
+                <td className="border border-orange-200 px-3 py-2">Not eligible</td>
                 <td className="border border-orange-200 px-3 py-2">Production is temporarily stopped but still active.</td>
               </tr>
               <tr>
@@ -603,6 +607,7 @@ export default function OperationsTutorial() {
                 <td className="border border-orange-200 px-3 py-2">Quality Check</td>
                 <td className="border border-orange-200 px-3 py-2">In Production</td>
                 <td className="border border-orange-200 px-3 py-2">In Production</td>
+                <td className="border border-orange-200 px-3 py-2">Not eligible until inspection passes</td>
                 <td className="border border-orange-200 px-3 py-2">Operation work is finished and the order moves to inspection readiness, not direct completion.</td>
               </tr>
               <tr>
@@ -610,7 +615,24 @@ export default function OperationsTutorial() {
                 <td className="border border-orange-200 px-3 py-2">Cancelled</td>
                 <td className="border border-orange-200 px-3 py-2">Cancelled</td>
                 <td className="border border-orange-200 px-3 py-2">Cancelled only if all linked sales orders are cancelled</td>
+                <td className="border border-orange-200 px-3 py-2">Not eligible</td>
                 <td className="border border-orange-200 px-3 py-2">Production will not continue for this operation chain.</td>
+              </tr>
+              <tr>
+                <td className="border border-orange-200 px-3 py-2"><Tag color="blue">Inspection Approved</Tag></td>
+                <td className="border border-orange-200 px-3 py-2">Ready for shipping</td>
+                <td className="border border-orange-200 px-3 py-2">No direct change</td>
+                <td className="border border-orange-200 px-3 py-2">No direct change</td>
+                <td className="border border-orange-200 px-3 py-2">Eligible</td>
+                <td className="border border-orange-200 px-3 py-2">Inspection approval unlocks shipping but does not complete the order.</td>
+              </tr>
+              <tr>
+                <td className="border border-orange-200 px-3 py-2"><Tag color="green">Delivered</Tag></td>
+                <td className="border border-orange-200 px-3 py-2">No direct change</td>
+                <td className="border border-orange-200 px-3 py-2">Completed</td>
+                <td className="border border-orange-200 px-3 py-2">Completed only when all linked sales orders are completed</td>
+                <td className="border border-orange-200 px-3 py-2">Completed</td>
+                <td className="border border-orange-200 px-3 py-2">Shipment reached the customer and commercial completion is updated.</td>
               </tr>
             </tbody>
           </table>
