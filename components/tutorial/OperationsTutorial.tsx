@@ -556,6 +556,97 @@ export default function OperationsTutorial() {
         />
       </Card>
 
+      <Card className="border-2 border-orange-200 bg-orange-50">
+        <Title level={3}>
+          <LinkOutlined className="mr-2 text-orange-500" />
+          Status Relationship Map
+        </Title>
+        <Paragraph>
+          Operation status does not stay isolated. When an operation is updated, the linked Production Order, Sales Order, and Customer Order can also move automatically based on the workflow.
+        </Paragraph>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm bg-white rounded-lg overflow-hidden">
+            <thead>
+              <tr className="bg-orange-100 text-left">
+                <th className="border border-orange-200 px-3 py-2">Operation Status</th>
+                <th className="border border-orange-200 px-3 py-2">Production Order</th>
+                <th className="border border-orange-200 px-3 py-2">Sales Order</th>
+                <th className="border border-orange-200 px-3 py-2">Customer Order</th>
+                <th className="border border-orange-200 px-3 py-2">Meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="border border-orange-200 px-3 py-2"><Tag>Pending</Tag></td>
+                <td className="border border-orange-200 px-3 py-2">No forced change</td>
+                <td className="border border-orange-200 px-3 py-2">No forced change</td>
+                <td className="border border-orange-200 px-3 py-2">No forced change</td>
+                <td className="border border-orange-200 px-3 py-2">Operation is prepared but work has not started.</td>
+              </tr>
+              <tr>
+                <td className="border border-orange-200 px-3 py-2"><Tag color="processing">In Progress</Tag></td>
+                <td className="border border-orange-200 px-3 py-2">In Progress</td>
+                <td className="border border-orange-200 px-3 py-2">In Production</td>
+                <td className="border border-orange-200 px-3 py-2">In Production</td>
+                <td className="border border-orange-200 px-3 py-2">Live manufacturing has started.</td>
+              </tr>
+              <tr>
+                <td className="border border-orange-200 px-3 py-2"><Tag color="warning">Paused</Tag></td>
+                <td className="border border-orange-200 px-3 py-2">Scheduled</td>
+                <td className="border border-orange-200 px-3 py-2">In Production</td>
+                <td className="border border-orange-200 px-3 py-2">In Production</td>
+                <td className="border border-orange-200 px-3 py-2">Production is temporarily stopped but still active.</td>
+              </tr>
+              <tr>
+                <td className="border border-orange-200 px-3 py-2"><Tag color="success">Completed</Tag></td>
+                <td className="border border-orange-200 px-3 py-2">Quality Check</td>
+                <td className="border border-orange-200 px-3 py-2">In Production</td>
+                <td className="border border-orange-200 px-3 py-2">In Production</td>
+                <td className="border border-orange-200 px-3 py-2">Operation work is finished and the order moves to inspection readiness, not direct completion.</td>
+              </tr>
+              <tr>
+                <td className="border border-orange-200 px-3 py-2"><Tag color="error">Cancelled</Tag></td>
+                <td className="border border-orange-200 px-3 py-2">Cancelled</td>
+                <td className="border border-orange-200 px-3 py-2">Cancelled</td>
+                <td className="border border-orange-200 px-3 py-2">Cancelled only if all linked sales orders are cancelled</td>
+                <td className="border border-orange-200 px-3 py-2">Production will not continue for this operation chain.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <Alert
+          message="Important"
+          description="Completed operation does not mean delivered order. Completion of an operation moves production into quality check. Commercial completion happens later after shipping delivery."
+          type="warning"
+          showIcon
+          className="mt-4"
+        />
+      </Card>
+
+      <Card>
+        <Title level={3}>
+          <CheckCircleOutlined className="mr-2 text-blue-500" />
+          Inspection and Shipping Completion Rules
+        </Title>
+        <List
+          dataSource={[
+            'Quality Inspection approval does not complete the order. It only allows shipping to be scheduled.',
+            'When inspection is approved, the product is considered ready for shipping.',
+            'When shipment status becomes Delivered, the linked Sales Order becomes Completed.',
+            'A Customer Order becomes Completed only when all linked Sales Orders are Completed.',
+            'A Customer Order becomes Cancelled only when all linked Sales Orders are Cancelled.',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <ArrowRightOutlined className="text-orange-500 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+      </Card>
+
       {/* Cycle Time Comparison */}
       <Card>
         <Title level={3}>

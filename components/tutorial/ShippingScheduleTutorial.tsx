@@ -206,7 +206,7 @@ export default function ShippingScheduleTutorial() {
           Before You Start - Required Setup
         </Title>
         <Paragraph>
-          Before creating a shipping schedule, you need to have completed or in-production sales orders. Without these, you cannot create shipping schedules.
+          Before creating a shipping schedule, you need a sales order that has approved inspection output for shipping. Without inspection approval, shipping cannot be scheduled.
         </Paragraph>
 
         <List
@@ -214,12 +214,12 @@ export default function ShippingScheduleTutorial() {
           dataSource={[
             {
               step: '1. Complete Sales Order Workflow',
-              description: 'Ensure sales order is completed or in production. Sales orders must go through: Pending → Approved → Released → In Production → Completed',
+              description: 'Ensure the sales order has gone through production and has linked production output ready for inspection and shipping.',
               link: '/orders/sales-orders',
             },
             {
-              step: '2. Quality Inspection (Recommended)',
-              description: 'Complete quality inspection for produced items to ensure only good quality items are shipped',
+              step: '2. Quality Inspection (Required for shipping eligibility)',
+              description: 'Complete quality inspection and approve for shipping. Only approved inspection output can be scheduled for shipping.',
               link: '/quality/inspection',
             },
             {
@@ -229,7 +229,7 @@ export default function ShippingScheduleTutorial() {
             },
             {
               step: '4. Return to Shipping Schedule',
-              description: 'Now you can create a shipping schedule from the completed/in-production sales order',
+              description: 'Now you can create a shipping schedule from the eligible sales order with approved inspection and valid production completion data',
             },
           ]}
           renderItem={(item: any) => (
@@ -288,7 +288,7 @@ export default function ShippingScheduleTutorial() {
             },
             {
               title: 'Select Sales Order',
-              description: 'Choose a completed or in-production sales order from the dropdown. Only these statuses are shown.',
+              description: 'Choose an eligible sales order from the dropdown. Only sales orders with approved inspection output and valid production completion data can be scheduled.',
               status: 'finish',
             },
             {
@@ -356,8 +356,8 @@ export default function ShippingScheduleTutorial() {
           dataSource={[
             {
               field: 'Sales Order Selection',
-              description: 'The completed or in-production sales order this shipment is based on',
-              validation: 'Required, only completed/in_production sales orders shown',
+              description: 'The eligible sales order this shipment is based on',
+              validation: 'Required. Only sales orders with approved inspection output and valid production completion data are shown',
               tip: 'When you select a sales order, Customer Order ID, Product Code, and Quantity are automatically filled',
             },
             {
@@ -489,6 +489,28 @@ export default function ShippingScheduleTutorial() {
         />
       </Card>
 
+      <Card className="border-2 border-blue-200 bg-blue-50">
+        <Title level={3}>
+          <CheckCircleOutlined className="mr-2 text-blue-600" />
+          Shipping Eligibility and Completion Rules
+        </Title>
+        <List
+          dataSource={[
+            'A Sales Order appears in Shipping only when linked production has passed inspection approval for shipping.',
+            'Inspection approval does not complete the Sales Order or Customer Order. It only unlocks shipping eligibility.',
+            'When shipment status becomes Delivered, the linked Sales Order becomes Completed.',
+            'A Customer Order becomes Completed only when all linked Sales Orders are Completed.',
+            'If multiple Sales Orders belong to one Customer Order, one delivery does not complete the full Customer Order unless every linked Sales Order is completed.',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <ArrowRightOutlined className="text-blue-600 mr-2" />
+              {item}
+            </List.Item>
+          )}
+        />
+      </Card>
+
       {/* Status Workflow */}
       <Card>
         <Title level={3}>
@@ -549,6 +571,8 @@ export default function ShippingScheduleTutorial() {
                     <ul className="list-disc ml-4 mt-1">
                       <li>Delivered At timestamp is automatically set</li>
                       <li>Shipment has reached the customer</li>
+                      <li>Linked Sales Order becomes Completed automatically</li>
+                      <li>Linked Customer Order becomes Completed only if all its Sales Orders are now completed</li>
                       <li>Cannot be edited or deleted</li>
                     </ul>
                   </div>
@@ -581,7 +605,8 @@ export default function ShippingScheduleTutorial() {
               <p className="mt-2"><strong>When you change status to "Delivered":</strong></p>
               <ul className="list-disc ml-4 mt-2">
                 <li>Delivered At timestamp is automatically set to current date/time</li>
-                <li>This also happens automatically</li>
+                <li>Linked Sales Order is marked Completed automatically</li>
+                <li>Customer Order is marked Completed only when all linked Sales Orders are completed</li>
               </ul>
             </div>
           }
@@ -977,8 +1002,8 @@ export default function ShippingScheduleTutorial() {
           dataSource={[
             {
               issue: 'Sales Order Dropdown is Empty',
-              cause: 'No sales orders are completed or in_production.',
-              solution: 'Go to Sales Orders page and ensure some sales orders are completed or in production. Only these statuses appear in the dropdown.',
+              cause: 'No sales orders currently meet shipping eligibility rules.',
+              solution: 'Go to Quality Inspection and ensure linked production is approved for shipping. Also confirm the related production order has valid completion output so the sales order is eligible for shipping selection.',
               link: '/orders/sales-orders',
             },
             {

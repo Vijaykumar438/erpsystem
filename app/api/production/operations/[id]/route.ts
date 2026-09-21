@@ -2,7 +2,114 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapOperationResponse } from '@/lib/utils/data-mapper';
+
+function getStatusTimestampFunction(dbType: string) {
+  return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+}
+
+async function syncParentStatuses(db: any, dbType: string, productionOrderId?: string | null) {
+  if (!productionOrderId) {
+    return;
+  }
+
+  const operations: any = await db.query(
+    'SELECT status FROM operations WHERE production_order_id = ?',
+    [productionOrderId]
+  );
+
+  if (!operations || operations.length === 0) {
+    return;
+  }
+
+  const statuses = operations.map((operation: any) => operation.status || 'pending');
+
+  let productionStatus: string | null = null;
+  let salesStatus: string | null = null;
+
+  if (statuses.every((status: string) => status === 'cancelled')) {
+    productionStatus = 'cancelled';
+    salesStatus = 'cancelled';
+  } else if (statuses.some((status: string) => status === 'in_progress')) {
+    productionStatus = 'in_progress';
+    salesStatus = 'in_production';
+  } else if (statuses.every((status: string) => status === 'completed')) {
+    productionStatus = 'quality_check';
+    salesStatus = 'in_production';
+  } else if (statuses.some((status: string) => status === 'paused')) {
+    productionStatus = 'scheduled';
+    salesStatus = 'in_production';
+  }
+
+  if (!productionStatus) {
+    return;
+  }
+
+  const timestampFunction = getStatusTimestampFunction(dbType);
+
+  await db.query(
+    `UPDATE production_orders
+     SET status = ?, last_updated = ${timestampFunction}
+     WHERE production_order_id = ?`,
+    [productionStatus, productionOrderId]
+  );
+
+  const linkedOrders: any = await db.query(
+    'SELECT sales_order_id FROM production_orders WHERE production_order_id = ?',
+    [productionOrderId]
+  );
+
+  const salesOrderId = linkedOrders?.[0]?.sales_order_id;
+  if (!salesOrderId || !salesStatus) {
+    return;
+  }
+
+  await db.query(
+    `UPDATE sales_orders
+     SET status = ?, last_updated = ${timestampFunction}
+     WHERE sales_order_id = ?`,
+    [salesStatus, salesOrderId]
+  );
+
+  const salesOrders: any = await db.query(
+    'SELECT customer_order_id FROM sales_orders WHERE sales_order_id = ?',
+    [salesOrderId]
+  );
+
+  const customerOrderId = salesOrders?.[0]?.customer_order_id;
+  if (!customerOrderId) {
+    return;
+  }
+
+  let customerStatus: string | null = null;
+  if (salesStatus === 'in_production') {
+    customerStatus = 'in_production';
+  } else if (salesStatus === 'cancelled') {
+    const relatedSalesOrders: any = await db.query(
+      'SELECT status FROM sales_orders WHERE customer_order_id = ?',
+      [customerOrderId]
+    );
+    const allCancelled = Array.isArray(relatedSalesOrders)
+      && relatedSalesOrders.length > 0
+      && relatedSalesOrders.every((row: any) => row.status === 'cancelled');
+
+    if (allCancelled) {
+      customerStatus = 'cancelled';
+    }
+  }
+
+  if (!customerStatus) {
+    return;
+  }
+
+  await db.query(
+    `UPDATE customer_orders
+     SET status = ?, last_updated = ${timestampFunction}
+     WHERE customer_order_id = ?`,
+    [customerStatus, customerOrderId]
+  );
+}
 
 export async function GET(
   request: NextRequest,
@@ -113,6 +220,23 @@ export async function PUT(
     }
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
+
+    const current: any = await db.query(
+      'SELECT production_order_id FROM operations WHERE operation_id = ?',
+      [params.id]
+    );
+
+    if (!current || current.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Operation not found' },
+        { status: 404 }
+      );
+    }
+
+    const targetProductionOrderId = body.productionOrderId !== undefined
+      ? (body.productionOrderId || null)
+      : (current[0].production_order_id || null);
 
     // Build dynamic UPDATE query - only update fields that are provided
     const updateFields: string[] = [];
@@ -256,6 +380,8 @@ export async function PUT(
         }
       }
     }
+
+    await syncParentStatuses(db, dbType, targetProductionOrderId);
 
     return NextResponse.json({
       success: true,

@@ -278,10 +278,10 @@ export default function ProductionOrdersTutorial() {
               title: 'Select Sales Order',
               description: (
                 <div>
-                  <Text>Choose a Sales Order from the dropdown. Only approved sales orders are shown.</Text>
+                  <Text>Choose a Sales Order from the dropdown. Only sales orders with remaining quantity available for production can be selected.</Text>
                   <Alert
-                    message="Auto-Fill Feature"
-                    description="When you select a Sales Order, the system automatically fills the Product Code and calculates Planned Quantity (Sales Order quantity + 10% buffer)."
+                    message="Allocation Rule"
+                    description="When you select a Sales Order, the system automatically fills the Product Code and the remaining unallocated quantity. One Sales Order can be split into multiple Production Orders, but the total allocated quantity can never exceed the Sales Order quantity."
                     type="info"
                     showIcon
                     className="mt-2"
@@ -297,7 +297,7 @@ export default function ProductionOrdersTutorial() {
               title: 'Set Production Details',
               description: (
                 <div className="space-y-2">
-                  <Text strong>Planned Quantity:</Text> The quantity to produce (auto-filled with 10% buffer, but editable)
+                  <Text strong>Planned Quantity:</Text> The quantity to produce for this Production Order. It is auto-filled from the remaining Sales Order quantity and cannot exceed what is still available.
                   <br />
                   <Text strong>Production Line:</Text> Production lines are managed centrally from Station Mapping module (not set at order level)
                   <br />
@@ -343,7 +343,7 @@ export default function ProductionOrdersTutorial() {
           dataSource={[
             {
               field: 'Sales Order',
-              description: 'Select an approved sales order. Only approved sales orders appear in the dropdown.',
+              description: 'Select a sales order that still has remaining quantity available for production allocation.',
             },
             {
               field: 'Product',
@@ -351,7 +351,7 @@ export default function ProductionOrdersTutorial() {
             },
             {
               field: 'Planned Quantity',
-              description: 'Total quantity to produce. Auto-calculated as Sales Order quantity + 10% buffer.',
+              description: 'Total quantity to produce in this Production Order. Auto-calculated from the remaining Sales Order quantity and limited so total Production Orders never exceed the Sales Order quantity.',
             },
             {
               field: 'Production Line',
@@ -404,6 +404,31 @@ export default function ProductionOrdersTutorial() {
               <div>
                 <Text strong className="text-gray-600">{item.field}:</Text> {item.description}
               </div>
+            </List.Item>
+          )}
+        />
+      </Card>
+
+      <Card className="border-2 border-emerald-200 bg-emerald-50">
+        <Title level={3}>
+          <LinkOutlined className="mr-2 text-emerald-600" />
+          Split Production Rule
+        </Title>
+        <Paragraph>
+          A single Sales Order can be split into multiple Production Orders when you want to manufacture in batches or across different schedules.
+        </Paragraph>
+        <List
+          dataSource={[
+            'You can create more than one Production Order from the same Sales Order.',
+            'The system tracks already allocated quantity from existing Production Orders.',
+            'Only the remaining Sales Order quantity is available for the next Production Order.',
+            'If the remaining quantity becomes zero, that Sales Order is disabled in the Production Order dropdown.',
+            'Cancelled Production Orders free their quantity again because cancelled orders do not count toward active allocation.',
+          ]}
+          renderItem={(item) => (
+            <List.Item>
+              <ArrowRightOutlined className="text-emerald-600 mr-2" />
+              {item}
             </List.Item>
           )}
         />
@@ -755,7 +780,7 @@ export default function ProductionOrdersTutorial() {
           dataSource={[
             {
               issue: 'No Sales Orders in dropdown',
-              solution: 'Ensure you have approved Sales Orders. Only approved sales orders appear in the dropdown.',
+              solution: 'Ensure you have eligible Sales Orders with remaining unallocated quantity. If a Sales Order is fully allocated to existing Production Orders, it will be disabled or unavailable for new allocation.',
             },
             {
               issue: 'Cannot start production (status change blocked)',

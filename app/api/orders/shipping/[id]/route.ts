@@ -2,7 +2,54 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
+import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapShippingScheduleResponse } from '@/lib/utils/data-mapper';
+
+async function syncDeliveredOrderStatuses(db: any, dbType: string, shippingId: string) {
+  const shippingRows: any = await db.query(
+    'SELECT sales_order_id, customer_order_id FROM shipping_schedules WHERE shipping_id = ?',
+    [shippingId]
+  );
+
+  if (!shippingRows || shippingRows.length === 0) {
+    return;
+  }
+
+  const salesOrderId = shippingRows[0].sales_order_id;
+  const customerOrderId = shippingRows[0].customer_order_id;
+  const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+
+  if (salesOrderId) {
+    await db.query(
+      `UPDATE sales_orders
+       SET status = ?, last_updated = ${timestampFunction}
+       WHERE sales_order_id = ?`,
+      ['completed', salesOrderId]
+    );
+  }
+
+  if (!customerOrderId) {
+    return;
+  }
+
+  const relatedSalesOrders: any = await db.query(
+    'SELECT status FROM sales_orders WHERE customer_order_id = ?',
+    [customerOrderId]
+  );
+
+  const allCompleted = Array.isArray(relatedSalesOrders)
+    && relatedSalesOrders.length > 0
+    && relatedSalesOrders.every((row: any) => row.status === 'completed');
+
+  if (allCompleted) {
+    await db.query(
+      `UPDATE customer_orders
+       SET status = ?, last_updated = ${timestampFunction}
+       WHERE customer_order_id = ?`,
+      ['completed', customerOrderId]
+    );
+  }
+}
 
 export async function GET(
   request: NextRequest,
@@ -92,6 +139,7 @@ export async function PUT(
     }
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
 
     // Get current shipment to check status change
     const current: any = await db.query(
@@ -176,6 +224,10 @@ export async function PUT(
         { success: false, message: 'Shipment not found' },
         { status: 404 }
       );
+    }
+
+    if (newStatus === 'delivered' && currentStatus !== 'delivered') {
+      await syncDeliveredOrderStatuses(db, dbType, params.id);
     }
 
     return NextResponse.json({

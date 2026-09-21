@@ -261,6 +261,7 @@ export default function SalesOrdersPage() {
     const colors: Record<string, string> = {
       pending: 'default',
       approved: 'success',
+      released: 'blue',
       in_production: 'processing',
       completed: 'success',
       cancelled: 'error',
@@ -408,6 +409,7 @@ export default function SalesOrdersPage() {
       filters: [
         { text: 'Pending', value: 'pending' },
         { text: 'Approved', value: 'approved' },
+        { text: 'Released', value: 'released' },
         { text: 'In Production', value: 'in_production' },
         { text: 'Completed', value: 'completed' },
         { text: 'Cancelled', value: 'cancelled' },
