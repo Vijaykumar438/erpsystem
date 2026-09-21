@@ -127,7 +127,9 @@ export async function PUT(
 
     // Get current order to check status change
     const current: any = await db.query(
-      'SELECT status, product_code, quantity, due_date FROM sales_orders WHERE sales_order_id = ?',
+      `SELECT sales_order_id, customer_order_id, status, product_code, quantity, due_date
+       FROM sales_orders
+       WHERE sales_order_id = ?`,
       [params.id]
     );
 
