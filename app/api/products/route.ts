@@ -9,7 +9,8 @@ import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/
 async function fetchBomRows(db: any, config: any) {
   try {
     return await db.query(
-      `SELECT product_code, product_description, is_active, created_at
+      `SELECT product_code, product_description, material_code, quantity_per_unit,
+              effective_date, expiry_date, is_active, created_at
        FROM bom
        ORDER BY created_at DESC`
     );
@@ -18,9 +19,29 @@ async function fetchBomRows(db: any, config: any) {
     if (message.includes('invalid object name') || message.includes('does not exist')) {
       await initTenantDatabase(config);
       return await db.query(
-        `SELECT product_code, product_description, is_active, created_at
+        `SELECT product_code, product_description, material_code, quantity_per_unit,
+                effective_date, expiry_date, is_active, created_at
          FROM bom
          ORDER BY created_at DESC`
+      );
+    }
+    throw error;
+  }
+}
+
+async function fetchInventoryCosts(db: any, config: any) {
+  try {
+    return await db.query(
+      `SELECT material_code, cost_per_unit
+       FROM inventory`
+    );
+  } catch (error: any) {
+    const message = (error?.message || '').toLowerCase();
+    if (message.includes('invalid object name') || message.includes('does not exist')) {
+      await initTenantDatabase(config);
+      return await db.query(
+        `SELECT material_code, cost_per_unit
+         FROM inventory`
       );
     }
     throw error;
@@ -58,8 +79,30 @@ export async function GET(request: NextRequest) {
     const dbType = detectDatabaseType(config.dbPort);
 
     const bomRows: any = await fetchBomRows(db, config);
+    const inventoryRows: any = await fetchInventoryCosts(db, config);
+    const inventoryCostMap = new Map<string, number>();
+
+    for (const row of inventoryRows) {
+      const materialCode = row.material_code;
+      if (!materialCode) continue;
+      inventoryCostMap.set(materialCode, row.cost_per_unit ? parseFloat(row.cost_per_unit) : 0);
+    }
 
     const productMap = new Map<string, any>();
+    const today = new Date().toISOString().slice(0, 10);
+
+    const normalizeDate = (value: any): string | null => {
+      if (!value) return null;
+      if (value instanceof Date) {
+        return value.toISOString().slice(0, 10);
+      }
+      if (typeof value === 'string') {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+        if (/^\d{4}-\d{2}-\d{2}T/.test(value)) return value.slice(0, 10);
+      }
+      const parsed = new Date(value);
+      return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+    };
 
     for (const row of bomRows) {
       const productCode = row.product_code;
@@ -68,13 +111,19 @@ export async function GET(request: NextRequest) {
       const existing = productMap.get(productCode);
       const productDescription = row.product_description || productCode;
       const isActive = row.is_active === 1 || row.is_active === true;
+      const effectiveDate = normalizeDate(row.effective_date);
+      const expiryDate = normalizeDate(row.expiry_date);
+      const isCurrentlyEffective = (!effectiveDate || effectiveDate <= today)
+        && (!expiryDate || expiryDate >= today);
+      const shouldCountForPrice = isActive && isCurrentlyEffective;
+      const componentCost = (inventoryCostMap.get(row.material_code) || 0) * (row.quantity_per_unit ? parseFloat(row.quantity_per_unit) : 0);
 
       if (!existing) {
         productMap.set(productCode, {
           product_code: productCode,
           product_name: productDescription,
           description: productDescription,
-          standard_price: null,
+          standard_price: shouldCountForPrice ? componentCost : 0,
           status: isActive ? 'active' : 'inactive',
           created_at: row.created_at,
           last_updated: row.created_at,
@@ -82,6 +131,9 @@ export async function GET(request: NextRequest) {
         continue;
       }
 
+      if (shouldCountForPrice) {
+        existing.standard_price += componentCost;
+      }
       existing.status = existing.status === 'active' || isActive ? 'active' : 'inactive';
       if (!existing.product_name && productDescription) {
         existing.product_name = productDescription;
@@ -92,6 +144,12 @@ export async function GET(request: NextRequest) {
       }
       if (!existing.last_updated || new Date(row.created_at).getTime() > new Date(existing.last_updated).getTime()) {
         existing.last_updated = row.created_at;
+      }
+    }
+
+    for (const product of productMap.values()) {
+      if (typeof product.standard_price === 'number') {
+        product.standard_price = Number(product.standard_price.toFixed(2));
       }
     }
 

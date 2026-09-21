@@ -166,13 +166,16 @@ export default function CustomerOrdersPage() {
 
     setLoading(true);
     try {
+      const unitPrice = typeof values.price === 'number' ? values.price : 0;
+      const quantity = typeof values.quantity === 'number' ? values.quantity : 0;
+      const calculatedTotal = Number((unitPrice * quantity).toFixed(2));
 
       const orderData = {
         ...values,
         tenantId,
         orderDate: values.orderDate.toISOString(),
         deliveryDate: values.deliveryDate.toISOString(),
-        total: parseFloat(values.total),
+        total: calculatedTotal,
         tax: 0,
         createdBy: session?.user?.email,
       };
