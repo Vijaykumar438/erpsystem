@@ -36,11 +36,49 @@ export async function GET(request: NextRequest) {
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
 
-    const products: any = await db.query(
-      'SELECT * FROM products ORDER BY created_at DESC'
+    const bomRows: any = await db.query(
+      `SELECT product_code, product_description, is_active, created_at
+       FROM bom
+       ORDER BY created_at DESC`
     );
 
-    const mappedProducts = products.map((item: any) => mapProductResponse(item));
+    const productMap = new Map<string, any>();
+
+    for (const row of bomRows) {
+      const productCode = row.product_code;
+      if (!productCode) continue;
+
+      const existing = productMap.get(productCode);
+      const productDescription = row.product_description || productCode;
+      const isActive = row.is_active === 1 || row.is_active === true;
+
+      if (!existing) {
+        productMap.set(productCode, {
+          product_code: productCode,
+          product_name: productDescription,
+          description: productDescription,
+          standard_price: null,
+          status: isActive ? 'active' : 'inactive',
+          created_at: row.created_at,
+          last_updated: row.created_at,
+        });
+        continue;
+      }
+
+      existing.status = existing.status === 'active' || isActive ? 'active' : 'inactive';
+      if (!existing.product_name && productDescription) {
+        existing.product_name = productDescription;
+        existing.description = productDescription;
+      }
+      if (!existing.created_at || new Date(row.created_at).getTime() < new Date(existing.created_at).getTime()) {
+        existing.created_at = row.created_at;
+      }
+      if (!existing.last_updated || new Date(row.created_at).getTime() > new Date(existing.last_updated).getTime()) {
+        existing.last_updated = row.created_at;
+      }
+    }
+
+    const mappedProducts = Array.from(productMap.values()).map((item: any) => mapProductResponse(item));
 
     return NextResponse.json({
       success: true,
