@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse, requireRole } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
+import { getTenantDb } from '@/lib/db/tenant-db';
 import { mapProductResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
@@ -153,18 +154,7 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  // Products table removed - products are managed through BOM
-  return NextResponse.json(
-    {
-      success: false,
-      message: 'Products table has been removed. Products are now managed through BOM (Bill of Materials).',
-    },
-    { status: 410 } // 410 Gone - resource no longer available
-  );
-  
-  /* Original DELETE implementation removed
-  // Legacy code - would have used MS SQL Server via getTenantDb abstraction
-  let connection;
+  let db;
   try {
     const user = authenticate(request);
     if (!user) {
@@ -183,6 +173,10 @@ export async function DELETE(
       return forbiddenResponse('Cannot access another tenant\'s data');
     }
 
+    if (!requireRole(user, ['tenant_admin', 'super_admin'])) {
+      return forbiddenResponse('Only tenant admins can delete products');
+    }
+
     if (!process.env.POSTGRES_URL) {
       return NextResponse.json({
         success: false,
@@ -191,32 +185,36 @@ export async function DELETE(
     }
 
     const config = await getTenantDbConfig(tenantId);
-    const db = await getTenantDb(config); // MS SQL Server connection
-      host: config.dbHost,
-      port: config.dbPort,
-      user: config.dbUsername,
-      password: config.dbPassword,
-      database: config.dbName,
-      connectTimeout: 30000,
-    });
+    db = await getTenantDb(config);
 
-    // Get current product for audit log
-    const [current]: any = await connection.execute(
-      'SELECT * FROM products WHERE product_code = ?',
+    const existingBoms: any = await db.query(
+      'SELECT * FROM bom WHERE product_code = ?',
       [params.id]
     );
 
-    if (current.length === 0) {
+    if (!existingBoms || existingBoms.length === 0) {
       return NextResponse.json(
         { success: false, message: 'Product not found' },
         { status: 404 }
       );
     }
 
-    const [result]: any = await connection.execute(
-      'DELETE FROM products WHERE product_code = ?',
+    await db.query(
+      'DELETE FROM bom WHERE product_code = ?',
       [params.id]
     );
+
+    const remaining: any = await db.query(
+      'SELECT bom_id FROM bom WHERE product_code = ?',
+      [params.id]
+    );
+
+    if (remaining && remaining.length > 0) {
+      return NextResponse.json(
+        { success: false, message: 'Product could not be deleted' },
+        { status: 500 }
+      );
+    }
 
     // Log audit event
     await logAuditEvent({
@@ -225,7 +223,7 @@ export async function DELETE(
       action: 'DELETE',
       entityType: 'Product',
       entityId: params.id,
-      oldValue: serializeForAudit(current[0]),
+      oldValue: serializeForAudit(existingBoms),
       ipAddress: getIpAddress(request),
       userAgent: getUserAgent(request),
     });
@@ -240,9 +238,6 @@ export async function DELETE(
       { success: false, message: error.message || 'Failed to delete product' },
       { status: 500 }
     );
-  } finally {
-    if (connection) await connection.end();
   }
-  */
 }
 

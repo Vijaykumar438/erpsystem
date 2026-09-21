@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Tabs, Card, DatePicker, Checkbox, notification } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Tabs, Card, DatePicker, Checkbox, notification, Popconfirm } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   PlusOutlined,
@@ -304,6 +304,32 @@ export default function ProductMasterPage() {
     }
   };
 
+  const handleDeleteProduct = async (productCode: string) => {
+    try {
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        return;
+      }
+
+      const response = await api.delete(`/api/products/${productCode}?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        message.success('Product deleted');
+        if (selectedProduct === productCode) {
+          setSelectedProduct(null);
+          setBomModalOpen(false);
+          bomForm.resetFields();
+        }
+        await fetchBOMs();
+        await fetchProducts();
+      } else {
+        message.error(data.message || 'Failed to delete product');
+      }
+    } catch (error) {
+      message.error('Failed to delete product');
+    }
+  };
+
   const getProductBOMs = (productCode: string) => {
     return boms.filter(bom => bom.productCode === productCode);
   };
@@ -361,13 +387,25 @@ export default function ProductMasterPage() {
       key: 'actions',
       width: 120,
       render: (_, record) => (
-        <Button
-          size="small"
-          icon={<AppstoreAddOutlined />}
-          onClick={() => handleManageBOM(record.productCode)}
-        >
-          BOM
-        </Button>
+        <Space>
+          <Button
+            size="small"
+            icon={<AppstoreAddOutlined />}
+            onClick={() => handleManageBOM(record.productCode)}
+          >
+            BOM
+          </Button>
+          <Popconfirm
+            title="Delete Product"
+            description={`Delete product ${record.productCode} and all its BOM rows?`}
+            okText="Delete"
+            okButtonProps={{ danger: true }}
+            cancelText="Cancel"
+            onConfirm={() => handleDeleteProduct(record.productCode)}
+          >
+            <Button size="small" danger icon={<DeleteOutlined />} />
+          </Popconfirm>
+        </Space>
       ),
     },
   ];
