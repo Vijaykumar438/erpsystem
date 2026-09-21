@@ -304,6 +304,30 @@ export default function ProductMasterPage() {
     }
   };
 
+  const handleToggleBOMStatus = async (bomId: number, isActive: boolean) => {
+    try {
+      if (!tenantId) {
+        message.error('Please select a tenant');
+        return;
+      }
+
+      const response = await api.put(`/api/bom/${bomId}?tenantId=${tenantId}`, {
+        isActive: !isActive,
+      });
+      const data = await response.json();
+
+      if (data.success) {
+        message.success(data.message || `BOM item ${!isActive ? 'activated' : 'deactivated'}`);
+        fetchBOMs();
+        fetchProducts();
+      } else {
+        message.error(data.message || 'Failed to update BOM item status');
+      }
+    } catch (error) {
+      message.error('Failed to update BOM item status');
+    }
+  };
+
   const getProductBOMs = (productCode: string) => {
     return boms.filter(bom => bom.productCode === productCode);
   };
@@ -418,12 +442,21 @@ export default function ProductMasterPage() {
       title: 'Actions',
       key: 'actions',
       render: (_, record) => (
-        <Button
-          size="small"
-          danger
-          icon={<DeleteOutlined />}
-          onClick={() => handleDeleteBOMItem(record.bomId)}
-        />
+        <Space>
+          <Button
+            size="small"
+            type={record.isActive ? 'default' : 'primary'}
+            onClick={() => handleToggleBOMStatus(record.bomId, !!record.isActive)}
+          >
+            {record.isActive ? 'Deactivate' : 'Activate'}
+          </Button>
+          <Button
+            size="small"
+            danger
+            icon={<DeleteOutlined />}
+            onClick={() => handleDeleteBOMItem(record.bomId)}
+          />
+        </Space>
       ),
     },
   ];
