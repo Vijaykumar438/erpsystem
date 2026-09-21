@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Tabs, Card, DatePicker, Checkbox, notification, Popconfirm } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Tabs, Card, DatePicker, notification, Popconfirm } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   PlusOutlined,
@@ -147,7 +147,6 @@ export default function ProductMasterPage() {
         recipeId: values.recipeId || null,
         effectiveDate: values.effectiveDate ? values.effectiveDate.format('YYYY-MM-DD') : null,
         expiryDate: values.expiryDate ? values.expiryDate.format('YYYY-MM-DD') : null,
-        isActive: values.isActive !== undefined ? values.isActive : true,
         createdBy: session?.user?.email,
       };
 
@@ -173,7 +172,6 @@ export default function ProductMasterPage() {
             recipeId: undefined,
             effectiveDate: undefined,
             expiryDate: undefined,
-            isActive: true,
           });
           // Then set selectedProduct (this will trigger re-render and hide productCode field)
           setSelectedProduct(productCode);
@@ -186,7 +184,6 @@ export default function ProductMasterPage() {
             recipeId: undefined,
             effectiveDate: undefined,
             expiryDate: undefined,
-            isActive: true,
           });
         }
       } else {
@@ -443,16 +440,6 @@ export default function ProductMasterPage() {
       render: (date) => date ? dayjs(date).format('MMM DD, YYYY') : '-',
     },
     {
-      title: 'Active',
-      dataIndex: 'isActive',
-      key: 'isActive',
-      render: (active) => (
-        <Tag color={active ? 'green' : 'red'}>
-          {active ? 'ACTIVE' : 'INACTIVE'}
-        </Tag>
-      ),
-    },
-    {
       title: 'Actions',
       key: 'actions',
       render: (_, record) => (
@@ -645,14 +632,6 @@ export default function ProductMasterPage() {
                 <DatePicker className="w-full" placeholder="End date (optional)" />
               </Form.Item>
             </Space>
-
-            <Form.Item
-              name="isActive"
-              valuePropName="checked"
-              initialValue={true}
-            >
-              <Checkbox>Active Recipe</Checkbox>
-            </Form.Item>
 
             <Form.Item className="mb-0">
               <Button 
