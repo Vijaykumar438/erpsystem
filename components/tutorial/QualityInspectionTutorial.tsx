@@ -127,7 +127,7 @@ export default function QualityInspectionTutorial() {
 
         <Alert
           message="Step 5 of 6: Quality Inspection"
-          description={`Quality Inspection ensures products meet standards before shipping. Inspect items, record defects, and approve or reject batches. Only approved items can proceed to shipping.`}
+          description={`Quality Inspection ensures products meet standards before shipping. Inspect items, record defects, and approve or reject batches. Approving the inspection completes the Production Order and makes the shipment eligible for shipping.`}
           type="info"
           showIcon
           className="mt-4"
@@ -141,7 +141,7 @@ export default function QualityInspectionTutorial() {
           {`What's Next After Quality Inspection?`}
         </Title>
         <Paragraph>
-          After inspecting and approving items, here are your next steps:
+          After inspecting and approving items, the Production Order is completed and the shipment becomes eligible for shipping. Delivery still completes the Sales Order and Customer Order.
         </Paragraph>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">

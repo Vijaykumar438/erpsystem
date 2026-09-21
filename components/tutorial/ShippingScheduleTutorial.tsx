@@ -497,7 +497,7 @@ export default function ShippingScheduleTutorial() {
         <List
           dataSource={[
             'A Sales Order appears in Shipping only when linked production has passed inspection approval for shipping.',
-            'Inspection approval does not complete the Sales Order or Customer Order. It only unlocks shipping eligibility.',
+            'Inspection approval completes the Production Order and unlocks shipping eligibility. It does not complete the Sales Order or Customer Order.',
             'When shipment status becomes Delivered, the linked Sales Order becomes Completed.',
             'A Customer Order becomes Completed only when all linked Sales Orders are Completed.',
             'If multiple Sales Orders belong to one Customer Order, one delivery does not complete the full Customer Order unless every linked Sales Order is completed.',

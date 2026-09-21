@@ -6,6 +6,42 @@ import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapQualityInspectionResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
+function getStatusTimestampFunction(dbType: string) {
+  return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+}
+
+async function completeProductionOrderIfApproved(
+  db: any,
+  dbType: string,
+  productionOrderId: string | null,
+  inspectionResult: string | null,
+  approvedForShipping: boolean,
+  disposition: string | null
+) {
+  if (!productionOrderId) {
+    return;
+  }
+
+  const inspectionAccepted =
+    approvedForShipping ||
+    inspectionResult === 'pass' ||
+    disposition === 'accept' ||
+    disposition === 'conditional_accept';
+
+  if (!inspectionAccepted) {
+    return;
+  }
+
+  const timestampFunction = getStatusTimestampFunction(dbType);
+
+  await db.query(
+    `UPDATE production_orders
+     SET status = ?, last_updated = ${timestampFunction}
+     WHERE production_order_id = ?`,
+    ['completed', productionOrderId]
+  );
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -229,6 +265,15 @@ export async function POST(request: NextRequest) {
       );
 
       const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+
+    await completeProductionOrderIfApproved(
+      db,
+      dbType,
+      productionOrderId,
+      inspectionResult,
+      approvedForShipping,
+      disposition
+    );
 
       if (existingBottle && existingBottle.length > 0) {
         // Update existing bottle record

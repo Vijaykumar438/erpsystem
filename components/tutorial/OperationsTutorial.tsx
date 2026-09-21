@@ -624,7 +624,7 @@ export default function OperationsTutorial() {
                 <td className="border border-orange-200 px-3 py-2">No direct change</td>
                 <td className="border border-orange-200 px-3 py-2">No direct change</td>
                 <td className="border border-orange-200 px-3 py-2">Eligible</td>
-                <td className="border border-orange-200 px-3 py-2">Inspection approval unlocks shipping but does not complete the order.</td>
+                <td className="border border-orange-200 px-3 py-2">Inspection approval completes the production order and unlocks shipping. Sales and customer completion still wait for Delivered.</td>
               </tr>
               <tr>
                 <td className="border border-orange-200 px-3 py-2"><Tag color="green">Delivered</Tag></td>
@@ -654,7 +654,7 @@ export default function OperationsTutorial() {
         </Title>
         <List
           dataSource={[
-            'Quality Inspection approval does not complete the order. It only allows shipping to be scheduled.',
+            'Quality Inspection approval completes the Production Order and unlocks shipping eligibility.',
             'When inspection is approved, the product is considered ready for shipping.',
             'When shipment status becomes Delivered, the linked Sales Order becomes Completed.',
             'A Customer Order becomes Completed only when all linked Sales Orders are Completed.',

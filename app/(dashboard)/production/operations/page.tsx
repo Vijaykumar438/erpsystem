@@ -19,7 +19,7 @@ import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import OperationsTutorial from '@/components/tutorial/OperationsTutorial';
 import { SHIFT_OPTIONS } from '@/lib/utils/shifts';
-import { decimalMinutesToMMSS, mmssToDecimalMinutes } from '@/lib/utils/time-format';
+import { decimalMinutesToMMSS, isValidMMSS, mmssToDecimalMinutes } from '@/lib/utils/time-format';
 
 const { TextArea } = Input;
 
@@ -32,6 +32,50 @@ export default function OperationsPage() {
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
+  const startTime = Form.useWatch('startTime', form);
+  const endTime = Form.useWatch('endTime', form);
+  const plannedCycleTimeValue = Form.useWatch('plannedCycleTime', form);
+  const actualCycleTimeValue = Form.useWatch('actualCycleTime', form);
+
+  const calculatePlannedCycleTime = (start?: dayjs.Dayjs | null, end?: dayjs.Dayjs | null) => {
+    if (!start || !end || !start.isValid() || !end.isValid()) {
+      return undefined;
+    }
+
+    const durationMinutes = end.diff(start, 'second') / 60;
+    if (durationMinutes < 0) {
+      return undefined;
+    }
+
+    return decimalMinutesToMMSS(durationMinutes);
+  };
+
+  useEffect(() => {
+    const plannedCycleTime = calculatePlannedCycleTime(startTime, endTime);
+    if (plannedCycleTime !== form.getFieldValue('plannedCycleTime')) {
+      form.setFieldValue('plannedCycleTime', plannedCycleTime);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startTime, endTime]);
+
+  useEffect(() => {
+    const plannedMinutes = mmssToDecimalMinutes(plannedCycleTimeValue);
+    const actualMinutes = mmssToDecimalMinutes(actualCycleTimeValue);
+
+    if (plannedMinutes === null || actualMinutes === null) {
+      if (form.getFieldValue('downtimeMinutes') !== undefined) {
+        form.setFieldValue('downtimeMinutes', undefined);
+      }
+      return;
+    }
+
+    const downtimeMinutes = Math.max(0, actualMinutes - plannedMinutes);
+    const downtimeFormatted = decimalMinutesToMMSS(downtimeMinutes);
+    if (form.getFieldValue('downtimeMinutes') !== downtimeFormatted) {
+      form.setFieldValue('downtimeMinutes', downtimeFormatted);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plannedCycleTimeValue, actualCycleTimeValue]);
 
   useEffect(() => {
     // Don't fetch data if tutorial mode is enabled
@@ -144,6 +188,9 @@ export default function OperationsPage() {
       const actualCycleTime = typeof values.actualCycleTime === 'string'
         ? mmssToDecimalMinutes(values.actualCycleTime)
         : values.actualCycleTime;
+      const downtimeMinutes = typeof values.downtimeMinutes === 'string'
+        ? mmssToDecimalMinutes(values.downtimeMinutes)
+        : values.downtimeMinutes;
 
       const operationData = {
         ...values,
@@ -152,6 +199,7 @@ export default function OperationsPage() {
         endTime: values.endTime ? values.endTime.toISOString() : null,
         plannedCycleTime,
         actualCycleTime,
+        downtimeMinutes,
       };
 
       const url = editingOperation
@@ -659,6 +707,7 @@ export default function OperationsPage() {
               name="startTime"
               label="Start Time"
               className="flex-1"
+              rules={[{ required: true, message: 'Start time is required' }]}
             >
               <DatePicker showTime className="w-full" placeholder="Select start time" />
             </Form.Item>
@@ -667,6 +716,24 @@ export default function OperationsPage() {
               name="endTime"
               label="End Time"
               className="flex-1"
+              dependencies={["startTime"]}
+              rules={[
+                { required: true, message: 'End time is required' },
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    const start = getFieldValue('startTime');
+                    if (!start || !value) {
+                      return Promise.resolve();
+                    }
+
+                    if (value.isSame(start) || value.isAfter(start)) {
+                      return Promise.resolve();
+                    }
+
+                    return Promise.reject(new Error('End time must be after start time'));
+                  },
+                }),
+              ]}
             >
               <DatePicker showTime className="w-full" placeholder="Select end time" />
             </Form.Item>
@@ -675,25 +742,41 @@ export default function OperationsPage() {
           <Space className="w-full" size="large">
             <Form.Item
               name="plannedCycleTime"
-              label="Planned Cycle Time (mm:ss)"
+              label="Planned Cycle Time (MM:SS)"
               className="flex-1"
-              tooltip="Enter time in minutes:seconds format, e.g., 1:30 for 1 minute 30 seconds"
+              tooltip="Automatically calculated from start and end time"
             >
               <Input 
                 className="w-full" 
-                placeholder="e.g., 1:30 (1 min 30 sec)" 
+                placeholder="MM:SS"
+                readOnly
               />
             </Form.Item>
 
             <Form.Item
               name="actualCycleTime"
-              label="Actual Cycle Time (mm:ss)"
+              label="Actual Cycle Time (MM:SS)"
               className="flex-1"
               tooltip="Enter time in minutes:seconds format, e.g., 1:30 for 1 minute 30 seconds"
+              rules={[
+                {
+                  validator: (_, value) => {
+                    if (!value) {
+                      return Promise.resolve();
+                    }
+
+                    if (isValidMMSS(value)) {
+                      return Promise.resolve();
+                    }
+
+                    return Promise.reject(new Error('Use MM:SS format, such as 01:30'));
+                  },
+                },
+              ]}
             >
               <Input 
                 className="w-full" 
-                placeholder="e.g., 1:30 (1 min 30 sec)" 
+                placeholder="MM:SS"
               />
             </Form.Item>
           </Space>
@@ -701,10 +784,11 @@ export default function OperationsPage() {
           <Space className="w-full" size="large">
             <Form.Item
               name="downtimeMinutes"
-              label="Downtime (minutes)"
+              label="Downtime (MM:SS)"
               className="flex-1"
+              tooltip="Automatically calculated from actual cycle time minus planned cycle time"
             >
-              <InputNumber className="w-full" min={0} placeholder="Downtime duration" />
+            <Input className="w-full" placeholder="MM:SS" readOnly />
             </Form.Item>
 
             <Form.Item
