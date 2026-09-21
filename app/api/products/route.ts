@@ -147,11 +147,11 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    for (const product of productMap.values()) {
+    Array.from(productMap.values()).forEach((product: any) => {
       if (typeof product.standard_price === 'number') {
         product.standard_price = Number(product.standard_price.toFixed(2));
       }
-    }
+    });
 
     const mappedProducts = Array.from(productMap.values()).map((item: any) => mapProductResponse(item));
 
