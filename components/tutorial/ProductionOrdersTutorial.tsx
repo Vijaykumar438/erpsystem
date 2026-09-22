@@ -478,7 +478,7 @@ export default function ProductionOrdersTutorial() {
               children: (
                 <div>
                   <Tag color="warning">QUALITY CHECK</Tag>
-                  <Text className="ml-2">Production completed, awaiting quality inspection. Use "Complete Production" to review quality inspection summary and mark as completed.</Text>
+                  <Text className="ml-2">Production completed, awaiting quality inspection. Accepting or conditionally accepting the quality inspection marks the order as completed automatically.</Text>
                 </div>
               ),
             },
@@ -656,11 +656,6 @@ export default function ProductionOrdersTutorial() {
               icon: <CheckOutlined className="text-blue-500" />,
             },
             {
-              action: 'Complete Production',
-              description: 'Mark production as completed. Only available for Quality Check status. Shows quality inspection summary with pass/fail rates, disposition, and defect breakdown before completion.',
-              icon: <CheckCircleOutlined className="text-green-500" />,
-            },
-            {
               action: 'Cancel Order',
               description: 'Cancel the production order. Available for Draft, Scheduled, or In Progress status. Cannot be undone.',
               icon: <CloseCircleOutlined className="text-red-500" />,
@@ -759,9 +754,9 @@ export default function ProductionOrdersTutorial() {
               color: 'green',
               children: (
                 <div>
-                  <Text strong>Complete Production</Text>
+                  <Text strong>Quality Acceptance Completes Production</Text>
                   <br />
-                  <Text type="secondary">Use "Complete Production" action after quality passes. Review quality inspection summary (pass rates, disposition, defects) before confirming. Status changes to COMPLETED. Items are ready for shipping.</Text>
+                  <Text type="secondary">When a quality inspection is accepted or conditionally accepted, the production order automatically changes to COMPLETED. Items are then ready for shipping.</Text>
                 </div>
               ),
             },
@@ -792,11 +787,11 @@ export default function ProductionOrdersTutorial() {
             },
             {
               issue: 'How to complete production?',
-              solution: 'After quality inspection passes (status: Quality Check), use the "Complete Production" action from the three dots menu. A modal will show quality inspection summary with pass/fail rates, disposition, and defect breakdown. Review the data and confirm to change status to Completed.',
+              solution: 'Move the production order to Quality Check, then create a quality inspection. If the inspection is accepted or conditionally accepted, the production order changes to Completed automatically.',
             },
             {
               issue: 'What if no quality inspections exist?',
-              solution: 'The completion modal will show a warning if no inspections are found. You can still complete production, but it\'s recommended to create quality inspections first from the Quality → Quality Inspection page for proper traceability.',
+              solution: 'The production order remains in Quality Check until a quality inspection is recorded. Create the inspection from the Quality → Quality Inspection page for proper traceability and automatic completion.',
             },
             {
               issue: 'How to cancel a production order?',

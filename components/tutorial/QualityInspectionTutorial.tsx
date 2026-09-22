@@ -141,7 +141,7 @@ export default function QualityInspectionTutorial() {
           {`What's Next After Quality Inspection?`}
         </Title>
         <Paragraph>
-          After inspecting and approving items, the Production Order is completed and the shipment becomes eligible for shipping. Delivery still completes the Sales Order and Customer Order.
+          After inspecting items, an Accept or Conditional Accept decision completes the Production Order automatically and makes the shipment eligible for shipping. Delivery still completes the Sales Order and Customer Order.
         </Paragraph>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
@@ -892,9 +892,9 @@ export default function QualityInspectionTutorial() {
               color: 'green',
               children: (
                 <div>
-                  <Text strong>Items Approved for Shipping</Text>
+                  <Text strong>Accepted Inspection Completes Production</Text>
                   <br />
-                  <Text type="secondary">If Approved for Shipping is checked, items are ready for shipping schedule.</Text>
+                  <Text type="secondary">If the inspection is accepted, conditionally accepted, or approved for shipping, the production order is marked completed and the items are ready for shipping schedule.</Text>
                 </div>
               ),
             },
