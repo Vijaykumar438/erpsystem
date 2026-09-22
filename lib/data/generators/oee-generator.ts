@@ -5,57 +5,65 @@ import { BaseGenerator } from './base-generator';
 
 export class OEEGenerator extends BaseGenerator {
   async generate(): Promise<number> {
-    // Get production orders that are completed or in progress
-    const [productionOrders]: any = await this.executeQuery(
-      `SELECT production_order_id, planned_qty, produced_qty, good_count,
-              start_date, end_date, tact_time, actual_cycle_time
-       FROM production_orders
-       WHERE status IN ('completed', 'in_progress')
-       AND planned_qty > 0`
+    const [productionRows]: any = await this.executeQuery(
+      `SELECT po.production_order_id, po.planned_qty, po.produced_qty, po.good_count,
+              po.start_date, po.end_date, po.tact_time, po.actual_cycle_time,
+              po.shift_id, po.status,
+              op.downtime_minutes, op.actual_cycle_time AS operation_actual_cycle_time
+       FROM production_orders po
+       LEFT JOIN operations op ON op.production_order_id = po.production_order_id
+       WHERE po.status IN ('completed', 'in_progress', 'quality_check')
+       AND po.planned_qty > 0`
     );
+
+    const productionOrders = productionRows.reduce((acc: any[], row: any) => {
+      const existing = acc.find((item: any) => item.production_order_id === row.production_order_id);
+      if (!existing) {
+        acc.push({
+          ...row,
+          downtimeMinutes: row.downtime_minutes || 0,
+          operationActualCycleTime: row.operation_actual_cycle_time || row.actual_cycle_time,
+        });
+      } else {
+        existing.downtimeMinutes += row.downtime_minutes || 0;
+      }
+      return acc;
+    }, []);
 
     if (productionOrders.length === 0) {
       return 0;
     }
 
-    // Scale count based on months: 6 months = 400-800, 12 months = 800-1600, 18 months = 1200-2400
-    // Increased for load testing
-    const baseMin = 400;
-    const baseMax = 800;
-    const multiplier = this.months / 6;
-    const oeeCount = Math.min(
-      this.randomInt(
-        Math.floor(baseMin * multiplier),
-        Math.floor(baseMax * multiplier)
-      ),
-      Math.floor(productionOrders.length * 1.2)
-    );
-    const selectedOrders = this.shuffleArray([...productionOrders]).slice(0, Math.floor(oeeCount));
-
     const shifts = ['A', 'B', 'C']; // Static shifts only (Vijay's feedback)
 
     let count = 0;
-    for (let i = 0; i < selectedOrders.length; i++) {
+    for (let i = 0; i < productionOrders.length; i++) {
       try {
-        const po = selectedOrders[i];
+        const po = productionOrders[i];
         const oeeId = `OEE-${this.tenantId}-${String(i + 1).padStart(5, '0')}`;
         
-        const calculationDate = this.randomDateInPast(); // Uses this.months from constructor
-        const shiftId = this.randomElement(shifts);
+        const calculationDate = po.end_date
+          ? new Date(po.end_date)
+          : po.start_date
+            ? new Date(po.start_date)
+            : this.randomDateInPast();
+        const shiftId = po.shift_id || this.randomElement(shifts);
         
-        // Calculate OEE components
-        const plannedProductionTime = this.randomInt(480, 1440); // 8-24 hours in minutes
-        const downtime = this.randomInt(30, 120); // 30-120 minutes
-        const operatingTime = plannedProductionTime - downtime;
+        const startTime = po.start_date ? new Date(po.start_date) : new Date(calculationDate.getTime() - 8 * 60 * 60 * 1000);
+        const endTime = po.end_date ? new Date(po.end_date) : calculationDate;
+        const elapsedMinutes = Math.max(60, Math.round((endTime.getTime() - startTime.getTime()) / 60000));
+        const plannedProductionTime = Math.max(elapsedMinutes, Math.ceil((po.planned_qty || 0) * (po.tact_time || 3)));
+        const downtime = Math.min(plannedProductionTime - 1, Math.max(0, Math.round(po.downtimeMinutes || 0)));
+        const operatingTime = Math.max(1, plannedProductionTime - downtime);
         const availability = (operatingTime / plannedProductionTime) * 100;
 
         const idealCycleTime = po.tact_time || 3.0;
-        const actualCycleTime = po.actual_cycle_time || idealCycleTime * this.randomDecimal(1.0, 1.3);
-        const performance = (idealCycleTime / actualCycleTime) * 100;
+        const actualCycleTime = po.operationActualCycleTime || po.actual_cycle_time || idealCycleTime;
+        const performance = Math.min(100, (idealCycleTime / Math.max(actualCycleTime, 0.1)) * 100);
 
         const totalUnits = po.produced_qty || po.planned_qty;
-        const goodUnits = po.good_count || Math.floor(totalUnits * this.randomDecimal(0.92, 0.98));
-        const quality = (goodUnits / totalUnits) * 100;
+        const goodUnits = po.good_count || totalUnits;
+        const quality = totalUnits > 0 ? (goodUnits / totalUnits) * 100 : 0;
 
         const oeeValue = (availability * performance * quality) / 10000;
 
@@ -99,15 +107,6 @@ export class OEEGenerator extends BaseGenerator {
     }
 
     return count;
-  }
-
-  private shuffleArray<T>(array: T[]): T[] {
-    const shuffled = [...array];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    return shuffled;
   }
 }
 

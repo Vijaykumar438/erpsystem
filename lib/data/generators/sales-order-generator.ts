@@ -27,7 +27,6 @@ export class SalesOrderGenerator extends BaseGenerator {
     for (let i = 0; i < selectedCustomerOrders.length; i++) {
       // Update progress periodically
       if (i % updateInterval === 0 || i === totalOrders - 1) {
-    const productProfile = getSampleProductProfile(co.product_code);
         this.updateProgress({
           currentOperation: `Generating sales order ${i + 1} of ${totalOrders}...`,
           recordsGenerated: count,
@@ -39,6 +38,7 @@ export class SalesOrderGenerator extends BaseGenerator {
       try {
         const co = selectedCustomerOrders[i];
         const salesOrderId = `SO-${this.tenantId}-${String(i + 1).padStart(5, '0')}`;
+        const productProfile = getSampleProductProfile(co.product_code);
         
         // Get product description from BOM (products table removed)
         let productDescription = co.product_code;

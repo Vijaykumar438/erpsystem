@@ -7,7 +7,9 @@ export class MaterialOrderGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get production orders
     const [productionOrders]: any = await this.executeQuery(
-      'SELECT production_order_id, product_code, planned_qty FROM production_orders'
+      `SELECT production_order_id, product_code, planned_qty, produced_qty,
+              status, start_date
+       FROM production_orders`
     );
 
     if (productionOrders.length === 0) {
@@ -17,7 +19,7 @@ export class MaterialOrderGenerator extends BaseGenerator {
     let count = 0;
     const totalPOs = productionOrders.length;
     let processedPOs = 0;
-    const estimatedMaterialOrdersPerPO = 5; // Average 5 materials per product
+    const estimatedMaterialOrdersPerPO = 1;
     const totalEstimated = totalPOs * estimatedMaterialOrdersPerPO;
 
     // For each production order, generate material orders from BOM
@@ -50,25 +52,28 @@ export class MaterialOrderGenerator extends BaseGenerator {
           const quantityRequired = Math.ceil(bomItem.quantity_per_unit * po.planned_qty);
           const availableQty = bomItem.available_qty || 0;
           const shortageFlag = availableQty < quantityRequired;
+          const issuedQtyBase = po.status === 'completed'
+            ? po.planned_qty
+            : po.status === 'in_progress'
+              ? (po.produced_qty || Math.floor(po.planned_qty * 0.6))
+              : 0;
+          const quantityIssued = Math.min(
+            quantityRequired,
+            Math.ceil((bomItem.quantity_per_unit || 0) * issuedQtyBase)
+          );
 
           // Determine status based on shortage and production order status
           let status = 'draft';
-          if (shortageFlag) {
+          if (shortageFlag && po.status !== 'completed') {
             status = 'shortage';
-          } else {
-            // Check production order status
-            const [poStatus]: any = await this.executeQuery(
-              'SELECT status FROM production_orders WHERE production_order_id = ?',
-              [po.production_order_id]
-            );
-            if (poStatus[0]?.status === 'in_progress' || poStatus[0]?.status === 'completed') {
-              status = 'issued';
-            }
+          } else if (po.status === 'in_progress' || po.status === 'completed') {
+            status = 'issued';
           }
 
           const materialOrderId = `MO-${po.production_order_id}-${bomItem.material_code}`;
-          const quantityIssued = status === 'issued' ? quantityRequired : 0;
-          const issueDate = status === 'issued' ? this.randomDateInPast() : null; // Uses this.months from constructor
+          const issueDate = status === 'issued'
+            ? (po.start_date ? new Date(po.start_date) : this.randomDateInPast())
+            : null;
           const issuedBy = status === 'issued' ? await this.getRandomUserEmail() : null;
 
           // Check if material order exists
@@ -93,7 +98,7 @@ export class MaterialOrderGenerator extends BaseGenerator {
                 bomItem.material_description,
                 bomItem.unit_of_measure || 'pcs',
                 quantityRequired,
-                quantityIssued,
+                status === 'issued' ? quantityIssued : 0,
                 shortageFlag,
                 issueDate ? this.formatDateTime(issueDate) : null,
                 issuedBy,
