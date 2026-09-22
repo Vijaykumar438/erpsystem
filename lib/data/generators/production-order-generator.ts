@@ -21,6 +21,7 @@ export class ProductionOrderGenerator extends BaseGenerator {
     const selectedSalesOrders = salesOrders;
 
     const shifts = ['A', 'B', 'C']; // Static shifts only
+    let hasAssignedInProgress = false;
 
     let count = 0;
     const totalOrders = selectedSalesOrders.length;
@@ -43,7 +44,10 @@ export class ProductionOrderGenerator extends BaseGenerator {
         const productProfile = getSampleProductProfile(so.product_code);
         
         const plannedQty = so.quantity;
-        const status = this.deriveProductionStatus(so.status, i);
+        const status = this.deriveProductionStatus(so.status, hasAssignedInProgress);
+        if (status === 'in_progress') {
+          hasAssignedInProgress = true;
+        }
         
         // Calculate dates
         const dueDate = new Date(so.due_date);
@@ -128,17 +132,17 @@ export class ProductionOrderGenerator extends BaseGenerator {
     return count;
   }
 
-  private deriveProductionStatus(salesOrderStatus: string, index: number): string {
+  private deriveProductionStatus(salesOrderStatus: string, hasAssignedInProgress: boolean): string {
     if (salesOrderStatus === 'completed') {
       return 'completed';
     }
 
     if (salesOrderStatus === 'in_production') {
-      return index % 2 === 0 ? 'in_progress' : 'quality_check';
+      return hasAssignedInProgress ? 'quality_check' : 'in_progress';
     }
 
     if (salesOrderStatus === 'released') {
-      return index % 2 === 0 ? 'scheduled' : 'in_progress';
+      return hasAssignedInProgress ? 'scheduled' : 'in_progress';
     }
 
     return 'draft';

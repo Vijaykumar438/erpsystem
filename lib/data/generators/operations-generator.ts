@@ -21,6 +21,7 @@ export class OperationsGenerator extends BaseGenerator {
     const selectedOrders = productionOrders;
 
     let count = 0;
+    let hasAssignedInProgress = false;
     for (let i = 0; i < selectedOrders.length; i++) {
       try {
         const po = selectedOrders[i];
@@ -36,7 +37,10 @@ export class OperationsGenerator extends BaseGenerator {
           ? new Date(po.end_date)
           : new Date(startTime.getTime() + durationMinutes * 60 * 1000);
         
-        const status = this.deriveOperationStatus(po.status);
+        const status = this.deriveOperationStatus(po.status, hasAssignedInProgress);
+        if (status === 'in_progress') {
+          hasAssignedInProgress = true;
+        }
         const downtimeMinutes = Math.max(0, Math.round(actualCycleTime - plannedCycleTime));
 
         // Check if operation exists
@@ -74,13 +78,13 @@ export class OperationsGenerator extends BaseGenerator {
     return count;
   }
 
-  private deriveOperationStatus(productionStatus: string): string {
+  private deriveOperationStatus(productionStatus: string, hasAssignedInProgress: boolean): string {
     if (productionStatus === 'completed' || productionStatus === 'quality_check') {
       return 'completed';
     }
 
     if (productionStatus === 'in_progress') {
-      return 'in_progress';
+      return hasAssignedInProgress ? 'pending' : 'in_progress';
     }
 
     return 'pending';
