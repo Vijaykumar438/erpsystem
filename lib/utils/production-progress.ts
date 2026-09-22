@@ -143,3 +143,21 @@ export async function syncProductionOrderQualityCountsFromScada(
     [goodCount, rejectCount, productionOrderId]
   );
 }
+
+export async function syncProductionOrderActualCycleTimeFromOperation(
+  db: DatabaseConnection,
+  dbType: string,
+  productionOrderId: string,
+  actualCycleTime?: number | null
+): Promise<void> {
+  if (!productionOrderId || actualCycleTime === null || actualCycleTime === undefined) {
+    return;
+  }
+
+  await db.query(
+    `UPDATE production_orders
+     SET actual_cycle_time = ?, last_updated = ${getTimestampFunction(dbType)}
+     WHERE production_order_id = ?`,
+    [actualCycleTime, productionOrderId]
+  );
+}

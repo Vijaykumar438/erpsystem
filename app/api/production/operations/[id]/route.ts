@@ -4,7 +4,7 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapOperationResponse } from '@/lib/utils/data-mapper';
-import { syncProductionOrderProducedQtyFromScada, syncProductionOrderQualityCountsFromScada } from '@/lib/utils/production-progress';
+import { syncProductionOrderProducedQtyFromScada, syncProductionOrderQualityCountsFromScada, syncProductionOrderActualCycleTimeFromOperation } from '@/lib/utils/production-progress';
 
 function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
@@ -453,6 +453,12 @@ export async function PUT(
         db,
         dbType,
         targetProductionOrderId
+      );
+      await syncProductionOrderActualCycleTimeFromOperation(
+        db,
+        dbType,
+        targetProductionOrderId,
+        refreshedOperationRows[0].actual_cycle_time ?? null
       );
     }
 

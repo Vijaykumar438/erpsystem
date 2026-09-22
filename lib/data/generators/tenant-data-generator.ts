@@ -117,7 +117,6 @@ export class TenantDataGenerator {
       'sop_library',
       'delivery_locations',
       // Note: dashboard table removed - KPIs calculated on-the-fly
-      'scada_data',
     ];
 
     for (const table of tables) {
