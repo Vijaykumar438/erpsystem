@@ -14,12 +14,19 @@ import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import ProductionReportTutorial from '@/components/tutorial/ProductionReportTutorial';
+import {
+  TREND_RANGE_OPTIONS,
+  TrendRange,
+  getTrendRangeLabel,
+  getTrendRangeStart,
+  isHourlyTrendRange,
+} from '@/lib/utils/trend-ranges';
 
 
 export default function ProductionReportPage() {
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [loading, setLoading] = useState(false);
-  const [efficiencyDateRange, setEfficiencyDateRange] = useState<'7' | '15' | '30' | '90'>('7');
+  const [selectedTrendRange, setSelectedTrendRange] = useState<TrendRange>('7d');
   const { tenantId, isLoading: tenantLoading } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
 
@@ -31,16 +38,14 @@ export default function ProductionReportPage() {
       fetchProductionOrders();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, tenantLoading, isTutorialMode, efficiencyDateRange]);
+  }, [tenantId, tenantLoading, isTutorialMode, selectedTrendRange]);
 
   const fetchProductionOrders = async () => {
     if (!tenantId) return;
     setLoading(true);
     try {
-      // Calculate date range based on efficiencyDateRange
-      const days = parseInt(efficiencyDateRange);
-      const startDate = dayjs().subtract(days - 1, 'day').startOf('day').toISOString();
-      const endDate = dayjs().endOf('day').toISOString();
+      const startDate = getTrendRangeStart(selectedTrendRange).toISOString();
+      const endDate = dayjs().toISOString();
       
       const response = await api.get(
         `/api/production/orders?tenantId=${tenantId}&startDate=${startDate}&endDate=${endDate}`
@@ -74,27 +79,47 @@ export default function ProductionReportPage() {
       ).toFixed(1)
     : 0;
 
-  // Generate daily production trend from actual data
-  const generateDailyTrend = (days: number) => {
-    const dateRange = Array.from({ length: days }, (_, i) => {
-      const date = dayjs().subtract(days - 1 - i, 'day');
-      return date.format('MMM DD');
+  // Generate production trend from actual data
+  const generateTrendData = (range: TrendRange) => {
+    const useHours = isHourlyTrendRange(range);
+    const unit = useHours ? 'hour' : 'day';
+    const bucketKeyFormat = useHours ? 'YYYY-MM-DD HH:00' : 'YYYY-MM-DD';
+    const bucketLabelFormat = useHours ? 'HH:mm' : 'MMM DD';
+    const start = getTrendRangeStart(range).startOf(unit);
+    const end = dayjs().endOf(unit);
+
+    const buckets = new Map<string, { date: string; planned: number; produced: number }>();
+    let cursor = start;
+
+    while (cursor.isBefore(end) || cursor.isSame(end)) {
+      const key = cursor.format(bucketKeyFormat);
+      buckets.set(key, {
+        date: cursor.format(bucketLabelFormat),
+        planned: 0,
+        produced: 0,
+      });
+      cursor = cursor.add(1, unit as 'hour' | 'day');
+    }
+
+    productionOrders.forEach(po => {
+      const orderDate = dayjs(po.startDate);
+      if (orderDate.isBefore(start)) {
+        return;
+      }
+
+      const key = orderDate.startOf(unit).format(bucketKeyFormat);
+      const bucket = buckets.get(key);
+      if (bucket) {
+        bucket.planned += po.plannedQty;
+        bucket.produced += po.producedQty;
+      }
     });
 
-    return dateRange.map(date => {
-      const dayOrders = productionOrders.filter(po => {
-        const orderDate = dayjs(po.startDate);
-        return orderDate.format('MMM DD') === date;
-      });
-      
-      const planned = dayOrders.reduce((sum, po) => sum + po.plannedQty, 0);
-      const produced = dayOrders.reduce((sum, po) => sum + po.producedQty, 0);
-      
-      return { date, planned, produced };
-    });
+    return Array.from(buckets.values());
   };
 
-  const dailyTrendData = generateDailyTrend(parseInt(efficiencyDateRange));
+  const trendLabel = getTrendRangeLabel(selectedTrendRange);
+  const trendData = generateTrendData(selectedTrendRange);
 
   // Production by product from actual data
   const generateProductData = () => {
@@ -174,11 +199,17 @@ export default function ProductionReportPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Production Report</h1>
-        <div className="flex gap-3">
+        <div className="flex gap-3 flex-wrap justify-end">
           <Select
             defaultValue="all"
             style={{ width: 150 }}
             options={productOptions}
+          />
+          <Select
+            value={selectedTrendRange}
+            onChange={setSelectedTrendRange}
+            style={{ width: 170 }}
+            options={TREND_RANGE_OPTIONS}
           />
         </div>
       </div>
@@ -260,9 +291,9 @@ export default function ProductionReportPage() {
       {/* Charts */}
       <Row gutter={16} className="mb-6">
         <Col span={16}>
-          <Card title="Daily Production Trend">
+          <Card title={`Production Trend (${trendLabel})`}>
             <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={dailyTrendData}>
+              <BarChart data={trendData}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="date" />
                 <YAxis />
@@ -303,24 +334,13 @@ export default function ProductionReportPage() {
         title={
           <div className="flex justify-between items-center">
             <span>
-              Efficiency Trend (Last {efficiencyDateRange === '30' ? '1 Month' : `${efficiencyDateRange} Days`})
+              Efficiency Trend ({trendLabel})
             </span>
-            <Select
-              value={efficiencyDateRange}
-              onChange={(value) => setEfficiencyDateRange(value)}
-              style={{ width: 150 }}
-              options={[
-                { value: '7', label: '7 Days' },
-                { value: '15', label: '15 Days' },
-                { value: '30', label: '1 Month' },
-                { value: '90', label: '90 Days' },
-              ]}
-            />
           </div>
         }
       >
         <ResponsiveContainer width="100%" height={250}>
-          <LineChart data={dailyTrendData}>
+          <LineChart data={trendData}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="date" />
             <YAxis />

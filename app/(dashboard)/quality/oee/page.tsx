@@ -10,17 +10,26 @@ import {
   SafetyOutlined,
 } from '@ant-design/icons';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart, Bar } from 'recharts';
+import dayjs from 'dayjs';
 import { OEE, ProductionOrder, Product } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import OEEDashboardTutorial from '@/components/tutorial/OEEDashboardTutorial';
+import {
+  TREND_RANGE_OPTIONS,
+  TrendRange,
+  getTrendAxisLabel,
+  getTrendRangeLabel,
+  getTrendRangeStart,
+} from '@/lib/utils/trend-ranges';
 
 export default function OEEDashboardPage() {
   const [oeeData, setOeeData] = useState<OEE[]>([]);
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedShift, setSelectedShift] = useState<string>('all');
+  const [selectedTrendRange, setSelectedTrendRange] = useState<TrendRange>('7d');
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
@@ -93,14 +102,13 @@ export default function OEEDashboardPage() {
     return `Shift ${shiftId}`;
   };
 
-  // Production lines removed - all production goes through 6 fixed stations
-  // Filter OEE data by shift only
-  let filteredOeeData = oeeData;
-  
-  // Filter by shift if selected
-  if (selectedShift !== 'all') {
-    filteredOeeData = filteredOeeData.filter(o => o.shiftId === selectedShift);
-  }
+  const trendStart = getTrendRangeStart(selectedTrendRange);
+
+  // Filter OEE data by shift and selected time range
+  const filteredOeeData = oeeData
+    .filter(o => (selectedShift === 'all' ? true : o.shiftId === selectedShift))
+    .filter(o => dayjs(o.calculationDate).isAfter(trendStart) || dayjs(o.calculationDate).isSame(trendStart))
+    .sort((a, b) => dayjs(a.calculationDate).valueOf() - dayjs(b.calculationDate).valueOf());
 
   // Calculate current/average OEE
   const currentOEE = filteredOeeData.length > 0 ? filteredOeeData[filteredOeeData.length - 1] : null;
@@ -152,13 +160,15 @@ export default function OEEDashboardPage() {
   const downtimeData = calculateDowntimeBreakdown();
 
   // Trend data for chart
-  const trendData = filteredOeeData.map((o, index) => ({
-    date: new Date(o.calculationDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+  const trendData = filteredOeeData.map((o) => ({
+    date: getTrendAxisLabel(o.calculationDate, selectedTrendRange),
     availability: o.availability,
     performance: o.performance,
     quality: o.quality,
     oee: o.oeeValue,
   }));
+
+  const selectedTrendLabel = getTrendRangeLabel(selectedTrendRange);
 
   const getOEERating = (oee: number) => {
     if (oee >= 85) return { text: 'World Class', color: '#52c41a' };
@@ -256,7 +266,13 @@ export default function OEEDashboardPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">OEE Dashboard</h1>
-        <div className="flex gap-4">
+        <div className="flex gap-4 flex-wrap justify-end">
+          <Select
+            value={selectedTrendRange}
+            onChange={setSelectedTrendRange}
+            style={{ width: 180 }}
+            options={TREND_RANGE_OPTIONS}
+          />
           <Select
             value={selectedShift}
             onChange={setSelectedShift}
@@ -393,7 +409,7 @@ export default function OEEDashboardPage() {
       </Card>
 
       {/* OEE Trend Chart */}
-      <Card title="OEE Trend (Last 7 Days)" className="mb-6">
+      <Card title={`OEE Trend (${selectedTrendLabel})`} className="mb-6">
         <ResponsiveContainer width="100%" height={300}>
           <LineChart data={trendData}>
             <CartesianGrid strokeDasharray="3 3" />
@@ -407,7 +423,7 @@ export default function OEEDashboardPage() {
           </LineChart>
         </ResponsiveContainer>
         <div className="text-center mt-4 text-sm text-gray-600">
-          Average OEE (7 days): <span className="font-bold text-blue-600">{avgOEE.toFixed(1)}%</span>
+          Average OEE ({selectedTrendLabel.toLowerCase()}): <span className="font-bold text-blue-600">{avgOEE.toFixed(1)}%</span>
         </div>
       </Card>
 
