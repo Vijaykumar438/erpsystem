@@ -4,6 +4,7 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapOperationResponse } from '@/lib/utils/data-mapper';
+import { syncProductionOrderProducedQtyFromScada } from '@/lib/utils/production-progress';
 
 // SCADA tag names that map to Operations
 const SCADA_OPERATIONS_TAGS = [
@@ -343,9 +344,18 @@ export async function GET(request: NextRequest) {
     if (hasInProgress) {
       const scadaMap = await fetchScadaData(db);
       if (Object.keys(scadaMap).length > 0) {
+        const scadaProcessedCount = scadaMap['S6_BTL_PROCESSED_CNT'];
         for (const op of mappedOperations) {
           if (op.status === 'in_progress') {
             op.scadaLive = scadaMap;
+            if (op.productionOrderId) {
+              await syncProductionOrderProducedQtyFromScada(
+                db,
+                dbType,
+                op.productionOrderId,
+                scadaProcessedCount != null ? Number(scadaProcessedCount) : null
+              );
+            }
           }
         }
       }

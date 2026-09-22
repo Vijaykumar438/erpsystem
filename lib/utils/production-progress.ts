@@ -1,0 +1,94 @@
+import { DatabaseConnection } from '@/lib/db/tenant-db';
+
+const S6_PROCESSED_COUNT_TAG = 'S6_BTL_PROCESSED_CNT';
+
+function getTimestampFunction(dbType: string) {
+  return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+}
+
+async function getScadaProcessedCount(db: DatabaseConnection): Promise<number | null> {
+  const rows: any = await db.query(
+    'SELECT tag_value FROM scada_data WHERE tag_name = ?',
+    [S6_PROCESSED_COUNT_TAG]
+  );
+
+  const rawValue = rows?.[0]?.tag_value;
+  if (rawValue === null || rawValue === undefined) {
+    return null;
+  }
+
+  const parsedValue = Number(rawValue);
+  return Number.isFinite(parsedValue) ? parsedValue : null;
+}
+
+export async function getBallsPerProduct(
+  db: DatabaseConnection,
+  dbType: string,
+  productCode: string
+): Promise<number> {
+  const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+  const dateFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+
+  const bomRows: any = await db.query(
+    `SELECT quantity_per_unit
+     FROM bom
+     WHERE product_code = ?
+       AND is_active = ${booleanValue}
+       AND (effective_date IS NULL OR effective_date <= ${dateFunction})
+       AND (expiry_date IS NULL OR expiry_date >= ${dateFunction})
+     ORDER BY created_at DESC`,
+    [productCode]
+  );
+
+  if (!bomRows || bomRows.length === 0) {
+    return 1;
+  }
+
+  const derivedValue = bomRows.reduce((total: number, row: any) => {
+    const quantityPerUnit = Number(row.quantity_per_unit) || 0;
+    return total + quantityPerUnit;
+  }, 0);
+
+  return derivedValue > 0 ? derivedValue : 1;
+}
+
+export async function syncProductionOrderProducedQtyFromScada(
+  db: DatabaseConnection,
+  dbType: string,
+  productionOrderId: string,
+  scadaProcessedCount?: number | null
+): Promise<number | null> {
+  if (!productionOrderId) {
+    return null;
+  }
+
+  const productionOrders: any = await db.query(
+    'SELECT product_code, planned_qty FROM production_orders WHERE production_order_id = ?',
+    [productionOrderId]
+  );
+
+  if (!productionOrders || productionOrders.length === 0) {
+    return null;
+  }
+
+  const productCode = productionOrders[0].product_code;
+  const plannedQty = Number(productionOrders[0].planned_qty) || 0;
+  const scadaCount = scadaProcessedCount ?? (await getScadaProcessedCount(db));
+
+  if (scadaCount === null) {
+    return null;
+  }
+
+  const ballsPerProduct = await getBallsPerProduct(db, dbType, productCode);
+  const producedQty = Math.max(0, Math.floor(scadaCount / ballsPerProduct));
+  const clampedProducedQty = plannedQty > 0 ? Math.min(plannedQty, producedQty) : producedQty;
+
+  await db.query(
+    `UPDATE production_orders
+     SET produced_qty = ?, last_updated = ${getTimestampFunction(dbType)}
+     WHERE production_order_id = ?`,
+    [clampedProducedQty, productionOrderId]
+  );
+
+  return clampedProducedQty;
+}

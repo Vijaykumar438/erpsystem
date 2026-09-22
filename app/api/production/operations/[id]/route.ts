@@ -4,6 +4,7 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapOperationResponse } from '@/lib/utils/data-mapper';
+import { syncProductionOrderProducedQtyFromScada } from '@/lib/utils/production-progress';
 
 function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
@@ -321,21 +322,29 @@ export async function PUT(
       updateValues
     );
 
-    const updated: any = await db.query(
+    const refreshedOperationRows: any = await db.query(
       'SELECT * FROM operations WHERE operation_id = ?',
       [params.id]
     );
 
-    if (!updated || updated.length === 0) {
+    if (!refreshedOperationRows || refreshedOperationRows.length === 0) {
       return NextResponse.json(
         { success: false, message: 'Operation not found' },
         { status: 404 }
       );
     }
 
+    if (body.status === 'completed' && targetProductionOrderId) {
+      await syncProductionOrderProducedQtyFromScada(
+        db,
+        dbType,
+        targetProductionOrderId
+      );
+    }
+
     // When completing, store RFID bottle IDs into bottle_traceability
     if (body.status === 'completed') {
-      const op = updated[0];
+      const op = refreshedOperationRows[0];
       const bottleIdColumns = ['s1_btl_id', 's2_btl_id', 's3_btl_id', 's4_btl_id'];
       const productionOrderId = op.production_order_id;
 
@@ -389,7 +398,7 @@ export async function PUT(
 
     return NextResponse.json({
       success: true,
-      data: mapOperationResponse(updated[0]),
+      data: mapOperationResponse(refreshedOperationRows[0]),
       message: 'Operation updated successfully',
     });
   } catch (error: any) {
