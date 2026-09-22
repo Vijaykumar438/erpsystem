@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { saasDb } from '@/lib/db/saas-db';
-import { authenticate, unauthorizedResponse, forbiddenResponse, requireRole } from '@/lib/utils/auth-middleware';
+import { authenticate, unauthorizedResponse, forbiddenResponse, requireRole, canAccessTenant } from '@/lib/utils/auth-middleware';
 
 const useDatabase = process.env.POSTGRES_URL ? true : false;
 
@@ -37,8 +37,8 @@ export async function GET(
       return unauthorizedResponse();
     }
 
-    // Only super_admin can view tenants
-    if (!requireRole(user, ['super_admin'])) {
+    // Allow users to view their own tenant details, but keep write access admin-only below.
+    if (!canAccessTenant(user, params.id)) {
       return forbiddenResponse();
     }
 
