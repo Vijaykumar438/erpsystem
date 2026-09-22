@@ -2,14 +2,15 @@
 // Generates sales orders linked to customer orders
 
 import { BaseGenerator } from './base-generator';
+import { getSampleProductProfile } from './sample-data-catalog';
 
 export class SalesOrderGenerator extends BaseGenerator {
   async generate(): Promise<number> {
-    // Get customer orders with status 'submitted' or 'completed'
+    // Get customer orders that are far enough in the workflow to become sales orders
     const [customerOrders]: any = await this.executeQuery(
-      `SELECT customer_order_id, product_code, quantity, delivery_date
+      `SELECT customer_order_id, product_code, quantity, delivery_date, status
        FROM customer_orders
-       WHERE status IN ('submitted', 'completed')
+       WHERE status IN ('approved', 'in_production', 'completed')
        ORDER BY order_date`
     );
 
@@ -17,31 +18,7 @@ export class SalesOrderGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Scale order count based on months: 6 months = 800-1500, 12 months = 1600-3000, 18 months = 2400-4500
-    // Increased for load testing
-    const baseMin = 800;
-    const baseMax = 1500;
-    const multiplier = this.months / 6;
-    const salesOrderCount = Math.min(
-      this.randomInt(
-        Math.floor(baseMin * multiplier),
-        Math.floor(baseMax * multiplier)
-      ),
-      customerOrders.length
-    );
-    const selectedCustomerOrders = this.shuffleArray([...customerOrders]).slice(0, salesOrderCount);
-
-    const statusDistribution = [
-      { status: 'completed', weight: 55 },
-      { status: 'released', weight: 20 },
-      { status: 'approved', weight: 15 },
-      { status: 'pending', weight: 5 },
-      { status: 'cancelled', weight: 5 },
-    ];
-
-    const plants = ['Plant A', 'Plant B', 'Main Plant', 'North Plant', 'South Plant'];
-    const transportModes = ['Road', 'Rail', 'Air', 'Sea'];
-    const priorities = ['low', 'normal', 'high'];
+    const selectedCustomerOrders = customerOrders;
 
     let count = 0;
     const totalOrders = selectedCustomerOrders.length;
@@ -50,6 +27,7 @@ export class SalesOrderGenerator extends BaseGenerator {
     for (let i = 0; i < selectedCustomerOrders.length; i++) {
       // Update progress periodically
       if (i % updateInterval === 0 || i === totalOrders - 1) {
+    const productProfile = getSampleProductProfile(co.product_code);
         this.updateProgress({
           currentOperation: `Generating sales order ${i + 1} of ${totalOrders}...`,
           recordsGenerated: count,
@@ -78,17 +56,17 @@ export class SalesOrderGenerator extends BaseGenerator {
         }
 
         const dueDate = new Date(co.delivery_date);
-        const status = this.selectByWeight(statusDistribution);
-        const manufacturingPlant = this.randomElement(plants);
-        const transportMode = this.randomElement(transportModes);
-        const priority = this.randomElement(priorities);
-        const productionNotes = this.randomBoolean() ? `Production notes for ${co.customer_order_id}` : null;
+        const status = this.deriveSalesOrderStatus(co.status, i);
+        const manufacturingPlant = productProfile.plant;
+        const transportMode = productProfile.transportMode;
+        const priority = productProfile.priority;
+        const productionNotes = `Auto-generated from customer order ${co.customer_order_id}`;
         
         let approvedBy = null;
         let approvalDate = null;
-        if (status === 'released' || status === 'completed') {
+        if (status === 'released' || status === 'in_production' || status === 'completed') {
           approvedBy = await this.getRandomUserEmail();
-          approvalDate = this.formatDateTime(this.randomDateInPast()); // Uses this.months from constructor
+          approvalDate = this.formatDateTime(new Date(dueDate.getTime() - 7 * 24 * 60 * 60 * 1000));
         }
 
         const userEmail = await this.getRandomUserEmail();
@@ -131,6 +109,18 @@ export class SalesOrderGenerator extends BaseGenerator {
     }
 
     return count;
+  }
+
+  private deriveSalesOrderStatus(customerOrderStatus: string, index: number): string {
+    if (customerOrderStatus === 'completed') {
+      return 'completed';
+    }
+
+    if (customerOrderStatus === 'in_production') {
+      return index % 2 === 0 ? 'in_production' : 'released';
+    }
+
+    return index % 3 === 0 ? 'released' : 'approved';
   }
 
   private shuffleArray<T>(array: T[]): T[] {

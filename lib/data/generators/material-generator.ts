@@ -23,47 +23,50 @@ export class MaterialGenerator extends BaseGenerator {
       suggestedOrderQty: number | null;
     }> = [];
 
-    // Define the 3 predefined materials with random quantities
+    // Define the 3 predefined materials with curated quantities and cost
     const predefinedMaterials = [
       {
         code: RAW_MATERIALS.BALL_GREEN.code,
         description: RAW_MATERIALS.BALL_GREEN.description,
         category: 'Raw Material',
         reorderLevel: 1000,
-        maxStockLevel: 10000,
+        maxStockLevel: 8000,
         unitOfMeasure: 'pieces',
-        supplierName: 'Ball Manufacturers Ltd',
-        leadTimeDays: 5,
-        costPerUnit: 2.50,
+        supplierName: 'Green Polymer Components Pvt Ltd',
+        leadTimeDays: 4,
+        costPerUnit: 2.4,
+        availableQty: 6200,
       },
       {
         code: RAW_MATERIALS.BALL_BLUE.code,
         description: RAW_MATERIALS.BALL_BLUE.description,
         category: 'Raw Material',
-        reorderLevel: 1000,
-        maxStockLevel: 10000,
+        reorderLevel: 1200,
+        maxStockLevel: 8500,
         unitOfMeasure: 'pieces',
-        supplierName: 'Ball Manufacturers Ltd',
+        supplierName: 'BlueSphere Inputs LLP',
         leadTimeDays: 5,
-        costPerUnit: 2.50,
+        costPerUnit: 2.55,
+        availableQty: 5800,
       },
       {
         code: RAW_MATERIALS.BALL_ORANGE.code,
         description: RAW_MATERIALS.BALL_ORANGE.description,
         category: 'Raw Material',
-        reorderLevel: 1000,
-        maxStockLevel: 10000,
+        reorderLevel: 1100,
+        maxStockLevel: 7800,
         unitOfMeasure: 'pieces',
-        supplierName: 'Ball Manufacturers Ltd',
-        leadTimeDays: 5,
-        costPerUnit: 2.50,
+        supplierName: 'SunGlow Polymers',
+        leadTimeDays: 6,
+        costPerUnit: 2.7,
+        availableQty: 5400,
       },
     ];
 
     for (const material of predefinedMaterials) {
       const reorderLevel = material.reorderLevel;
       const maxStockLevel = material.maxStockLevel;
-      const availableQty = this.randomInt(reorderLevel, maxStockLevel);
+      const availableQty = material.availableQty;
       const lowStockFlag = availableQty <= reorderLevel;
       const shortageQty = availableQty < reorderLevel ? (reorderLevel - availableQty) : 0;
       const suggestedOrderQty = maxStockLevel - availableQty;

@@ -2,14 +2,15 @@
 // Generates production orders linked to sales orders
 
 import { BaseGenerator } from './base-generator';
+import { SAMPLE_OPERATORS, getSampleProductProfile } from './sample-data-catalog';
 
 export class ProductionOrderGenerator extends BaseGenerator {
   async generate(): Promise<number> {
-    // Get sales orders with status 'released' or 'completed'
+    // Get sales orders that should have production activity
     const [salesOrders]: any = await this.executeQuery(
-      `SELECT sales_order_id, product_code, quantity, due_date
+      `SELECT sales_order_id, product_code, quantity, due_date, status
        FROM sales_orders
-       WHERE status IN ('released', 'completed')
+       WHERE status IN ('approved', 'released', 'in_production', 'completed')
        ORDER BY created_at`
     );
 
@@ -17,32 +18,8 @@ export class ProductionOrderGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Scale order count based on months: 6 months = 600-1200, 12 months = 1200-2400, 18 months = 1800-3600
-    // Increased for load testing
-    const baseMin = 600;
-    const baseMax = 1200;
-    const multiplier = this.months / 6;
-    const productionOrderCount = Math.min(
-      this.randomInt(
-        Math.floor(baseMin * multiplier),
-        Math.floor(baseMax * multiplier)
-      ),
-      salesOrders.length
-    );
-    const selectedSalesOrders = this.shuffleArray([...salesOrders]).slice(0, productionOrderCount);
+    const selectedSalesOrders = salesOrders;
 
-    const statusDistribution = [
-      { status: 'completed', weight: 50 },
-      { status: 'in_progress', weight: 20 },
-      { status: 'scheduled', weight: 15 },
-      { status: 'draft', weight: 10 },
-      { status: 'blocked', weight: 3 },
-      { status: 'cancelled', weight: 2 },
-    ];
-
-    // production_line removed - production lines are managed centrally from Station Mapping module
-    const priorities = ['low', 'normal', 'high'];
-    const operators = ['Operator 1', 'Operator 2', 'Operator 3', 'John Doe', 'Jane Smith'];
     const shifts = ['A', 'B', 'C']; // Static shifts only
 
     let count = 0;
@@ -63,43 +40,45 @@ export class ProductionOrderGenerator extends BaseGenerator {
       try {
         const so = selectedSalesOrders[i];
         const productionOrderId = `PO-${this.tenantId}-${String(i + 1).padStart(5, '0')}`;
+        const productProfile = getSampleProductProfile(so.product_code);
         
         const plannedQty = so.quantity;
-        const status = this.selectByWeight(statusDistribution);
+        const status = this.deriveProductionStatus(so.status, i);
         
         // Calculate dates
         const dueDate = new Date(so.due_date);
-        const startDate = this.randomDateInPast(); // Uses this.months from constructor
+        const startDate = new Date(dueDate);
+        startDate.setDate(startDate.getDate() - 5);
         const endDate = new Date(startDate);
-        endDate.setDate(endDate.getDate() + this.randomInt(1, 7));
+        endDate.setDate(endDate.getDate() + 3);
 
         // Production quantities based on status
         let producedQty = 0;
         let goodCount = 0;
         let rejectCount = 0;
         
-        if (status === 'completed') {
+        if (status === 'completed' || status === 'quality_check') {
           producedQty = plannedQty;
-          goodCount = Math.floor(producedQty * this.randomDecimal(0.92, 0.98));
+          goodCount = Math.floor(producedQty * this.randomDecimal(0.96, 0.99));
           rejectCount = producedQty - goodCount;
         } else if (status === 'in_progress') {
-          producedQty = Math.floor(plannedQty * this.randomDecimal(0.3, 0.8));
-          goodCount = Math.floor(producedQty * this.randomDecimal(0.90, 0.95));
+          producedQty = Math.floor(plannedQty * this.randomDecimal(0.45, 0.8));
+          goodCount = Math.floor(producedQty * this.randomDecimal(0.94, 0.97));
           rejectCount = producedQty - goodCount;
         }
 
-        const tactTime = this.randomDecimal(2.5, 5.0, 2);
-        const actualCycleTime = status === 'completed' || status === 'in_progress'
-          ? this.randomDecimal(tactTime * 0.9, tactTime * 1.2, 2)
+        const tactTime = productProfile.tactTime;
+        const actualCycleTime = status === 'completed' || status === 'quality_check' || status === 'in_progress'
+          ? this.randomDecimal(tactTime * 0.95, tactTime * 1.1, 2)
           : null;
 
         // production_line removed
-        const priority = this.randomElement(priorities);
-        const notes = this.randomBoolean() ? `Production notes for ${so.sales_order_id}` : null;
-        const operatorName = status === 'in_progress' || status === 'completed'
-          ? this.randomElement(operators)
+        const priority = productProfile.priority;
+        const notes = `Built for sales order ${so.sales_order_id}`;
+        const operatorName = status === 'in_progress' || status === 'completed' || status === 'quality_check'
+          ? SAMPLE_OPERATORS[i % SAMPLE_OPERATORS.length]
           : null;
-        const shiftId = status === 'in_progress' || status === 'completed'
+        const shiftId = status === 'in_progress' || status === 'completed' || status === 'quality_check'
           ? this.randomElement(shifts)
           : null;
 
@@ -128,7 +107,7 @@ export class ProductionOrderGenerator extends BaseGenerator {
               goodCount,
               rejectCount,
               this.formatDateTime(startDate),
-              this.formatDateTime(endDate),
+              status === 'scheduled' || status === 'draft' ? null : this.formatDateTime(endDate),
               tactTime,
               actualCycleTime,
               priority,
@@ -147,6 +126,22 @@ export class ProductionOrderGenerator extends BaseGenerator {
     }
 
     return count;
+  }
+
+  private deriveProductionStatus(salesOrderStatus: string, index: number): string {
+    if (salesOrderStatus === 'completed') {
+      return 'completed';
+    }
+
+    if (salesOrderStatus === 'in_production') {
+      return index % 2 === 0 ? 'in_progress' : 'quality_check';
+    }
+
+    if (salesOrderStatus === 'released') {
+      return index % 2 === 0 ? 'scheduled' : 'in_progress';
+    }
+
+    return 'draft';
   }
 
   private shuffleArray<T>(array: T[]): T[] {

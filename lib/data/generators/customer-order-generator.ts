@@ -2,64 +2,53 @@
 // Generates customer orders over specified months (6, 12, or 18)
 
 import { BaseGenerator } from './base-generator';
+import {
+  SAMPLE_CUSTOMERS,
+  getSampleProductProfile,
+  roundCurrency,
+} from './sample-data-catalog';
 
 export class CustomerOrderGenerator extends BaseGenerator {
-  private customerNames: string[] = [];
   private productCodes: string[] = [];
-  private deliveryLocations: string[] = [];
 
   async generate(): Promise<number> {
-    // Get products from BOM table (products table removed)
+    // Get products and BOM-derived prices from BOM and inventory
     const [bomItems]: any = await this.executeQuery(
-      `SELECT DISTINCT product_code, product_description 
+      `SELECT b.product_code, MAX(b.product_description) AS product_description,
+              SUM(COALESCE(b.quantity_per_unit, 0) * COALESCE(i.cost_per_unit, 0)) AS standard_price
+       FROM bom b
+       LEFT JOIN inventory i ON i.material_code = b.material_code
        FROM bom 
-       WHERE is_active = 1
-       AND (effective_date IS NULL OR effective_date <= CAST(GETDATE() AS DATE))
-       AND (expiry_date IS NULL OR expiry_date >= CAST(GETDATE() AS DATE))`
+       WHERE b.is_active = 1
+       AND (b.effective_date IS NULL OR b.effective_date <= CAST(GETDATE() AS DATE))
+       AND (b.expiry_date IS NULL OR b.expiry_date >= CAST(GETDATE() AS DATE))
+       GROUP BY b.product_code`
     );
     this.productCodes = bomItems.map((b: any) => b.product_code);
     const productPrices: Record<string, number> = {};
-    // Use default price since price not stored in BOM
     bomItems.forEach((b: any) => {
-      productPrices[b.product_code] = 100; // Default price
+      const productProfile = getSampleProductProfile(b.product_code);
+      const derivedPrice = Number(b.standard_price || 0);
+      productPrices[b.product_code] = roundCurrency(derivedPrice > 0 ? derivedPrice : productProfile.fallbackUnitPrice);
     });
 
     if (this.productCodes.length === 0) {
       return 0;
     }
 
-    // Generate unique customer names
-    const customerPrefixes = ['ABC', 'XYZ', 'Global', 'Premium', 'Elite', 'Prime', 'Super', 'Mega'];
-    const customerSuffixes = ['Corp', 'Industries', 'Ltd', 'Inc', 'Group', 'Solutions', 'Enterprises'];
-    for (let i = 1; i <= 15; i++) {
-      const prefix = this.randomElement(customerPrefixes);
-      const suffix = this.randomElement(customerSuffixes);
-      this.customerNames.push(`${prefix} ${suffix} ${i}`);
-    }
-
-    // Generate delivery locations
-    const cities = ['Mumbai', 'Delhi', 'Bangalore', 'Chennai', 'Kolkata', 'Hyderabad', 'Pune', 'Ahmedabad'];
-    const states = ['Maharashtra', 'Karnataka', 'Tamil Nadu', 'West Bengal', 'Gujarat', 'Telangana'];
-    for (let i = 0; i < 20; i++) {
-      const city = this.randomElement(cities);
-      const state = this.randomElement(states);
-      const address = `${this.randomInt(1, 999)} ${this.randomElement(['Street', 'Road', 'Avenue', 'Lane'])}`;
-      this.deliveryLocations.push(`${address}, ${city}, ${state} ${this.randomInt(100000, 999999)}`);
-    }
-
-    // Scale order count based on months: 6 months = 1000-2000, 12 months = 2000-4000, 18 months = 3000-6000
-    // Increased for load testing
-    const baseMin = 1000;
-    const baseMax = 2000;
+    const baseMin = 24;
+    const baseMax = 48;
     const multiplier = this.months / 6;
-    const minCount = Math.max(1, Math.floor(baseMin * multiplier)); // Ensure at least 1
-    const maxCount = Math.max(minCount, Math.floor(baseMax * multiplier)); // Ensure max >= min
+    const minCount = Math.max(1, Math.floor(baseMin * multiplier));
+    const maxCount = Math.max(minCount, Math.floor(baseMax * multiplier));
     const orderCount = this.randomInt(minCount, maxCount);
     const statusDistribution = [
-      { status: 'completed', weight: 60 },
-      { status: 'submitted', weight: 25 },
-      { status: 'draft', weight: 10 },
-      { status: 'cancelled', weight: 5 },
+      { status: 'completed', weight: 30 },
+      { status: 'in_production', weight: 25 },
+      { status: 'approved', weight: 20 },
+      { status: 'submitted', weight: 15 },
+      { status: 'draft', weight: 7 },
+      { status: 'cancelled', weight: 3 },
     ];
 
     let count = 0;
@@ -81,27 +70,26 @@ export class CustomerOrderGenerator extends BaseGenerator {
         const deliveryDate = new Date(orderDate);
         deliveryDate.setDate(deliveryDate.getDate() + this.randomInt(7, 30));
 
-        const productCode = this.randomElement(this.productCodes);
-        const quantity = this.randomInt(100, 5000);
+        const customerProfile = SAMPLE_CUSTOMERS[(i - 1) % SAMPLE_CUSTOMERS.length];
+        const preferredProducts = customerProfile.preferredProducts.filter((productCode) => this.productCodes.includes(productCode));
+        const selectableProducts = preferredProducts.length > 0 ? preferredProducts : this.productCodes;
+        const productCode = selectableProducts[(i - 1) % selectableProducts.length];
+        const productProfile = getSampleProductProfile(productCode);
+        const quantityOptions = productProfile.orderQuantities;
+        const quantity = quantityOptions[(i - 1) % quantityOptions.length];
         const price = productPrices[productCode] || 100;
-        const subtotal = price * quantity;
-        const tax = subtotal * 0.18; // 18% GST
-        const total = subtotal + tax;
+        const total = roundCurrency(price * quantity);
 
         // Select status based on distribution
         const status = this.selectByWeight(statusDistribution);
 
         const customerOrderId = `CO-${this.tenantId}-${String(i).padStart(5, '0')}`;
-        const customerName = this.randomElement(this.customerNames);
-        const deliveryLocation = this.randomElement(this.deliveryLocations);
-        const paymentTerms = this.randomElement([
-          'Net 30',
-          'Net 45',
-          'Net 60',
-          'COD',
-          'Advance 50%, Balance on Delivery',
-        ]);
-        const internalNotes = this.randomBoolean() ? `Order notes for ${customerName}` : null;
+        const customerName = customerProfile.name;
+        const deliveryLocation = customerProfile.deliveryLocations[(i - 1) % customerProfile.deliveryLocations.length];
+        const paymentTerms = customerProfile.paymentTerms;
+        const internalNotes = status === 'draft'
+          ? `Awaiting commercial confirmation for ${productCode}`
+          : `Sample demand plan for ${productCode}`;
         const userEmail = await this.getRandomUserEmail();
 
         // Check if order exists
@@ -126,7 +114,7 @@ export class CustomerOrderGenerator extends BaseGenerator {
               productCode,
               quantity,
               price,
-              tax,
+              0,
               total,
               paymentTerms,
               internalNotes,

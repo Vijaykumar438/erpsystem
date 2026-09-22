@@ -2,14 +2,15 @@
 // Generates quality inspections linked to production orders
 
 import { BaseGenerator } from './base-generator';
+import { SAMPLE_INSPECTORS } from './sample-data-catalog';
 
 export class QualityGenerator extends BaseGenerator {
   async generate(): Promise<number> {
-    // Get production orders that are completed or in progress
+    // Get production orders that are ready for inspection
     const [productionOrders]: any = await this.executeQuery(
-      `SELECT production_order_id, produced_qty, good_count, reject_count
+      `SELECT production_order_id, produced_qty, good_count, reject_count, end_date, status
        FROM production_orders
-       WHERE status IN ('completed', 'quality_check', 'in_progress')
+       WHERE status IN ('completed', 'quality_check')
        AND produced_qty > 0`
     );
 
@@ -17,19 +18,7 @@ export class QualityGenerator extends BaseGenerator {
       return 0;
     }
 
-    // Scale count based on months: 6 months = 400-800, 12 months = 800-1600, 18 months = 1200-2400
-    // Increased for load testing
-    const baseMin = 400;
-    const baseMax = 800;
-    const multiplier = this.months / 6;
-    const inspectionCount = Math.min(
-      this.randomInt(
-        Math.floor(baseMin * multiplier),
-        Math.floor(baseMax * multiplier)
-      ),
-      productionOrders.length
-    );
-    const selectedOrders = this.shuffleArray([...productionOrders]).slice(0, inspectionCount);
+    const selectedOrders = productionOrders;
 
     const dispositionDistribution = [
       { disposition: 'accept', weight: 70 },
@@ -37,9 +26,8 @@ export class QualityGenerator extends BaseGenerator {
       { disposition: 'reject', weight: 10 },
     ];
 
-    const inspectors = ['Quality Inspector 1', 'Quality Inspector 2', 'John Doe', 'Jane Smith', 'QA Manager'];
     const capTightnessOptions = ['Tight', 'Normal', 'Loose'];
-    const leakTestOptions = ['Pass', 'Fail', 'Marginal'];
+    const leakTestOptions = ['Pass', 'Pass', 'Marginal'];
 
     let count = 0;
     for (let i = 0; i < selectedOrders.length; i++) {
@@ -74,18 +62,21 @@ export class QualityGenerator extends BaseGenerator {
         const labelIssues = Math.floor(failed * this.randomDecimal(0.05, 0.15));
         const otherDefects = failed - visualDefects - dimensionIssues - weightDeviation - capDefects - labelIssues;
 
-        const inspectionDate = this.randomDateInPast(); // Uses this.months from constructor
-        const inspector = this.randomElement(inspectors);
+        const inspectionDate = po.end_date ? new Date(po.end_date) : this.randomDateInPast();
+        inspectionDate.setHours(inspectionDate.getHours() + 4);
+        const inspector = SAMPLE_INSPECTORS[i % SAMPLE_INSPECTORS.length];
         const capTightness = this.randomElement(capTightnessOptions);
-        const ballCount = this.randomInt(0, 5);
-        const ballColorMatch = this.randomBoolean();
+        const ballCount = 1;
+        const ballColorMatch = true;
         const leakTest = this.randomElement(leakTestOptions);
         const visualDefectsText = visualDefects > 0 ? 'Surface scratches, discoloration' : null;
         const otherDescription = otherDefects > 0 ? 'Other quality issues detected' : null;
-        const inspectionResult = disposition === 'accept' ? 'PASS' : disposition === 'conditional_accept' ? 'CONDITIONAL' : 'FAIL';
+        const inspectionResult = disposition === 'reject' ? 'fail' : 'pass';
         const rejectionReason = disposition === 'reject' ? 'Quality standards not met' : null;
         const approvedForShipping = disposition !== 'reject';
-        const remarks = this.randomBoolean() ? `Quality inspection notes for ${po.production_order_id}` : null;
+        const remarks = approvedForShipping
+          ? `Inspection cleared for dispatch against ${po.production_order_id}`
+          : `Hold shipment until rework is completed for ${po.production_order_id}`;
         const status = 'completed';
         const userEmail = await this.getRandomUserEmail();
 
@@ -144,15 +135,6 @@ export class QualityGenerator extends BaseGenerator {
     }
 
     return count;
-  }
-
-  private shuffleArray<T>(array: T[]): T[] {
-    const shuffled = [...array];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    return shuffled;
   }
 
   private selectByWeight<T extends { weight: number; disposition?: string }>(items: T[]): string {

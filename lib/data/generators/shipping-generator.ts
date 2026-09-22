@@ -2,63 +2,50 @@
 // Generates shipping schedules linked to sales orders
 
 import { BaseGenerator } from './base-generator';
+import { SAMPLE_LOGISTICS } from './sample-data-catalog';
 
 export class ShippingGenerator extends BaseGenerator {
   async generate(): Promise<number> {
-    // Get sales orders that are completed or released
-    const [salesOrders]: any = await this.executeQuery(
-      `SELECT sales_order_id, customer_order_id, product_code, quantity, due_date
-       FROM sales_orders
-       WHERE status IN ('completed', 'released')
-       ORDER BY created_at`
+    const [salesOrderRows]: any = await this.executeQuery(
+      `SELECT so.sales_order_id, so.customer_order_id, so.product_code, so.quantity, so.due_date,
+              so.status AS sales_status, co.delivery_location, qi.approved_for_shipping
+       FROM sales_orders so
+       INNER JOIN customer_orders co ON co.customer_order_id = so.customer_order_id
+       INNER JOIN production_orders po ON po.sales_order_id = so.sales_order_id
+       INNER JOIN quality_inspections qi ON qi.production_order_id = po.production_order_id
+       ORDER BY so.created_at`
     );
+
+    const salesOrders = salesOrderRows.filter((row: any) => Boolean(row.approved_for_shipping));
 
     if (salesOrders.length === 0) {
       return 0;
     }
 
-    // Scale count based on months: 6 months = 300-600, 12 months = 600-1200, 18 months = 900-1800
-    // Increased for load testing
-    const baseMin = 300;
-    const baseMax = 600;
-    const multiplier = this.months / 6;
-    const shippingCount = Math.min(
-      this.randomInt(
-        Math.floor(baseMin * multiplier),
-        Math.floor(baseMax * multiplier)
-      ),
-      salesOrders.length
-    );
-    const selectedOrders = this.shuffleArray([...salesOrders]).slice(0, shippingCount);
-
-    const statusDistribution = [
-      { status: 'delivered', weight: 60 },
-      { status: 'in_transit', weight: 25 },
-      { status: 'planned', weight: 10 },
-      { status: 'pod_received', weight: 5 },
-    ];
-
-    const vehicleNumbers = ['MH-01-AB-1234', 'DL-02-CD-5678', 'KA-03-EF-9012', 'TN-04-GH-3456', 'GJ-05-IJ-7890'];
-    const drivers = ['Rajesh Kumar', 'Amit Singh', 'Vikram Patel', 'Suresh Reddy', 'Anil Sharma'];
-    const cities = ['Mumbai', 'Delhi', 'Bangalore', 'Chennai', 'Kolkata', 'Hyderabad', 'Pune'];
+    const selectedOrders = salesOrders;
 
     let count = 0;
     for (let i = 0; i < selectedOrders.length; i++) {
       try {
         const so = selectedOrders[i];
         const shippingId = `SHIP-${this.tenantId}-${String(i + 1).padStart(5, '0')}`;
+        const logistics = SAMPLE_LOGISTICS[i % SAMPLE_LOGISTICS.length];
         
-        const status = this.selectByWeight(statusDistribution);
-        const dispatchDate = this.randomDateInPast(); // Uses this.months from constructor
+        const status = this.deriveShippingStatus(so.sales_status, i);
+        const dueDate = new Date(so.due_date);
+        const dispatchDate = new Date(dueDate);
+        dispatchDate.setDate(dispatchDate.getDate() - 2);
         const expectedDeliveryDate = new Date(dispatchDate);
-        expectedDeliveryDate.setDate(expectedDeliveryDate.getDate() + this.randomInt(1, 5));
+        expectedDeliveryDate.setDate(expectedDeliveryDate.getDate() + 2);
         
-        const vehicleNumber = this.randomElement(vehicleNumbers);
-        const driverName = this.randomElement(drivers);
-        const driverContact = `+91-${this.randomInt(9000000000, 9999999999)}`;
+        const vehicleNumber = logistics.vehicleNumber;
+        const driverName = logistics.driverName;
+        const driverContact = logistics.driverContact;
         const quantity = so.quantity;
-        const destination = `${this.randomInt(1, 999)} ${this.randomElement(['Street', 'Road', 'Avenue'])}, ${this.randomElement(cities)}`;
-        const shippingNotes = this.randomBoolean() ? `Shipping notes for ${so.sales_order_id}` : null;
+        const destination = so.delivery_location;
+        const shippingNotes = status === 'planned'
+          ? `Awaiting dispatch slot for ${so.sales_order_id}`
+          : `Dispatch planned for ${so.sales_order_id}`;
         
         let dispatchedAt = null;
         let deliveredAt = null;
@@ -115,25 +102,13 @@ export class ShippingGenerator extends BaseGenerator {
     return count;
   }
 
-  private shuffleArray<T>(array: T[]): T[] {
-    const shuffled = [...array];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  private deriveShippingStatus(salesStatus: string, index: number): string {
+    if (salesStatus === 'completed') {
+      return index % 4 === 0 ? 'pod_received' : 'delivered';
     }
-    return shuffled;
-  }
 
-  private selectByWeight<T extends { weight: number; status: string }>(items: T[]): string {
-    const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
-    let random = Math.random() * totalWeight;
-    for (const item of items) {
-      random -= item.weight;
-      if (random <= 0) {
-        return item.status;
-      }
-    }
-    return items[0].status;
+    return index % 2 === 0 ? 'in_transit' : 'planned';
+  }
   }
 }
 

@@ -2,38 +2,23 @@
 // Generates production operations records
 
 import { BaseGenerator } from './base-generator';
+import { SAMPLE_OPERATORS } from './sample-data-catalog';
 
 export class OperationsGenerator extends BaseGenerator {
   async generate(): Promise<number> {
     // Get production orders
     // production_line removed - production lines are managed centrally from Station Mapping module
     const [productionOrders]: any = await this.executeQuery(
-      `SELECT production_order_id, tact_time, actual_cycle_time
+      `SELECT production_order_id, tact_time, actual_cycle_time, status, start_date, end_date, operator_name
        FROM production_orders
-       WHERE status IN ('completed', 'in_progress')`
+       WHERE status IN ('completed', 'quality_check', 'in_progress', 'scheduled', 'draft')`
     );
 
     if (productionOrders.length === 0) {
       return 0;
     }
 
-    // Scale count based on months: 6 months = 500-1000, 12 months = 1000-2000, 18 months = 1500-3000
-    // Increased for load testing
-    const baseMin = 500;
-    const baseMax = 1000;
-    const multiplier = this.months / 6;
-    const operationCount = Math.min(
-      this.randomInt(
-        Math.floor(baseMin * multiplier),
-        Math.floor(baseMax * multiplier)
-      ),
-      productionOrders.length
-    );
-    const selectedOrders = this.shuffleArray([...productionOrders]).slice(0, operationCount);
-
-    // station_id removed - production flows through all 6 fixed stations sequentially
-    const operators = ['Operator 1', 'Operator 2', 'Operator 3', 'John Doe', 'Jane Smith'];
-    const statuses = ['completed', 'in_progress', 'pending'];
+    const selectedOrders = productionOrders;
 
     let count = 0;
     for (let i = 0; i < selectedOrders.length; i++) {
@@ -42,15 +27,17 @@ export class OperationsGenerator extends BaseGenerator {
         const operationId = `OP-${this.tenantId}-${String(i + 1).padStart(5, '0')}`;
         
         // station_id removed
-        const operatorName = this.randomElement(operators);
-        const startTime = this.randomDateInPast(); // Uses this.months from constructor
-        const endTime = new Date(startTime);
-        endTime.setMinutes(endTime.getMinutes() + this.randomInt(30, 480));
-        
+        const operatorName = po.operator_name || SAMPLE_OPERATORS[i % SAMPLE_OPERATORS.length];
+        const startTime = po.start_date ? new Date(po.start_date) : this.randomDateInPast();
         const plannedCycleTime = po.tact_time || 3.0;
-        const actualCycleTime = po.actual_cycle_time || plannedCycleTime * this.randomDecimal(0.9, 1.2);
-        const status = this.randomElement(statuses);
-        const downtimeMinutes = status === 'completed' ? this.randomInt(0, 30) : this.randomInt(0, 60);
+        const actualCycleTime = po.actual_cycle_time || plannedCycleTime;
+        const durationMinutes = Math.max(plannedCycleTime, actualCycleTime);
+        const endTime = po.end_date
+          ? new Date(po.end_date)
+          : new Date(startTime.getTime() + durationMinutes * 60 * 1000);
+        
+        const status = this.deriveOperationStatus(po.status);
+        const downtimeMinutes = Math.max(0, Math.round(actualCycleTime - plannedCycleTime));
 
         // Check if operation exists
         const [existing]: any = await this.executeQuery(
@@ -87,13 +74,16 @@ export class OperationsGenerator extends BaseGenerator {
     return count;
   }
 
-  private shuffleArray<T>(array: T[]): T[] {
-    const shuffled = [...array];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  private deriveOperationStatus(productionStatus: string): string {
+    if (productionStatus === 'completed' || productionStatus === 'quality_check') {
+      return 'completed';
     }
-    return shuffled;
+
+    if (productionStatus === 'in_progress') {
+      return 'in_progress';
+    }
+
+    return 'pending';
   }
 }
 
