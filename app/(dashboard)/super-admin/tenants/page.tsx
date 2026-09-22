@@ -633,6 +633,30 @@ export default function TenantManagementPage() {
     }
   };
 
+  const handleClearTenantSqlData = (tenant: Tenant) => {
+    Modal.confirm({
+      title: 'Clear Tenant SQL Data',
+      content: `This will delete tenant database table data for ${tenant.tenantName} without deleting the SaaS tenant record. Do you want to continue?`,
+      okText: 'Yes, Clear Data',
+      okType: 'danger',
+      onOk: async () => {
+        try {
+          const response = await api.post('/api/setup/clear-tenant-data', {
+            tenantId: tenant.tenantId,
+          });
+          const data = await response.json();
+          if (data.success) {
+            message.success(data.message || 'Tenant SQL data cleared successfully');
+          } else {
+            message.error(data.message || 'Failed to clear tenant SQL data');
+          }
+        } catch (error) {
+          message.error('Failed to clear tenant SQL data');
+        }
+      },
+    });
+  };
+
   const handleStartPopulation = async () => {
     if (!currentPopulatingTenant?.tenantId || selectedStages.length === 0) {
       message.warning('Please select at least one stage');
@@ -880,6 +904,13 @@ export default function TenantManagementPage() {
       icon: <DatabaseOutlined />,
       label: 'Populate Tenant Data',
       onClick: () => handlePopulateTenantData(tenant),
+    },
+    {
+      key: 'clear_sql_data',
+      icon: <DeleteOutlined />,
+      label: 'Clear Tenant SQL Data',
+      danger: true,
+      onClick: () => handleClearTenantSqlData(tenant),
     },
     { type: 'divider' },
     {
