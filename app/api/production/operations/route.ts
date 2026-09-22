@@ -4,7 +4,7 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapOperationResponse } from '@/lib/utils/data-mapper';
-import { syncProductionOrderProducedQtyFromScada } from '@/lib/utils/production-progress';
+import { syncProductionOrderProducedQtyFromScada, syncProductionOrderQualityCountsFromScada } from '@/lib/utils/production-progress';
 
 // SCADA tag names that map to Operations
 const SCADA_OPERATIONS_TAGS = [
@@ -324,6 +324,14 @@ async function completeOperationFromScada(db: any, dbType: string, operation: an
         }
       }
     }
+  }
+
+  if (updated?.production_order_id) {
+    await syncProductionOrderQualityCountsFromScada(
+      db,
+      dbType,
+      updated.production_order_id
+    );
   }
 
   await syncParentStatuses(db, dbType, operation.production_order_id || null);

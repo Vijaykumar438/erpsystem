@@ -1,6 +1,8 @@
 import { DatabaseConnection } from '@/lib/db/tenant-db';
 
 const S6_PROCESSED_COUNT_TAG = 'S6_BTL_PROCESSED_CNT';
+const QC_PASS_COUNT_TAG = 'QC_PASS_COUNT';
+const QC_FAIL_COUNT_TAG = 'QC_FAIL_COUNT';
 
 function getTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
@@ -19,6 +21,34 @@ async function getScadaProcessedCount(db: DatabaseConnection): Promise<number | 
 
   const parsedValue = Number(rawValue);
   return Number.isFinite(parsedValue) ? parsedValue : null;
+}
+
+async function getScadaQualityCounts(db: DatabaseConnection): Promise<{
+  goodCount: number | null;
+  rejectCount: number | null;
+}> {
+  const rows: any = await db.query(
+    'SELECT tag_name, tag_value FROM scada_data WHERE tag_name IN (?, ?)',
+    [QC_PASS_COUNT_TAG, QC_FAIL_COUNT_TAG]
+  );
+
+  let goodCount: number | null = null;
+  let rejectCount: number | null = null;
+
+  for (const row of rows || []) {
+    const parsedValue = Number(row.tag_value);
+    const normalizedValue = Number.isFinite(parsedValue) ? Math.max(0, Math.floor(parsedValue)) : null;
+
+    if (row.tag_name === QC_PASS_COUNT_TAG) {
+      goodCount = normalizedValue;
+    }
+
+    if (row.tag_name === QC_FAIL_COUNT_TAG) {
+      rejectCount = normalizedValue;
+    }
+  }
+
+  return { goodCount, rejectCount };
 }
 
 export async function getBallsPerProduct(
@@ -91,4 +121,25 @@ export async function syncProductionOrderProducedQtyFromScada(
   );
 
   return clampedProducedQty;
+}
+
+export async function syncProductionOrderQualityCountsFromScada(
+  db: DatabaseConnection,
+  dbType: string,
+  productionOrderId: string
+): Promise<void> {
+  if (!productionOrderId) {
+    return;
+  }
+
+  const { goodCount, rejectCount } = await getScadaQualityCounts(db);
+
+  await db.query(
+    `UPDATE production_orders
+     SET good_count = COALESCE(?, good_count),
+         reject_count = COALESCE(?, reject_count),
+         last_updated = ${getTimestampFunction(dbType)}
+     WHERE production_order_id = ?`,
+    [goodCount, rejectCount, productionOrderId]
+  );
 }
