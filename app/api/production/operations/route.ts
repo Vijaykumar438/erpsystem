@@ -69,6 +69,33 @@ function calculateActualCycleTimeMinutes(startTime?: string | null, endTime?: st
   return Number((diffMs / 60000).toFixed(2));
 }
 
+async function getBlockingMaintenance(db: any) {
+  const maintenances: any = await db.query(
+    `SELECT maintenance_id, equipment_name, status,
+            planned_start_date, planned_end_date,
+            actual_start_date, actual_end_date,
+            start_date, end_date
+     FROM maintenance
+     WHERE status IN ('scheduled', 'in_progress')`
+  );
+
+  const now = new Date();
+
+  return (maintenances || []).find((maintenance: any) => {
+    const startValue = maintenance.status === 'in_progress'
+      ? (maintenance.actual_start_date || maintenance.start_date || maintenance.planned_start_date)
+      : (maintenance.planned_start_date || maintenance.start_date || maintenance.actual_start_date);
+    const endValue = maintenance.status === 'in_progress'
+      ? (maintenance.actual_end_date || maintenance.end_date || maintenance.planned_end_date)
+      : (maintenance.planned_end_date || maintenance.end_date || maintenance.actual_end_date);
+
+    const start = parseOperationDate(startValue);
+    const end = parseOperationDate(endValue);
+
+    return start && end && now >= start && now <= end;
+  }) || null;
+}
+
 async function syncParentStatuses(db: any, dbType: string, productionOrderId?: string | null) {
   if (!productionOrderId) {
     return;
@@ -443,6 +470,16 @@ export async function POST(request: NextRequest) {
 
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
+
+    if (body.status === 'in_progress') {
+      const blockingMaintenance = await getBlockingMaintenance(db);
+      if (blockingMaintenance) {
+        return NextResponse.json({
+          success: false,
+          message: `Cannot set operation to in_progress during maintenance window ${blockingMaintenance.maintenance_id}${blockingMaintenance.equipment_name ? ` (${blockingMaintenance.equipment_name})` : ''}.`,
+        }, { status: 400 });
+      }
+    }
 
     // Generate operation ID if not provided
     const existing: any = await db.query('SELECT COUNT(*) as count FROM operations');
