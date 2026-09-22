@@ -12,7 +12,6 @@ import { MaterialOrderGenerator } from './material-order-generator';
 import { QualityGenerator } from './quality-generator';
 import { ShippingGenerator } from './shipping-generator';
 import { OEEGenerator } from './oee-generator';
-import { SPCGenerator } from './spc-generator';
 import { OperationsGenerator } from './operations-generator';
 import { MaintenanceGenerator } from './maintenance-generator';
 import { SOPGenerator } from './sop-generator';
@@ -31,7 +30,6 @@ export interface GenerationResult {
   qualityInspections: number;
   shippingSchedules: number;
   oeeRecords: number;
-  spcRecords: number;
   operations: number;
   maintenance: number;
   sops: number;
@@ -54,7 +52,6 @@ export class TenantDataGenerator {
     quality: QualityGenerator;
     shipping: ShippingGenerator;
     oee: OEEGenerator;
-    spc: SPCGenerator;
     operations: OperationsGenerator;
     maintenance: MaintenanceGenerator;
     sops: SOPGenerator;
@@ -91,7 +88,6 @@ export class TenantDataGenerator {
       quality: new QualityGenerator(connection, tenantId, months, createStageProgressCallback('quality_inspections')),
       shipping: new ShippingGenerator(connection, tenantId, months, createStageProgressCallback('shipping_schedules')),
       oee: new OEEGenerator(connection, tenantId, months, createStageProgressCallback('oee_records')),
-      spc: new SPCGenerator(connection, tenantId, months, createStageProgressCallback('spc_records')),
       operations: new OperationsGenerator(connection, tenantId, months, createStageProgressCallback('operations')),
       maintenance: new MaintenanceGenerator(connection, tenantId, months, createStageProgressCallback('maintenance')),
       sops: new SOPGenerator(connection, tenantId, months, createStageProgressCallback('sops')),
@@ -107,7 +103,6 @@ export class TenantDataGenerator {
     const tables = [
       'audit_log',
       'bottle_traceability',
-      'spc',
       'oee',
       'operations',
       'quality_inspections',
@@ -150,7 +145,6 @@ export class TenantDataGenerator {
       qualityInspections: 0,
       shippingSchedules: 0,
       oeeRecords: 0,
-      spcRecords: 0,
       operations: 0,
       maintenance: 0,
       sops: 0,
@@ -197,9 +191,6 @@ export class TenantDataGenerator {
 
       console.log('Generating OEE records...');
       result.oeeRecords = await this.generators.oee.generate();
-
-      console.log('Generating SPC records...');
-      result.spcRecords = await this.generators.spc.generate();
 
       console.log('Generating operations...');
       result.operations = await this.generators.operations.generate();

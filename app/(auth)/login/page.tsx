@@ -123,7 +123,7 @@ export default function LoginPage() {
     {
       icon: <CheckCircleOutlined className="text-4xl" />,
       title: 'Quality Assurance',
-      description: 'Explore SPC monitoring, OEE calculations, and quality control processes used in industry.',
+      description: 'Explore OEE calculations and quality control processes used in industry.',
       gradient: 'from-indigo-500 to-blue-500',
       color: 'indigo'
     },
@@ -245,7 +245,7 @@ export default function LoginPage() {
                 { step: '3', title: 'Production Planning', desc: 'Master production order creation' },
                 { step: '4', title: 'Material Management', desc: 'Calculate and manage material requirements' },
                 { step: '5', title: 'Production Execution', desc: 'Track real-time production operations' },
-                { step: '6', title: 'Quality Control', desc: 'Perform quality inspections and SPC analysis' },
+                { step: '6', title: 'Quality Control', desc: 'Perform quality inspections and reviews' },
                 { step: '7', title: 'Shipping & Delivery', desc: 'Manage dispatch and delivery processes' }
               ].map((item, index) => (
                 <div key={index} className="flex items-center gap-4 bg-white rounded-xl p-4 border border-gray-100 hover:border-indigo-200 hover:shadow-md transition-all">
@@ -282,7 +282,7 @@ export default function LoginPage() {
                 { name: 'ERP Fundamentals', desc: 'Core concepts' },
                 { name: 'Production Planning', desc: 'Operations management' },
                 { name: 'Inventory Control', desc: 'Stock optimization' },
-                { name: 'Quality Management', desc: 'SPC & OEE' },
+                { name: 'Quality Management', desc: 'OEE & inspection reviews' },
                 { name: 'Data Analytics', desc: 'Reporting & insights' },
                 { name: 'Process Optimization', desc: 'Workflow efficiency' }
               ].map((skill, index) => (

@@ -28,7 +28,6 @@
 ### ✅ Quality Module
 - **[05.1 - Quality Inspections](./05-quality/inspections.md)** - Quality inspection workflow, defect tracking, disposition management
 - **[05.2 - OEE](./05-quality/oee.md)** - Overall Equipment Effectiveness calculation and monitoring
-- **[05.3 - SPC](./05-quality/spc.md)** - Statistical Process Control, control charts, out-of-control detection
 
 ### 🔍 Traceability
 - **[06 - Traceability](./06-traceability.md)** - Bottle ID generation, traceability tracking, end-to-end product tracking

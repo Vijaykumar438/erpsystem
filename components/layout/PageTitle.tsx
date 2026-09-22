@@ -15,7 +15,6 @@ const pathNameMap: Record<string, string> = {
   '/inventory/products': 'Product Master / BOM',
   '/inventory/reorder': 'Reorder Module',
   '/quality/inspection': 'Quality Inspection',
-  '/quality/spc': 'SPC Monitoring',
   '/quality/oee': 'OEE Dashboard',
   '/traceability': 'Traceability',
   '/maintenance': 'Maintenance',

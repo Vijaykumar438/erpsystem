@@ -58,11 +58,6 @@ export const REQUIRED_TABLES_SCHEMA: Record<string, string[]> = {
     'ideal_cycle_time', 'actual_cycle_time', 'performance', 'good_units',
     'total_units', 'quality', 'oee_value', 'created_at'
   ],
-  spc: [
-    'spc_id', 'production_order_id', 'parameter_id', 'parameter_name',
-    'target_value', 'ucl', 'lcl', 'recorded_value', 'out_of_control',
-    'control_chart_type', 'status', 'measured_at', 'measured_by'
-  ],
   bottle_traceability: [
     'bottle_id', 'production_order_id', 'product_code', 'materials_used',
     'production_date', 'shift_id', 'operator_name', 'production_station',
@@ -305,21 +300,6 @@ export const COLUMN_TYPE_MAPPINGS: Record<string, Record<string, string>> = {
     quality: 'DECIMAL(6,2)',
     oee_value: 'DECIMAL(10,2)',
     created_at: 'TIMESTAMP',
-  },
-  spc: {
-    spc_id: 'VARCHAR(50)',
-    production_order_id: 'VARCHAR(50)',
-    parameter_id: 'VARCHAR(50)',
-    parameter_name: 'VARCHAR(100)',
-    target_value: 'DECIMAL(10,2)',
-    ucl: 'DECIMAL(10,2)',
-    lcl: 'DECIMAL(10,2)',
-    recorded_value: 'DECIMAL(10,2)',
-    out_of_control: 'BOOLEAN',
-    control_chart_type: 'VARCHAR(50)',
-    status: 'VARCHAR(50)',
-    measured_at: 'TIMESTAMP',
-    measured_by: 'VARCHAR(150)',
   },
   bottle_traceability: {
     bottle_id: 'VARCHAR(50)',

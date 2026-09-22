@@ -134,10 +134,6 @@ export default function Sidebar() {
             label: 'Quality Inspection',
           },
           {
-            key: '/quality/spc',
-            label: 'SPC Monitoring',
-          },
-          {
             key: '/quality/oee',
             label: 'OEE Dashboard',
           },

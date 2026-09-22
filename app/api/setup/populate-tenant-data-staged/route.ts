@@ -287,9 +287,6 @@ export async function POST(request: NextRequest) {
         case 'oee_records':
           result.oeeRecords = await generator.generators.oee.generate();
           break;
-        case 'spc_records':
-          result.spcRecords = await generator.generators.spc.generate();
-          break;
         case 'operations':
           result.operations = await generator.generators.operations.generate();
           break;

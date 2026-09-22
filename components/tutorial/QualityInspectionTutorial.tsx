@@ -171,31 +171,6 @@ export default function QualityInspectionTutorial() {
             </Button>
           </Card>
 
-          <Card 
-            size="small" 
-            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
-            onClick={() => router.push('/quality/spc')}
-          >
-            <div className="flex items-center gap-3">
-              <CheckCircleOutlined className="text-3xl text-blue-600" />
-              <div>
-                <Text strong className="text-lg">SPC Monitoring</Text>
-                <br />
-                <Text type="secondary" className="text-sm">Monitor quality trends and statistical process control</Text>
-              </div>
-            </div>
-            <Button 
-              type="primary" 
-              icon={<ArrowRightOutlined />}
-              className="mt-3 w-full"
-              onClick={(e) => {
-                e.stopPropagation();
-                router.push('/quality/spc');
-              }}
-            >
-              Go to SPC Monitoring
-            </Button>
-          </Card>
         </div>
       </Card>
 

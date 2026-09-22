@@ -225,23 +225,6 @@ export interface OEE {
   createdAt: string;
 }
 
-// SPC
-export interface SPC {
-  spcId: string;
-  productionOrderId: string;
-  parameterId: string;
-  parameterName: string;
-  targetValue: number;
-  ucl: number;
-  lcl: number;
-  recordedValue: number;
-  outOfControl?: boolean;
-  controlChartType?: string;
-  status: 'ok' | 'warning' | 'out_of_control';
-  measuredAt: string;
-  measuredBy?: string;
-}
-
 // Bottle Traceability
 export interface BottleTraceability {
   bottleId: string;

@@ -11,7 +11,6 @@ export type StageId =
   | 'quality_inspections'
   | 'shipping_schedules'
   | 'oee_records'
-  | 'spc_records'
   | 'operations'
   | 'traceability'
   | 'maintenance'
@@ -98,13 +97,6 @@ export const STAGES: Stage[] = [
     estimatedCount: { min: 30, max: 45 },
   },
   {
-    id: 'spc_records',
-    name: 'SPC Records',
-    description: 'Generate Statistical Process Control records',
-    estimatedTime: 4,
-    estimatedCount: { min: 25, max: 40 },
-  },
-  {
     id: 'operations',
     name: 'Operations',
     description: 'Generate production operations records',
@@ -151,7 +143,6 @@ export function getStageDescription(stageId: StageId, months: number = 6): strin
     'quality_inspections',
     'shipping_schedules',
     'oee_records',
-    'spc_records',
     'operations',
     'traceability',
     'maintenance',

@@ -73,15 +73,6 @@ export default function QualityReportTutorial() {
               <Text strong className="text-xs block">Quality Report</Text>
               <Text type="secondary" className="text-xs">Analyze quality performance</Text>
             </Card>
-            <Card 
-              size="small" 
-              className="text-center hover:shadow-md transition-all cursor-pointer border-blue-300"
-              onClick={() => router.push('/quality/spc')}
-            >
-              <LineChartOutlined className="text-2xl text-blue-500 mb-2" />
-              <Text strong className="text-xs block">SPC Monitoring</Text>
-              <Text type="secondary" className="text-xs">Process control affects quality</Text>
-            </Card>
           </div>
         </div>
 
@@ -131,31 +122,6 @@ export default function QualityReportTutorial() {
             </Button>
           </Card>
 
-          <Card 
-            size="small" 
-            className="hover:shadow-md transition-all cursor-pointer border-blue-300"
-            onClick={() => router.push('/quality/spc')}
-          >
-            <div className="flex items-center gap-3">
-              <LineChartOutlined className="text-3xl text-blue-600" />
-              <div>
-                <Text strong className="text-lg">SPC Monitoring</Text>
-                <br />
-                <Text type="secondary" className="text-sm">Monitor process control to prevent quality issues</Text>
-              </div>
-            </div>
-            <Button 
-              type="primary" 
-              icon={<ArrowRightOutlined />}
-              className="mt-3 w-full"
-              onClick={(e) => {
-                e.stopPropagation();
-                router.push('/quality/spc');
-              }}
-            >
-              Go to SPC Monitoring
-            </Button>
-          </Card>
         </div>
       </Card>
 

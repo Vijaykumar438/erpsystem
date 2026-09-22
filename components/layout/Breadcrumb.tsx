@@ -24,7 +24,6 @@ export default function Breadcrumb() {
     reorder: 'Reorder Module',
     quality: 'Quality',
     inspection: 'Quality Inspection',
-    spc: 'SPC Monitoring',
     oee: 'OEE Dashboard',
     traceability: 'Traceability',
     maintenance: 'Maintenance',
