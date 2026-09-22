@@ -10,6 +10,36 @@ function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
 }
 
+function formatSqlDateTime(date: Date) {
+  return date.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function parseOperationDate(value?: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const normalized = value.includes('T') ? value : value.replace(' ', 'T');
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function calculateActualCycleTimeMinutes(startTime?: string | null, endTime?: string | null) {
+  const start = parseOperationDate(startTime);
+  const end = parseOperationDate(endTime);
+
+  if (!start || !end) {
+    return null;
+  }
+
+  const diffMs = end.getTime() - start.getTime();
+  if (diffMs <= 0) {
+    return null;
+  }
+
+  return Number((diffMs / 60000).toFixed(2));
+}
+
 async function syncParentStatuses(db: any, dbType: string, productionOrderId?: string | null) {
   if (!productionOrderId) {
     return;
@@ -228,7 +258,7 @@ export async function PUT(
     const dbType = detectDatabaseType(config.dbPort);
 
     const current: any = await db.query(
-      'SELECT production_order_id FROM operations WHERE operation_id = ?',
+      'SELECT production_order_id, start_time, end_time FROM operations WHERE operation_id = ?',
       [params.id]
     );
 
@@ -246,6 +276,9 @@ export async function PUT(
     // Build dynamic UPDATE query - only update fields that are provided
     const updateFields: string[] = [];
     const updateValues: any[] = [];
+    const completionTimestamp = body.status === 'completed'
+      ? (body.endTime || current[0].end_time || formatSqlDateTime(new Date()))
+      : null;
 
     if (body.productionOrderId !== undefined) {
       updateFields.push('production_order_id = ?');
@@ -262,18 +295,32 @@ export async function PUT(
     if (body.endTime !== undefined) {
       updateFields.push('end_time = ?');
       updateValues.push(body.endTime || null);
+    } else if (completionTimestamp) {
+      updateFields.push('end_time = ?');
+      updateValues.push(completionTimestamp);
     }
     if (body.plannedCycleTime !== undefined) {
       updateFields.push('planned_cycle_time = ?');
       updateValues.push(body.plannedCycleTime ?? null);
     }
-    if (body.actualCycleTime !== undefined) {
+    if (body.actualCycleTime !== undefined && body.status !== 'completed') {
       updateFields.push('actual_cycle_time = ?');
       updateValues.push(body.actualCycleTime ?? null);
     }
     if (body.status !== undefined) {
       updateFields.push('status = ?');
       updateValues.push(body.status || null);
+    }
+
+    if (completionTimestamp) {
+      const startTimeForCycle = body.startTime !== undefined
+        ? body.startTime
+        : current[0].start_time;
+      const actualCycleTime = calculateActualCycleTimeMinutes(startTimeForCycle, completionTimestamp);
+      if (actualCycleTime !== null) {
+        updateFields.push('actual_cycle_time = ?');
+        updateValues.push(actualCycleTime);
+      }
     }
     if (body.downtimeMinutes !== undefined) {
       updateFields.push('downtime_minutes = ?');

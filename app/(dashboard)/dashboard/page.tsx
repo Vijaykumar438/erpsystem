@@ -397,9 +397,6 @@ export default function DashboardPage() {
               suffix="items"
               valueStyle={{ color: '#52c41a' }}
             />
-            <div className="text-xs text-green-600 mt-2 flex items-center gap-1">
-              <ArrowUpOutlined /> 5% from last week
-            </div>
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>

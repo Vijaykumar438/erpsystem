@@ -49,10 +49,10 @@ export class ShippingGenerator extends BaseGenerator {
         
         let dispatchedAt = null;
         let deliveredAt = null;
-        if (status === 'in_transit' || status === 'delivered' || status === 'pod_received') {
+        if (status === 'in_transit' || status === 'delivered') {
           dispatchedAt = dispatchDate;
         }
-        if (status === 'delivered' || status === 'pod_received') {
+        if (status === 'delivered') {
           deliveredAt = new Date(dispatchDate);
           deliveredAt.setDate(deliveredAt.getDate() + this.randomInt(1, 3));
         }
@@ -104,7 +104,7 @@ export class ShippingGenerator extends BaseGenerator {
 
   private deriveShippingStatus(salesStatus: string, index: number): string {
     if (salesStatus === 'completed') {
-      return index % 4 === 0 ? 'pod_received' : 'delivered';
+      return 'delivered';
     }
 
     return index % 2 === 0 ? 'in_transit' : 'planned';

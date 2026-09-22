@@ -39,6 +39,36 @@ function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
 }
 
+function formatSqlDateTime(date: Date) {
+  return date.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function parseOperationDate(value?: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const normalized = value.includes('T') ? value : value.replace(' ', 'T');
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function calculateActualCycleTimeMinutes(startTime?: string | null, endTime?: string | null) {
+  const start = parseOperationDate(startTime);
+  const end = parseOperationDate(endTime);
+
+  if (!start || !end) {
+    return null;
+  }
+
+  const diffMs = end.getTime() - start.getTime();
+  if (diffMs <= 0) {
+    return null;
+  }
+
+  return Number((diffMs / 60000).toFixed(2));
+}
+
 async function syncParentStatuses(db: any, dbType: string, productionOrderId?: string | null) {
   if (!productionOrderId) {
     return;
@@ -145,9 +175,17 @@ async function completeOperationFromScada(db: any, dbType: string, operation: an
   const updateFields: string[] = ['status = ?'];
   const updateValues: any[] = ['completed'];
 
+  const completionTimestamp = operation.end_time || formatSqlDateTime(new Date());
+
   if (!operation.end_time) {
     updateFields.push('end_time = ?');
-    updateValues.push(new Date().toISOString().slice(0, 19).replace('T', ' '));
+    updateValues.push(completionTimestamp);
+  }
+
+  const actualCycleTime = calculateActualCycleTimeMinutes(operation.start_time, completionTimestamp);
+  if (actualCycleTime !== null) {
+    updateFields.push('actual_cycle_time = ?');
+    updateValues.push(actualCycleTime);
   }
 
   try {

@@ -474,7 +474,6 @@ export default function ShippingPage() {
       planned: 'blue',
       in_transit: 'processing',
       delivered: 'success',
-      pod_received: 'success',
     };
     return colors[status] || 'default';
   };
@@ -641,7 +640,6 @@ export default function ShippingPage() {
         { text: 'Planned', value: 'planned' },
         { text: 'In Transit', value: 'in_transit' },
         { text: 'Delivered', value: 'delivered' },
-        { text: 'POD Received', value: 'pod_received' },
       ],
       onFilter: (value, record) => record.status === value,
     },
@@ -854,7 +852,6 @@ export default function ShippingPage() {
                 <Select.Option value="planned">Planned</Select.Option>
                 <Select.Option value="in_transit">In Transit</Select.Option>
                 <Select.Option value="delivered">Delivered</Select.Option>
-                <Select.Option value="pod_received">POD Received</Select.Option>
               </Select>
             </Form.Item>
           )}
@@ -890,7 +887,7 @@ export default function ShippingPage() {
           }}>
             Close
           </Button>,
-          viewingShipment && (viewingShipment.status !== 'delivered' && viewingShipment.status !== 'pod_received') && (
+          viewingShipment && viewingShipment.status !== 'delivered' && (
             <Button 
               key="edit" 
               type="primary" 

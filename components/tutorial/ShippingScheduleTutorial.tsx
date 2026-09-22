@@ -454,7 +454,7 @@ export default function ShippingScheduleTutorial() {
               field: 'Status',
               description: 'Current status of the shipment. Only visible when editing.',
               validation: 'Only visible when editing',
-              options: 'Draft, Planned, In Transit, Delivered, POD Received',
+              options: 'Draft, Planned, In Transit, Delivered',
             },
           ]}
           renderItem={(item: any) => (
@@ -577,17 +577,6 @@ export default function ShippingScheduleTutorial() {
                       <li>Linked Customer Order becomes Completed only if all its Sales Orders are now completed</li>
                       <li>Cannot be edited or deleted</li>
                     </ul>
-                  </div>
-                </div>
-              ),
-            },
-            {
-              color: 'purple',
-              children: (
-                <div>
-                  <Text strong>POD Received</Text>
-                  <div className="text-sm text-gray-600 mt-1">
-                    Proof of Delivery (POD) document has been received from customer. Final status.
                   </div>
                 </div>
               ),
@@ -721,17 +710,6 @@ export default function ShippingScheduleTutorial() {
                 </div>
               ),
             },
-            {
-              color: 'purple',
-              children: (
-                <div>
-                  <Text strong>POD Received</Text>
-                  <div className="text-sm text-gray-600 mt-1">
-                    {`When POD (Proof of Delivery) is received from customer, status changes to "POD Received". Order fulfillment is complete.`}
-                  </div>
-                </div>
-              ),
-            },
           ]}
         />
       </Card>
@@ -804,7 +782,7 @@ export default function ShippingScheduleTutorial() {
               column: 'Status',
               description: 'Current status of the shipment.',
               filterable: 'Yes, can filter by status',
-              options: 'Draft, Planned, In Transit, Delivered, POD Received',
+              options: 'Draft, Planned, In Transit, Delivered',
             },
             {
               column: 'Actions',
@@ -875,7 +853,7 @@ export default function ShippingScheduleTutorial() {
               action: 'Delete Shipment',
               location: 'Actions dropdown',
               description: 'Permanently delete shipment. Only Tenant Admin or Super Admin can do this, and it is disabled if status is not Draft or Planned.',
-              restrictions: `Only Tenant Admin or Super Admin can delete. Shipments with status "In Transit", "Delivered", or "POD Received" cannot be deleted.`,
+              restrictions: `Only Tenant Admin or Super Admin can delete. Shipments with status "In Transit" or "Delivered" cannot be deleted.`,
               warning: 'This action cannot be undone!',
             },
             {
@@ -1016,7 +994,7 @@ export default function ShippingScheduleTutorial() {
             {
               issue: 'Cannot Delete Shipment',
               cause: 'Shipment status is not "Draft" or "Planned".',
-              solution: `Only Tenant Admin or Super Admin can delete shipments. Even for those roles, only shipments with status "Draft" or "Planned" can be deleted. Shipments that are "In Transit", "Delivered", or "POD Received" cannot be deleted.`,
+              solution: `Only Tenant Admin or Super Admin can delete shipments. Even for those roles, only shipments with status "Draft" or "Planned" can be deleted. Shipments that are "In Transit" or "Delivered" cannot be deleted.`,
             },
             {
               issue: 'Bottle IDs Not Showing in Dropdown',
@@ -1102,7 +1080,7 @@ export default function ShippingScheduleTutorial() {
             'Use "Dispatch Now" for immediate dispatches to auto-set timestamps',
             'Add shipping notes for special handling requirements',
             'Monitor shipments regularly to ensure timely delivery',
-            'Update to "POD Received" when proof of delivery is confirmed',
+            'Update to "Delivered" when proof of delivery is confirmed',
           ]}
           renderItem={(item) => (
             <List.Item>
@@ -1130,7 +1108,7 @@ export default function ShippingScheduleTutorial() {
               <List.Item>Draft → Planned</List.Item>
               <List.Item>Planned → In Transit</List.Item>
               <List.Item>In Transit → Delivered</List.Item>
-              <List.Item>Delivered → POD Received</List.Item>
+              <List.Item>Delivered is the final shipping status</List.Item>
             </List>
           </Card>
           <Card title="Next Steps">
