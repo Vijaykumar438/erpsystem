@@ -24,8 +24,17 @@ export default function ProductMasterPage() {
   const [bomModalOpen, setBomModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
   const [bomForm] = Form.useForm();
-  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { tenantId, isLoading: tenantLoading, session, isTenantAdmin, isSuperAdmin } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
+  const canDeleteRecords = isTenantAdmin || isSuperAdmin;
+
+  const showDeleteRestrictedNotification = () => {
+    notification.warning({
+      message: 'Delete Restricted',
+      description: 'Only Tenant Admin or Super Admin can delete records.',
+      placement: 'topRight',
+    });
+  };
 
   useEffect(() => {
     // Don't fetch data if tutorial mode is enabled
@@ -283,6 +292,11 @@ export default function ProductMasterPage() {
   };
 
   const handleDeleteBOMItem = async (bomId: number) => {
+    if (!canDeleteRecords) {
+      showDeleteRestrictedNotification();
+      return;
+    }
+
     try {
       if (!tenantId) {
         message.error('Please select a tenant');
@@ -302,6 +316,11 @@ export default function ProductMasterPage() {
   };
 
   const handleDeleteProduct = async (productCode: string) => {
+    if (!canDeleteRecords) {
+      showDeleteRestrictedNotification();
+      return;
+    }
+
     try {
       if (!tenantId) {
         message.error('Please select a tenant');
@@ -392,16 +411,20 @@ export default function ProductMasterPage() {
           >
             BOM
           </Button>
-          <Popconfirm
-            title="Delete Product"
-            description={`Delete product ${record.productCode} and all its BOM rows?`}
-            okText="Delete"
-            okButtonProps={{ danger: true }}
-            cancelText="Cancel"
-            onConfirm={() => handleDeleteProduct(record.productCode)}
-          >
-            <Button size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
+          {canDeleteRecords ? (
+            <Popconfirm
+              title="Delete Product"
+              description={`Delete product ${record.productCode} and all its BOM rows?`}
+              okText="Delete"
+              okButtonProps={{ danger: true }}
+              cancelText="Cancel"
+              onConfirm={() => handleDeleteProduct(record.productCode)}
+            >
+              <Button size="small" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
+          ) : (
+            <Button size="small" danger icon={<DeleteOutlined />} onClick={showDeleteRestrictedNotification} />
+          )}
         </Space>
       ),
     },

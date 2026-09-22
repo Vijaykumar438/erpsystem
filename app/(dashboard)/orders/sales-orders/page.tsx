@@ -31,8 +31,17 @@ export default function SalesOrdersPage() {
   const [viewingOrder, setViewingOrder] = useState<SalesOrder | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [form] = Form.useForm();
-  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { tenantId, isLoading: tenantLoading, session, isTenantAdmin, isSuperAdmin } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
+  const canDeleteRecords = isTenantAdmin || isSuperAdmin;
+
+  const showDeleteRestrictedNotification = () => {
+    notification.warning({
+      message: 'Delete Restricted',
+      description: 'Only Tenant Admin or Super Admin can delete records.',
+      placement: 'topRight',
+    });
+  };
 
   useEffect(() => {
     if (!tenantLoading && tenantId) {
@@ -124,6 +133,11 @@ export default function SalesOrdersPage() {
   };
 
   const handleDelete = (order: SalesOrder) => {
+    if (!canDeleteRecords) {
+      showDeleteRestrictedNotification();
+      return;
+    }
+
     Modal.confirm({
       title: 'Delete Sales Order',
       content: `Are you sure you want to delete sales order ${order.salesOrderId}?`,

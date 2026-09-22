@@ -37,8 +37,17 @@ export default function ShippingPage() {
   const [viewingShipment, setViewingShipment] = useState<ShippingSchedule | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [form] = Form.useForm();
-  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { tenantId, isLoading: tenantLoading, session, isTenantAdmin, isSuperAdmin } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
+  const canDeleteRecords = isTenantAdmin || isSuperAdmin;
+
+  const showDeleteRestrictedNotification = () => {
+    notification.warning({
+      message: 'Delete Restricted',
+      description: 'Only Tenant Admin or Super Admin can delete records.',
+      placement: 'topRight',
+    });
+  };
 
   useEffect(() => {
     // Don't fetch data if tutorial mode is enabled
@@ -219,6 +228,11 @@ export default function ShippingPage() {
   };
 
   const handleDelete = (shipment: ShippingSchedule) => {
+    if (!canDeleteRecords) {
+      showDeleteRestrictedNotification();
+      return;
+    }
+
     Modal.confirm({
       title: 'Delete Shipment',
       content: `Are you sure you want to delete shipment ${shipment.shippingId}?`,

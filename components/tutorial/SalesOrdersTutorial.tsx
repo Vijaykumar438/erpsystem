@@ -505,7 +505,7 @@ export default function SalesOrdersTutorial() {
                 <div>
                   <Text strong>Pending (Initial Status)</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    Order is created but not yet approved. Can be edited or deleted.
+                    Order is created but not yet approved. Can be edited, and Tenant Admin or Super Admin can delete it.
                   </div>
                 </div>
               ),
@@ -612,7 +612,7 @@ export default function SalesOrdersTutorial() {
                 <div>
                   <Text strong>Sales Order Created (Pending Status)</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    {`Order is saved with "Pending" status. You can edit or delete it.`}
+                    {`Order is saved with "Pending" status. You can edit it, and Tenant Admin or Super Admin can delete it.`}
                   </div>
                 </div>
               ),
@@ -747,7 +747,7 @@ export default function SalesOrdersTutorial() {
             {
               column: 'Actions',
               description: 'View, Edit, Delete options.',
-              restrictions: 'Edit/Delete disabled based on order status (e.g., cannot delete "In Production" or "Completed" orders).',
+              restrictions: 'Delete is available only to Tenant Admin or Super Admin and is also disabled by order status (for example, cannot delete "In Production" or "Completed" orders).',
             },
           ].map((item, idx) => (
             <Card key={idx} title={item.column} size="small" className="hover:shadow-md transition-shadow">
@@ -809,8 +809,8 @@ export default function SalesOrdersTutorial() {
             {
               action: 'Delete Order',
               location: 'Actions dropdown',
-              description: 'Permanently delete sales order. Disabled if status is In Production or Completed.',
-              restrictions: `Cannot delete orders in "In Production" or "Completed" status.`,
+              description: 'Permanently delete sales order. Only Tenant Admin or Super Admin can do this, and it is disabled if status is In Production or Completed.',
+              restrictions: `Only Tenant Admin or Super Admin can delete. Orders in "In Production" or "Completed" status cannot be deleted.`,
               warning: 'This action cannot be undone!',
             },
             {
@@ -903,7 +903,7 @@ export default function SalesOrdersTutorial() {
             {
               issue: 'Cannot Delete Order',
               cause: 'Order status is "In Production" or "Completed".',
-              solution: `Orders with status "In Production" or "Completed" cannot be deleted. Cancel the order first if needed.`,
+              solution: `Only Tenant Admin or Super Admin can delete sales orders. Orders with status "In Production" or "Completed" also cannot be deleted. Cancel the order first if needed.`,
             },
             {
               issue: 'Product Not Auto-Filled',

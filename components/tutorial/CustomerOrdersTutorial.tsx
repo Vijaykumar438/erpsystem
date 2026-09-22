@@ -352,13 +352,13 @@ export default function CustomerOrdersTutorial() {
               status: 'Draft',
               canEdit: 'Yes',
               canDelete: 'Yes',
-              description: 'Order is being created. You can edit or delete freely.',
+              description: 'Order is being created. You can edit it freely. Delete is available only to Tenant Admin or Super Admin.',
             },
             {
               status: 'Submitted',
               canEdit: 'Yes',
               canDelete: 'Yes',
-              description: 'Order submitted for approval. Can still edit or delete.',
+              description: 'Order submitted for approval. Can still be edited. Delete is available only to Tenant Admin or Super Admin.',
             },
             {
               status: 'Approved',
@@ -622,7 +622,7 @@ export default function CustomerOrdersTutorial() {
                 <div>
                   <Text strong>Order Created (Draft Status)</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    {`Order is saved with "Draft" status. You can edit or delete it.`}
+                    {`Order is saved with "Draft" status. You can edit it, and Tenant Admin or Super Admin can delete it.`}
                   </div>
                 </div>
               ),
@@ -738,7 +738,7 @@ export default function CustomerOrdersTutorial() {
             },
             {
               issue: 'Cannot Delete Order',
-              solution: `Orders with status "In Production" or "Completed" cannot be deleted. Cancel the order first if needed.`,
+              solution: `Only Tenant Admin or Super Admin can delete customer orders. Orders with status "In Production" or "Completed" also cannot be deleted. Cancel the order first if needed.`,
             },
             {
               issue: 'Delivery Date Error',

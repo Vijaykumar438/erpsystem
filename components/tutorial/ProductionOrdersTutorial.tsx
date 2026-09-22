@@ -451,7 +451,7 @@ export default function ProductionOrdersTutorial() {
               children: (
                 <div>
                   <Tag color="default">DRAFT</Tag>
-                  <Text className="ml-2">Initial state when created. Can be edited or deleted.</Text>
+                  <Text className="ml-2">Initial state when created. Can be edited, and Tenant Admin or Super Admin can delete it.</Text>
                 </div>
               ),
             },
@@ -667,7 +667,7 @@ export default function ProductionOrdersTutorial() {
             },
             {
               action: 'Delete Order',
-              description: 'Delete production order. Only available for Draft or Scheduled status (not in progress or completed).',
+              description: 'Delete production order. Only Tenant Admin or Super Admin can do this, and it is only available for Draft or Scheduled status (not in progress or completed).',
               icon: <WarningOutlined className="text-red-500" />,
             },
           ]}

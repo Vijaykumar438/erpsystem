@@ -28,8 +28,17 @@ export default function MaintenancePage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingMaintenance, setEditingMaintenance] = useState<Maintenance | null>(null);
   const [form] = Form.useForm();
-  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { tenantId, isLoading: tenantLoading, session, isTenantAdmin, isSuperAdmin } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
+  const canDeleteRecords = isTenantAdmin || isSuperAdmin;
+
+  const showDeleteRestrictedNotification = () => {
+    notification.warning({
+      message: 'Delete Restricted',
+      description: 'Only Tenant Admin or Super Admin can delete records.',
+      placement: 'topRight',
+    });
+  };
 
   // Watch duration to calculate end date
   const startDate = Form.useWatch('startDate', form);
@@ -95,6 +104,11 @@ export default function MaintenancePage() {
   };
 
   const handleDelete = (maintenance: Maintenance) => {
+    if (!canDeleteRecords) {
+      showDeleteRestrictedNotification();
+      return;
+    }
+
     Modal.confirm({
       title: 'Delete Maintenance',
       content: `Are you sure you want to delete maintenance ${maintenance.maintenanceId}?`,

@@ -701,7 +701,7 @@ export default function ProductsBOMTutorial() {
                     },
                     {
                       column: 'Actions',
-                      description: 'BOM button to configure recipe, Edit to modify product, Delete to remove product.',
+                      description: 'BOM button to configure recipe, Edit to modify product, Delete to remove product. Delete is available only to Tenant Admin or Super Admin.',
                     },
                   ]}
                   renderItem={(item) => (
@@ -750,7 +750,7 @@ export default function ProductsBOMTutorial() {
                     },
                     {
                       column: 'Actions',
-                      description: 'Delete button to remove BOM item.',
+                      description: 'Delete button to remove BOM item. Delete is available only to Tenant Admin or Super Admin.',
                     },
                   ]}
                   renderItem={(item) => (
@@ -910,7 +910,7 @@ export default function ProductsBOMTutorial() {
             },
             {
               issue: 'Cannot delete product',
-              solution: 'Ensure no active Production Orders or Sales Orders reference this product. Delete or complete those orders first.',
+              solution: 'Only Tenant Admin or Super Admin can delete products or BOM items. Also ensure no active Production Orders or Sales Orders reference this product before deleting.',
             },
             {
               issue: 'BOM item not showing in production',

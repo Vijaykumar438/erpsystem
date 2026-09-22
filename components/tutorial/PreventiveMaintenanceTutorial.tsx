@@ -668,7 +668,7 @@ export default function PreventiveMaintenanceTutorial() {
             },
             {
               column: 'Actions',
-              description: 'Dropdown menu with options to Edit or Delete maintenance. Edit is disabled for Completed maintenance. Delete is disabled for In Progress or Completed maintenance.',
+              description: 'Dropdown menu with options to Edit or Delete maintenance. Edit is disabled for Completed maintenance. Delete is available only to Tenant Admin or Super Admin and is disabled for In Progress or Completed maintenance.',
             },
           ]}
           renderItem={(item) => (
@@ -801,7 +801,7 @@ export default function PreventiveMaintenanceTutorial() {
             },
             {
               issue: 'Cannot delete in-progress or completed maintenance',
-              solution: `In Progress and Completed maintenance cannot be deleted to preserve maintenance history. Cancel scheduled maintenance if it won't be performed.`,
+              solution: `Only Tenant Admin or Super Admin can delete maintenance records. Even for those roles, In Progress and Completed maintenance cannot be deleted to preserve maintenance history. Cancel scheduled maintenance if it won't be performed.`,
             },
             {
               issue: 'End date not calculating',

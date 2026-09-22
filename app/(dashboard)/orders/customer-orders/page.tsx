@@ -35,8 +35,17 @@ export default function CustomerOrdersPage() {
   const [viewingOrder, setViewingOrder] = useState<CustomerOrder | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [form] = Form.useForm();
-  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { tenantId, isLoading: tenantLoading, session, isTenantAdmin, isSuperAdmin } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
+  const canDeleteRecords = isTenantAdmin || isSuperAdmin;
+
+  const showDeleteRestrictedNotification = () => {
+    notification.warning({
+      message: 'Delete Restricted',
+      description: 'Only Tenant Admin or Super Admin can delete records.',
+      placement: 'topRight',
+    });
+  };
 
   // Watch price and quantity to calculate total
   const quantity = Form.useWatch('quantity', form) || 0;
@@ -131,6 +140,11 @@ export default function CustomerOrdersPage() {
   };
 
   const handleDelete = (order: CustomerOrder) => {
+    if (!canDeleteRecords) {
+      showDeleteRestrictedNotification();
+      return;
+    }
+
     Modal.confirm({
       title: 'Delete Order',
       content: `Are you sure you want to delete order ${order.customerOrderId}? This action cannot be undone.`,

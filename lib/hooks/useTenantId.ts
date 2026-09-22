@@ -13,6 +13,7 @@ export function useTenantId() {
   const { selectedTenantId } = useTenantStore();
 
   const isSuperAdmin = session?.user?.role === 'super_admin';
+  const isTenantAdmin = session?.user?.role === 'tenant_admin';
   const tenantId = isSuperAdmin ? selectedTenantId : session?.user?.tenantId || null;
   
   // Loading state: session not loaded yet, or super_admin hasn't selected a tenant
@@ -22,6 +23,7 @@ export function useTenantId() {
     tenantId,
     isLoading,
     isSuperAdmin,
+    isTenantAdmin,
     session,
   };
 }

@@ -530,7 +530,7 @@ export default function ShippingScheduleTutorial() {
                 <div>
                   <Text strong>Draft (Initial Status)</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    Shipment is created but not yet planned. Can be edited or deleted.
+                    Shipment is created but not yet planned. Can be edited, and Tenant Admin or Super Admin can delete it.
                   </div>
                 </div>
               ),
@@ -809,7 +809,7 @@ export default function ShippingScheduleTutorial() {
             {
               column: 'Actions',
               description: 'View, Edit, Dispatch Now, Delete options.',
-              restrictions: 'Edit/Delete disabled based on shipment status (e.g., cannot delete "In Transit" or "Delivered" shipments).',
+              restrictions: 'Delete is available only to Tenant Admin or Super Admin and is also disabled by shipment status (for example, cannot delete "In Transit" or "Delivered" shipments).',
             },
           ].map((item, idx) => (
             <Card key={idx} title={item.column} size="small" className="hover:shadow-md transition-shadow">
@@ -874,8 +874,8 @@ export default function ShippingScheduleTutorial() {
             {
               action: 'Delete Shipment',
               location: 'Actions dropdown',
-              description: 'Permanently delete shipment. Disabled if status is not Draft or Planned.',
-              restrictions: `Cannot delete shipments with status "In Transit", "Delivered", or "POD Received".`,
+              description: 'Permanently delete shipment. Only Tenant Admin or Super Admin can do this, and it is disabled if status is not Draft or Planned.',
+              restrictions: `Only Tenant Admin or Super Admin can delete. Shipments with status "In Transit", "Delivered", or "POD Received" cannot be deleted.`,
               warning: 'This action cannot be undone!',
             },
             {
@@ -1016,7 +1016,7 @@ export default function ShippingScheduleTutorial() {
             {
               issue: 'Cannot Delete Shipment',
               cause: 'Shipment status is not "Draft" or "Planned".',
-              solution: `Only shipments with status "Draft" or "Planned" can be deleted. Shipments that are "In Transit", "Delivered", or "POD Received" cannot be deleted.`,
+              solution: `Only Tenant Admin or Super Admin can delete shipments. Even for those roles, only shipments with status "Draft" or "Planned" can be deleted. Shipments that are "In Transit", "Delivered", or "POD Received" cannot be deleted.`,
             },
             {
               issue: 'Bottle IDs Not Showing in Dropdown',

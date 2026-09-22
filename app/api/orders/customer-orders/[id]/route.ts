@@ -3,7 +3,7 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapCustomerOrderResponse } from '@/lib/utils/data-mapper';
-import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse, requireRole } from '@/lib/utils/auth-middleware';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
 export async function GET(
@@ -29,6 +29,10 @@ export async function GET(
     // Verify user can access this tenant's data
     if (!canAccessTenant(user, tenantId)) {
       return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!requireRole(user, ['tenant_admin', 'super_admin'])) {
+      return forbiddenResponse('Only tenant admins or super admins can delete customer orders');
     }
 
     const config = await getTenantDbConfig(tenantId);

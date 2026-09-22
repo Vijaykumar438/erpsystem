@@ -174,7 +174,7 @@ export async function DELETE(
     }
 
     if (!requireRole(user, ['tenant_admin', 'super_admin'])) {
-      return forbiddenResponse('Only tenant admins can delete products');
+      return forbiddenResponse('Only tenant admins or super admins can delete products');
     }
 
     if (!process.env.POSTGRES_URL) {

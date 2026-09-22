@@ -30,8 +30,17 @@ export default function OperationsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingOperation, setEditingOperation] = useState<Operation | null>(null);
   const [form] = Form.useForm();
-  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { tenantId, isLoading: tenantLoading, session, isTenantAdmin, isSuperAdmin } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
+  const canDeleteRecords = isTenantAdmin || isSuperAdmin;
+
+  const showDeleteRestrictedNotification = () => {
+    notification.warning({
+      message: 'Delete Restricted',
+      description: 'Only Tenant Admin or Super Admin can delete records.',
+      placement: 'topRight',
+    });
+  };
   const startTime = Form.useWatch('startTime', form);
   const endTime = Form.useWatch('endTime', form);
   const plannedCycleTimeValue = Form.useWatch('plannedCycleTime', form);
@@ -146,6 +155,11 @@ export default function OperationsPage() {
   };
 
   const handleDelete = (operation: Operation) => {
+    if (!canDeleteRecords) {
+      showDeleteRestrictedNotification();
+      return;
+    }
+
     Modal.confirm({
       title: 'Delete Operation',
       content: `Are you sure you want to delete operation ${operation.operationId}?`,
