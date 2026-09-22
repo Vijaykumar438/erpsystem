@@ -419,45 +419,6 @@ export default function ProductionOrdersPage() {
       },
     ];
 
-    if (order.status === 'scheduled') {
-      items.push({
-        key: 'start',
-        icon: <PlayCircleOutlined />,
-        label: 'Start Production',
-        onClick: async () => {
-          try {
-            if (!tenantId) {
-              message.error('Please select a tenant');
-              return;
-            }
-
-            const response = await api.put(`/api/production/orders/${order.productionOrderId}?tenantId=${tenantId}`, { 
-              status: 'in_progress',
-              tenantId,
-            });
-            
-            const data = await response.json();
-            
-            if (data.success) {
-              message.success('Production started');
-              fetchOrders();
-            } else {
-              // Check if this is a material shortage error (status 400 with PRODUCTION_BLOCKED)
-              if ((response.status === 400 || !response.ok) && data.error === 'PRODUCTION_BLOCKED' && data.shortMaterials && data.shortMaterials.length > 0) {
-                showMaterialShortageNotification(data.shortMaterials);
-              } else {
-                message.error(data.message || 'Failed to start production');
-              }
-            }
-          } catch (error: any) {
-            // Handle network errors or JSON parsing errors
-            console.error('Error starting production:', error);
-            message.error('Failed to start production');
-          }
-        },
-      });
-    }
-
     if (order.status === 'in_progress') {
       items.push({
         key: 'pause',
@@ -474,6 +435,7 @@ export default function ProductionOrdersPage() {
               status: 'scheduled',
               tenantId,
             });
+
             const data = await response.json();
             if (data.success) {
               message.success('Production paused');
