@@ -109,6 +109,5 @@ export class ShippingGenerator extends BaseGenerator {
 
     return index % 2 === 0 ? 'in_transit' : 'planned';
   }
-  }
 }
 
