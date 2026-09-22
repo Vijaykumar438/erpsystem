@@ -7,18 +7,20 @@ import {
   getSampleProductProfile,
   roundCurrency,
 } from './sample-data-catalog';
+import { COLUMN_TYPE_MAPPINGS, REQUIRED_TABLES_SCHEMA } from '@/lib/utils/required-schema';
 
 export class CustomerOrderGenerator extends BaseGenerator {
   private productCodes: string[] = [];
 
   async generate(): Promise<number> {
+    await this.ensureCustomerOrdersSchema();
+
     // Get products and BOM-derived prices from BOM and inventory
     const [bomItems]: any = await this.executeQuery(
       `SELECT b.product_code, MAX(b.product_description) AS product_description,
               SUM(COALESCE(b.quantity_per_unit, 0) * COALESCE(i.cost_per_unit, 0)) AS standard_price
        FROM bom b
        LEFT JOIN inventory i ON i.material_code = b.material_code
-       FROM bom 
        WHERE b.is_active = 1
        AND (b.effective_date IS NULL OR b.effective_date <= CAST(GETDATE() AS DATE))
        AND (b.expiry_date IS NULL OR b.expiry_date >= CAST(GETDATE() AS DATE))
@@ -147,6 +149,58 @@ export class CustomerOrderGenerator extends BaseGenerator {
     }
 
     return count;
+  }
+
+  private async ensureCustomerOrdersSchema(): Promise<void> {
+    const tableName = 'customer_orders';
+    const expectedColumns = REQUIRED_TABLES_SCHEMA[tableName] || [];
+    const typeMap = COLUMN_TYPE_MAPPINGS[tableName] || {};
+
+    let columnRows: any[];
+    if (this.connection.dbType === 'mssql') {
+      columnRows = await this.connection.query(
+        `SELECT COLUMN_NAME
+         FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_NAME = ?`,
+        [tableName]
+      );
+    } else {
+      columnRows = await this.connection.query(
+        `SELECT COLUMN_NAME
+         FROM information_schema.COLUMNS
+         WHERE TABLE_NAME = ?`,
+        [tableName]
+      );
+    }
+
+    const existingColumns = new Set(
+      (columnRows || []).map((row: any) => String(row.COLUMN_NAME || row.column_name).toLowerCase())
+    );
+
+    const quote = this.connection.dbType === 'mssql'
+      ? (name: string) => `[${name}]`
+      : (name: string) => `"${name}"`;
+
+    for (const columnName of expectedColumns) {
+      if (existingColumns.has(columnName.toLowerCase())) {
+        continue;
+      }
+
+      let columnType = typeMap[columnName] || 'VARCHAR(255)';
+      if (this.connection.dbType === 'mssql') {
+        if (columnType === 'BOOLEAN') columnType = 'BIT';
+        if (columnType === 'TIMESTAMP') columnType = 'DATETIME2';
+        if (columnType === 'TEXT') columnType = 'NVARCHAR(MAX)';
+      }
+
+      const defaultClause = columnName === 'created_at'
+        ? (this.connection.dbType === 'mssql' ? ' DEFAULT GETDATE()' : ' DEFAULT CURRENT_TIMESTAMP')
+        : '';
+
+      await this.connection.query(
+        `ALTER TABLE ${quote(tableName)} ADD ${quote(columnName)} ${columnType} NULL${defaultClause}`
+      );
+    }
   }
 
   private selectByWeight<T extends { weight: number; status: string }>(items: T[]): string {
