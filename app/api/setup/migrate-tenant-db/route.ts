@@ -320,6 +320,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    try {
+      const { ensureScadaControlRows } = await import('@/lib/db/tenant-db');
+      await ensureScadaControlRows(db, dbType);
+    } catch (error: any) {
+      migrationReport.errors.push({
+        type: 'seed',
+        table: 'scada_data',
+        error: error.message,
+      });
+    }
+
     return NextResponse.json({
       success: migrationReport.errors.length === 0,
       message: migrationReport.errors.length === 0

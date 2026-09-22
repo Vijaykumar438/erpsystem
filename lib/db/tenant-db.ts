@@ -190,6 +190,10 @@ export async function initTenantDatabase(config: TenantConfig) {
     // Seed the 3 static shifts automatically
     await seedShifts(db, dbType);
 
+    // Ensure the SCADA control row exists for OP_Complete.
+    // Actual SCADA telemetry still comes from the external SCADA writer.
+    await ensureScadaControlRows(db, dbType);
+
     return true;
   } catch (error) {
     console.error('Failed to initialize tenant database:', error);
@@ -500,6 +504,65 @@ export async function seedShifts(db: DatabaseConnection, dbType: DatabaseType): 
 }
 
 /**
+ * Ensure required SCADA control rows exist in scada_data.
+ * This does not seed telemetry; it only initializes control tags the ERP expects.
+ */
+export async function ensureScadaControlRows(db: DatabaseConnection, dbType: DatabaseType): Promise<void> {
+  const scadaControlRows = [
+    {
+      tagName: 'OP_Complete',
+      productionOrderId: null,
+      stationId: null,
+      tagValue: 0,
+      dataType: 'BOOLEAN',
+    },
+  ];
+
+  let seededCount = 0;
+  let skippedCount = 0;
+  for (const tag of scadaControlRows) {
+    try {
+      const existing: any = await db.query(
+        'SELECT COUNT(*) as count FROM scada_data WHERE tag_name = ?',
+        [tag.tagName]
+      );
+
+      const count = Array.isArray(existing) && existing.length > 0
+        ? (existing[0]?.count ?? existing[0]?.[''] ?? 0)
+        : 0;
+      const exists = count > 0;
+
+      if (!exists) {
+        await db.query(
+          `INSERT INTO scada_data (
+            tag_name, production_order_id, station_id, tag_value, timestamp, data_type
+          ) VALUES (?, ?, ?, ?, GETDATE(), ?)`,
+          [
+            tag.tagName,
+            tag.productionOrderId,
+            tag.stationId,
+            tag.tagValue,
+            tag.dataType,
+          ]
+        );
+        seededCount++;
+      } else {
+        skippedCount++;
+      }
+    } catch (error: any) {
+        console.warn(`Could not initialize SCADA control row ${tag.tagName}:`, error.message);
+    }
+  }
+
+  if (seededCount > 0) {
+    console.log(`✅ Initialized ${seededCount} SCADA control rows`);
+  }
+  if (skippedCount > 0) {
+    console.log(`ℹ️  Skipped ${skippedCount} SCADA control rows (already exist)`);
+  }
+}
+
+/**
  * Seed initial data (raw materials, stations, and shifts)
  * This is called after schema validation/update
  */
@@ -507,12 +570,14 @@ export async function seedInitialData(db: DatabaseConnection, dbType: DatabaseTy
   rawMaterials: number;
   stations: number;
   shifts: number;
+  scadaControlRows: number;
   errors: string[];
 }> {
   const results = {
     rawMaterials: 0,
     stations: 0,
     shifts: 0,
+    scadaControlRows: 0,
     errors: [] as string[],
   };
 
@@ -551,6 +616,19 @@ export async function seedInitialData(db: DatabaseConnection, dbType: DatabaseTy
       : 0;
   } catch (error: any) {
     results.errors.push(`Shifts: ${error.message}`);
+  }
+
+  try {
+    await ensureScadaControlRows(db, dbType);
+    const scadaControlRows: any = await db.query(
+      'SELECT COUNT(*) as count FROM scada_data WHERE tag_name = ?',
+      ['OP_Complete']
+    );
+    results.scadaControlRows = Array.isArray(scadaControlRows) && scadaControlRows.length > 0
+      ? (scadaControlRows[0]?.count ?? scadaControlRows[0]?.[''] ?? 0)
+      : 0;
+  } catch (error: any) {
+    results.errors.push(`SCADA control rows: ${error.message}`);
   }
 
   return results;

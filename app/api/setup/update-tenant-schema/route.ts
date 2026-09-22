@@ -417,6 +417,7 @@ export async function POST(request: NextRequest) {
           rawMaterials: 0,
           stations: 0,
           shifts: 0,
+          scadaControlRows: 0,
           errors: [error.message || 'Failed to seed initial data'],
         };
       }

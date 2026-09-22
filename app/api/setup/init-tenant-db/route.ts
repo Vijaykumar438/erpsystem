@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Tenant database ${config.dbName} initialized successfully. Schema created, 3 raw materials, 6 stations, and 3 shifts seeded.`,
+      message: `Tenant database ${config.dbName} initialized successfully. Schema created, 3 raw materials, 6 stations, 3 shifts, and the OP_Complete SCADA control row initialized.`,
       tenantId: body.tenantId || 'manual',
       tables: requiredTables,
       tableCount: requiredTables.length,
@@ -133,7 +133,8 @@ export async function POST(request: NextRequest) {
         rawMaterials: 3,
         stations: 6,
         shifts: 3,
-        message: '3 predefined raw materials, 6 production stations, and 3 static shifts automatically seeded',
+        scadaControlRows: 1,
+        message: '3 predefined raw materials, 6 production stations, 3 static shifts, and the OP_Complete SCADA control row automatically initialized',
       },
     });
   } catch (error: any) {

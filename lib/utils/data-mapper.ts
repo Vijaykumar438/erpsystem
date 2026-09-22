@@ -334,7 +334,7 @@ export function mapSCADADataResponse(s: any) {
     tagName: s.tag_name,
     productionOrderId: s.production_order_id,
     stationId: s.station_id,
-    tagValue: s.tag_value ? parseFloat(s.tag_value) : undefined,
+    tagValue: s.tag_value != null ? parseFloat(s.tag_value) : undefined,
     timestamp: s.timestamp,
     dataType: s.data_type,
   };

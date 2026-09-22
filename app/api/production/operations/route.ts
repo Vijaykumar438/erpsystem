@@ -7,11 +7,267 @@ import { mapOperationResponse } from '@/lib/utils/data-mapper';
 
 // SCADA tag names that map to Operations
 const SCADA_OPERATIONS_TAGS = [
+  'OP_Complete',
   'S1_BTL_OUT', 'S1_BTL_ID', 'S2_BTL_ID', 'S3_BTL_ID', 'S4_BTL_ID',
   'S3_CAPS_CONSUMED', 'S5_BTL_STORED_CNT', 'S2_PILL_IN_BTLS', 'S2_PILL_IN_MASHOP',
   'S1_BTL_PROCESSED_CNT', 'S2_BTL_PROCESSED_CNT', 'S3_BTL_PROCESSED_CNT',
   'S4_BTL_PROCESSED_CNT', 'S5_BTL_PROCESSED_CNT', 'S6_BTL_PROCESSED_CNT',
 ];
+
+const SCADA_TAG_TO_COLUMN: Record<string, string> = {
+  'S1_BTL_OUT': 's1_btl_out',
+  'S1_BTL_ID': 's1_btl_id',
+  'S2_BTL_ID': 's2_btl_id',
+  'S3_BTL_ID': 's3_btl_id',
+  'S4_BTL_ID': 's4_btl_id',
+  'S3_CAPS_CONSUMED': 's3_caps_consumed',
+  'S5_BTL_STORED_CNT': 's5_btl_stored_cnt',
+  'S2_PILL_IN_BTLS': 's2_pill_in_btls',
+  'S2_PILL_IN_MASHOP': 's2_pill_in_mashop',
+  'S1_BTL_PROCESSED_CNT': 's1_btl_processed_cnt',
+  'S2_BTL_PROCESSED_CNT': 's2_btl_processed_cnt',
+  'S3_BTL_PROCESSED_CNT': 's3_btl_processed_cnt',
+  'S4_BTL_PROCESSED_CNT': 's4_btl_processed_cnt',
+  'S5_BTL_PROCESSED_CNT': 's5_btl_processed_cnt',
+  'S6_BTL_PROCESSED_CNT': 's6_btl_processed_cnt',
+};
+
+const STRING_TAGS = new Set(['S1_BTL_ID', 'S2_BTL_ID', 'S3_BTL_ID', 'S4_BTL_ID']);
+
+function getStatusTimestampFunction(dbType: string) {
+  return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+}
+
+async function syncParentStatuses(db: any, dbType: string, productionOrderId?: string | null) {
+  if (!productionOrderId) {
+    return;
+  }
+
+  const operations: any = await db.query(
+    'SELECT status FROM operations WHERE production_order_id = ?',
+    [productionOrderId]
+  );
+
+  if (!operations || operations.length === 0) {
+    return;
+  }
+
+  const statuses = operations.map((operation: any) => operation.status || 'pending');
+
+  let productionStatus: string | null = null;
+  let salesStatus: string | null = null;
+
+  if (statuses.every((status: string) => status === 'cancelled')) {
+    productionStatus = 'cancelled';
+    salesStatus = 'cancelled';
+  } else if (statuses.some((status: string) => status === 'in_progress')) {
+    productionStatus = 'in_progress';
+    salesStatus = 'in_production';
+  } else if (statuses.every((status: string) => status === 'completed')) {
+    productionStatus = 'quality_check';
+    salesStatus = 'in_production';
+  } else if (statuses.some((status: string) => status === 'paused')) {
+    productionStatus = 'scheduled';
+    salesStatus = 'in_production';
+  }
+
+  if (!productionStatus) {
+    return;
+  }
+
+  const timestampFunction = getStatusTimestampFunction(dbType);
+
+  await db.query(
+    `UPDATE production_orders
+     SET status = ?, last_updated = ${timestampFunction}
+     WHERE production_order_id = ?`,
+    [productionStatus, productionOrderId]
+  );
+
+  const linkedOrders: any = await db.query(
+    'SELECT sales_order_id FROM production_orders WHERE production_order_id = ?',
+    [productionOrderId]
+  );
+
+  const salesOrderId = linkedOrders?.[0]?.sales_order_id;
+  if (!salesOrderId || !salesStatus) {
+    return;
+  }
+
+  await db.query(
+    `UPDATE sales_orders
+     SET status = ?, last_updated = ${timestampFunction}
+     WHERE sales_order_id = ?`,
+    [salesStatus, salesOrderId]
+  );
+
+  const salesOrders: any = await db.query(
+    'SELECT customer_order_id FROM sales_orders WHERE sales_order_id = ?',
+    [salesOrderId]
+  );
+
+  const customerOrderId = salesOrders?.[0]?.customer_order_id;
+  if (!customerOrderId) {
+    return;
+  }
+
+  let customerStatus: string | null = null;
+  if (salesStatus === 'in_production') {
+    customerStatus = 'in_production';
+  } else if (salesStatus === 'cancelled') {
+    const relatedSalesOrders: any = await db.query(
+      'SELECT status FROM sales_orders WHERE customer_order_id = ?',
+      [customerOrderId]
+    );
+    const allCancelled = Array.isArray(relatedSalesOrders)
+      && relatedSalesOrders.length > 0
+      && relatedSalesOrders.every((row: any) => row.status === 'cancelled');
+
+    if (allCancelled) {
+      customerStatus = 'cancelled';
+    }
+  }
+
+  if (!customerStatus) {
+    return;
+  }
+
+  await db.query(
+    `UPDATE customer_orders
+     SET status = ?, last_updated = ${timestampFunction}
+     WHERE customer_order_id = ?`,
+    [customerStatus, customerOrderId]
+  );
+}
+
+async function completeOperationFromScada(db: any, dbType: string, operation: any) {
+  const updateFields: string[] = ['status = ?'];
+  const updateValues: any[] = ['completed'];
+
+  if (!operation.end_time) {
+    updateFields.push('end_time = ?');
+    updateValues.push(new Date().toISOString().slice(0, 19).replace('T', ' '));
+  }
+
+  try {
+    const tagNames = Object.keys(SCADA_TAG_TO_COLUMN);
+    const scadaRows: any = await db.query(
+      'SELECT tag_name, tag_value, data_type FROM scada_data WHERE tag_name IN (' +
+      tagNames.map(() => '?').join(', ') + ')',
+      tagNames
+    );
+
+    for (const row of scadaRows) {
+      const column = SCADA_TAG_TO_COLUMN[row.tag_name];
+      if (column) {
+        updateFields.push(`${column} = ?`);
+        if (STRING_TAGS.has(row.tag_name)) {
+          updateValues.push(row.tag_value != null ? String(row.tag_value) : null);
+        } else {
+          updateValues.push(row.tag_value != null ? parseInt(row.tag_value) : null);
+        }
+      }
+    }
+  } catch (error) {
+    console.warn('Failed to snapshot SCADA data on automatic operation completion:', error);
+  }
+
+  updateValues.push(operation.operation_id);
+  await db.query(
+    `UPDATE operations SET ${updateFields.join(', ')} WHERE operation_id = ?`,
+    updateValues
+  );
+
+  const updatedRows: any = await db.query(
+    'SELECT * FROM operations WHERE operation_id = ?',
+    [operation.operation_id]
+  );
+  const updated = updatedRows?.[0];
+
+  if (updated) {
+    const bottleIdColumns = ['s1_btl_id', 's2_btl_id', 's3_btl_id', 's4_btl_id'];
+    let productCode: string | null = null;
+
+    if (updated.production_order_id) {
+      try {
+        const poRows: any = await db.query(
+          'SELECT product_code FROM production_orders WHERE production_order_id = ?',
+          [updated.production_order_id]
+        );
+        if (poRows && poRows.length > 0) {
+          productCode = poRows[0].product_code;
+        }
+      } catch {
+        productCode = null;
+      }
+    }
+
+    for (const col of bottleIdColumns) {
+      const bottleId = updated[col];
+      if (bottleId && String(bottleId).trim()) {
+        try {
+          const existing: any = await db.query(
+            'SELECT bottle_id FROM bottle_traceability WHERE bottle_id = ?',
+            [String(bottleId)]
+          );
+          if (!existing || existing.length === 0) {
+            await db.query(
+              `INSERT INTO bottle_traceability (
+                bottle_id, production_order_id, product_code,
+                operator_name, production_date,
+                quality_status, shipping_status, traceability_status,
+                created_at, last_updated
+              ) VALUES (?, ?, ?, ?, GETDATE(), 'pending', 'pending', 'produced', GETDATE(), GETDATE())`,
+              [
+                String(bottleId),
+                updated.production_order_id || null,
+                productCode,
+                updated.operator_name || null,
+              ]
+            );
+          }
+        } catch (error) {
+          console.warn(`Failed to create traceability for bottle ${bottleId}:`, error);
+        }
+      }
+    }
+  }
+
+  await syncParentStatuses(db, dbType, operation.production_order_id || null);
+}
+
+async function autoCompleteCurrentOperationFromScada(db: any, dbType: string, productionOrderId?: string | null) {
+  try {
+    const opCompleteRows: any = await db.query(
+      'SELECT tag_value FROM scada_data WHERE tag_name = ?',
+      ['OP_Complete']
+    );
+
+    const opCompleteValue = opCompleteRows?.[0]?.tag_value;
+    const shouldComplete = opCompleteValue === 1 || opCompleteValue === true || String(opCompleteValue) === '1';
+    if (!shouldComplete) {
+      return;
+    }
+
+    let query = 'SELECT * FROM operations WHERE status = ?';
+    const params: any[] = ['in_progress'];
+    if (productionOrderId) {
+      query += ' AND production_order_id = ?';
+      params.push(productionOrderId);
+    }
+    query += ' ORDER BY start_time DESC, created_at DESC';
+
+    const activeOperations: any = await db.query(query, params);
+    const currentOperation = activeOperations?.[0];
+    if (!currentOperation) {
+      return;
+    }
+
+    await completeOperationFromScada(db, dbType, currentOperation);
+  } catch (error) {
+    console.warn('Failed to auto-complete operation from SCADA OP_Complete:', error);
+  }
+}
 
 // Helper: fetch all SCADA tag values as a key-value map
 async function fetchScadaData(db: any): Promise<Record<string, any>> {
@@ -62,11 +318,13 @@ export async function GET(request: NextRequest) {
       }, { status: 500 });
     }
 
+    const productionOrderId = request.nextUrl.searchParams.get('productionOrderId');
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
 
-    const productionOrderId = request.nextUrl.searchParams.get('productionOrderId');
+    await autoCompleteCurrentOperationFromScada(db, dbType, productionOrderId);
+
     let query = 'SELECT * FROM operations ORDER BY created_at DESC';
     let params: any[] = [];
 
