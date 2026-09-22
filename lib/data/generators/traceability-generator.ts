@@ -22,9 +22,11 @@ export class TraceabilityGenerator extends BaseGenerator {
     const baseMin = 5000;
     const baseMax = 10000;
     const multiplier = this.months / 6;
+    const minCount = Math.max(1, Math.floor(baseMin * multiplier));
+    const maxCount = Math.max(minCount, Math.floor(baseMax * multiplier));
     const totalBottles = this.randomInt(
-      Math.floor(baseMin * multiplier),
-      Math.floor(baseMax * multiplier)
+      minCount,
+      maxCount
     );
     let bottlesGenerated = 0;
     let bottleCounter = 1;

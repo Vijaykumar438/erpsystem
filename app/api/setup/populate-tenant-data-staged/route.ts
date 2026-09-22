@@ -4,7 +4,7 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { saasDb } from '@/lib/db/saas-db';
 import { TenantDataGenerator } from '@/lib/data/generators/tenant-data-generator';
 import { getProgress, setProgress } from '@/lib/utils/populate-progress-store';
-import { STAGES, getStageDescription } from '@/lib/utils/populate-stages';
+import { STAGES, getEquivalentMonths, getStageDescription, getTimeRangeLabel, getTimeRangeMultiplier, isValidTimeRangeDays } from '@/lib/utils/populate-stages';
 import { getTenantDb } from '@/lib/db/tenant-db';
 
 const STAGES_LIST = STAGES;
@@ -25,18 +25,17 @@ export async function GET(request: NextRequest) {
     }
 
     const tenantId = request.nextUrl.searchParams.get('tenantId');
-    const monthsParam = request.nextUrl.searchParams.get('months');
+    const rangeDaysParam = request.nextUrl.searchParams.get('rangeDays') || request.nextUrl.searchParams.get('months');
     
-    // Parse and validate months parameter
-    let months = 6; // Default to 6 months
-    if (monthsParam) {
-      const parsed = parseInt(monthsParam, 10);
-      if (!isNaN(parsed) && [6, 12, 18].includes(parsed)) {
-        months = parsed;
+    let rangeDays = 180;
+    if (rangeDaysParam) {
+      const parsed = parseInt(rangeDaysParam, 10);
+      if (!isNaN(parsed) && isValidTimeRangeDays(parsed)) {
+        rangeDays = parsed;
       } else {
         return NextResponse.json({
           success: false,
-          message: 'Months must be 6, 12, or 18',
+          message: 'Time range must be one of: 2, 7, 30, 90, or 180 days',
         }, { status: 400 });
       }
     }
@@ -48,9 +47,8 @@ export async function GET(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Calculate total estimates (scaled by months)
-    const multiplier = months / 6;
-    const totalEstimatedTime = STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedTime, 0);
+    const multiplier = getTimeRangeMultiplier(rangeDays);
+    const totalEstimatedTime = Math.max(1, Math.floor(STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedTime, 0) * multiplier));
     const totalEstimatedCount = {
       min: Math.floor(STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedCount.min, 0) * multiplier),
       max: Math.floor(STAGES_LIST.reduce((sum, stage) => sum + stage.estimatedCount.max, 0) * multiplier),
@@ -59,7 +57,8 @@ export async function GET(request: NextRequest) {
     // Scale individual stage estimates and update descriptions with months
     const scaledStages = STAGES_LIST.map(stage => ({
       ...stage,
-      description: getStageDescription(stage.id, months),
+      description: getStageDescription(stage.id, rangeDays),
+      estimatedTime: Math.max(1, Math.floor(stage.estimatedTime * multiplier)),
       estimatedCount: {
         min: Math.floor(stage.estimatedCount.min * multiplier),
         max: Math.floor(stage.estimatedCount.max * multiplier),
@@ -74,7 +73,8 @@ export async function GET(request: NextRequest) {
         totalEstimatedTime,
         totalEstimatedCount,
         estimatedTimeFormatted: `${Math.floor(totalEstimatedTime / 60)}m ${totalEstimatedTime % 60}s`,
-        months: months,
+        rangeDays,
+        rangeLabel: getTimeRangeLabel(rangeDays),
       },
     });
   } catch (error: any) {
@@ -107,18 +107,18 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     tenantId = body.tenantId;
     stageId = body.stageId;
-    const { clearExisting = false, resumeFromStage, months: monthsParam } = body;
+    const { clearExisting = false, resumeFromStage, rangeDays: rangeDaysParam, months: legacyMonthsParam } = body;
     
-    // Parse and validate months parameter
-    let months = 6; // Default to 6 months
-    if (monthsParam !== undefined && monthsParam !== null) {
-      const parsed = typeof monthsParam === 'number' ? monthsParam : parseInt(String(monthsParam), 10);
-      if (!isNaN(parsed) && [6, 12, 18].includes(parsed)) {
-        months = parsed;
+    let rangeDays = 180;
+    const rangeCandidate = rangeDaysParam ?? legacyMonthsParam;
+    if (rangeCandidate !== undefined && rangeCandidate !== null) {
+      const parsed = typeof rangeCandidate === 'number' ? rangeCandidate : parseInt(String(rangeCandidate), 10);
+      if (!isNaN(parsed) && isValidTimeRangeDays(parsed)) {
+        rangeDays = parsed;
       } else {
         return NextResponse.json({
           success: false,
-          message: 'Months must be 6, 12, or 18',
+          message: 'Time range must be one of: 2, 7, 30, 90, or 180 days',
         }, { status: 400 });
       }
     }
@@ -235,8 +235,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Initialize generator with months parameter and progress callback
-    const generator = new TenantDataGenerator(connection, validatedTenantId, months, progressCallback);
+    const generator = new TenantDataGenerator(connection, validatedTenantId, getEquivalentMonths(rangeDays), progressCallback);
     
     // Clear existing data only on first stage of a fresh run (not when resuming)
     // Only clear if clearExisting is true AND we're not resuming

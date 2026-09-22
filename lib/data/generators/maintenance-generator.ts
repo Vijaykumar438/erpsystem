@@ -10,9 +10,11 @@ export class MaintenanceGenerator extends BaseGenerator {
     const baseMin = 15;
     const baseMax = 25;
     const multiplier = this.months / 6;
+    const minCount = Math.max(1, Math.floor(baseMin * multiplier));
+    const maxCount = Math.max(minCount, Math.floor(baseMax * multiplier));
     const maintenanceCount = this.randomInt(
-      Math.floor(baseMin * multiplier),
-      Math.floor(baseMax * multiplier)
+      minCount,
+      maxCount
     );
 
     const equipmentNames = [

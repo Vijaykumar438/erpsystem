@@ -25,6 +25,30 @@ export interface Stage {
   dependencies?: StageId[];
 }
 
+export const TIME_RANGE_OPTIONS = [
+  { value: 2, label: '2 Days' },
+  { value: 7, label: '1 Week' },
+  { value: 30, label: '1 Month' },
+  { value: 90, label: '3 Months' },
+  { value: 180, label: '6 Months' },
+] as const;
+
+export function isValidTimeRangeDays(value: number): boolean {
+  return TIME_RANGE_OPTIONS.some((option) => option.value === value);
+}
+
+export function getTimeRangeLabel(rangeDays: number = 180): string {
+  return TIME_RANGE_OPTIONS.find((option) => option.value === rangeDays)?.label || '6 Months';
+}
+
+export function getTimeRangeMultiplier(rangeDays: number = 180): number {
+  return rangeDays / 180;
+}
+
+export function getEquivalentMonths(rangeDays: number = 180): number {
+  return rangeDays / 30;
+}
+
 export const STAGES: Stage[] = [
   {
     id: 'users',
@@ -127,10 +151,10 @@ export const STAGES: Stage[] = [
 ];
 
 /**
- * Get stage description with dynamic months parameter
- * For stages that generate time-based data, include months in description
+ * Get stage description with dynamic time range parameter
+ * For stages that generate time-based data, include the selected range in description
  */
-export function getStageDescription(stageId: StageId, months: number = 6): string {
+export function getStageDescription(stageId: StageId, rangeDays: number = 180): string {
   const stage = STAGES.find(s => s.id === stageId);
   if (!stage) return '';
 
@@ -149,9 +173,8 @@ export function getStageDescription(stageId: StageId, months: number = 6): strin
   ];
 
   if (timeBasedStages.includes(stageId)) {
-    // For time-based stages, update description with months
-    const baseDescription = stage.description.replace(/\s*\(\d+\s+months?\s+of\s+data\)/i, '').trim();
-    return `${baseDescription} (${months} months of data)`;
+    const baseDescription = stage.description.replace(/\s*\([^)]*of\s+data\)/i, '').trim();
+    return `${baseDescription} (${getTimeRangeLabel(rangeDays)} of data)`;
   }
 
   return stage.description;
