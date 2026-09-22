@@ -771,7 +771,7 @@ export default function OperationsPage() {
               name="actualCycleTime"
               label="Actual Cycle Time (MM:SS)"
               className="flex-1"
-              tooltip="Enter time in minutes:seconds format, e.g., 1:30 for 1 minute 30 seconds"
+              tooltip="Automatically calculated when the operation is marked completed from start time to the system completion time"
               rules={[
                 {
                   validator: (_, value) => {

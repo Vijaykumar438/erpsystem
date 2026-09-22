@@ -69,6 +69,28 @@ function calculateActualCycleTimeMinutes(startTime?: string | null, endTime?: st
   return Number((diffMs / 60000).toFixed(2));
 }
 
+function calculateCompletionMetrics(
+  startTime?: string | null,
+  plannedCycleTime?: number | string | null,
+  completionTime: Date = new Date()
+) {
+  const completionTimestamp = formatSqlDateTime(completionTime);
+  const actualCycleTime = calculateActualCycleTimeMinutes(startTime, completionTimestamp);
+  const plannedMinutes = plannedCycleTime === null || plannedCycleTime === undefined
+    ? null
+    : Number(plannedCycleTime);
+
+  const downtimeMinutes = actualCycleTime !== null && plannedMinutes !== null
+    ? Math.max(0, Number((actualCycleTime - plannedMinutes).toFixed(2)))
+    : null;
+
+  return {
+    completionTimestamp,
+    actualCycleTime,
+    downtimeMinutes,
+  };
+}
+
 async function getBlockingMaintenance(db: any) {
   const maintenances: any = await db.query(
     `SELECT maintenance_id, equipment_name, status,
@@ -202,17 +224,22 @@ async function completeOperationFromScada(db: any, dbType: string, operation: an
   const updateFields: string[] = ['status = ?'];
   const updateValues: any[] = ['completed'];
 
-  const completionTimestamp = operation.end_time || formatSqlDateTime(new Date());
+  const completionMetrics = calculateCompletionMetrics(
+    operation.start_time,
+    operation.planned_cycle_time
+  );
 
-  if (!operation.end_time) {
-    updateFields.push('end_time = ?');
-    updateValues.push(completionTimestamp);
+  updateFields.push('end_time = ?');
+  updateValues.push(completionMetrics.completionTimestamp);
+
+  if (completionMetrics.actualCycleTime !== null) {
+    updateFields.push('actual_cycle_time = ?');
+    updateValues.push(completionMetrics.actualCycleTime);
   }
 
-  const actualCycleTime = calculateActualCycleTimeMinutes(operation.start_time, completionTimestamp);
-  if (actualCycleTime !== null) {
-    updateFields.push('actual_cycle_time = ?');
-    updateValues.push(actualCycleTime);
+  if (completionMetrics.downtimeMinutes !== null) {
+    updateFields.push('downtime_minutes = ?');
+    updateValues.push(completionMetrics.downtimeMinutes);
   }
 
   try {
@@ -490,12 +517,15 @@ export async function POST(request: NextRequest) {
     const productionOrderId = body.productionOrderId !== undefined ? (body.productionOrderId || null) : null;
     const operatorName = body.operatorName !== undefined ? (body.operatorName || null) : null;
     const startTime = body.startTime !== undefined ? (body.startTime || null) : null;
-    const endTime = body.endTime !== undefined ? (body.endTime || null) : null;
     // Cycle times are in decimal minutes (converted from mm:ss format in frontend)
     const plannedCycleTime = body.plannedCycleTime !== undefined ? (body.plannedCycleTime || null) : null;
-    const actualCycleTime = body.actualCycleTime !== undefined ? (body.actualCycleTime || null) : null;
     const status = body.status !== undefined ? (body.status || null) : null;
-    const downtimeMinutes = body.downtimeMinutes !== undefined ? (body.downtimeMinutes || null) : null;
+    const completionMetrics = status === 'completed'
+      ? calculateCompletionMetrics(startTime, plannedCycleTime)
+      : null;
+    const endTime = completionMetrics ? completionMetrics.completionTimestamp : (body.endTime !== undefined ? (body.endTime || null) : null);
+    const actualCycleTime = completionMetrics ? completionMetrics.actualCycleTime : (body.actualCycleTime !== undefined ? (body.actualCycleTime || null) : null);
+    const downtimeMinutes = completionMetrics ? completionMetrics.downtimeMinutes : (body.downtimeMinutes !== undefined ? (body.downtimeMinutes || null) : null);
 
     await db.query(
       `INSERT INTO operations (

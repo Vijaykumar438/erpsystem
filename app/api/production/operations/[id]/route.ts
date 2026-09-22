@@ -40,6 +40,28 @@ function calculateActualCycleTimeMinutes(startTime?: string | null, endTime?: st
   return Number((diffMs / 60000).toFixed(2));
 }
 
+function calculateCompletionMetrics(
+  startTime?: string | null,
+  plannedCycleTime?: number | string | null,
+  completionTime: Date = new Date()
+) {
+  const completionTimestamp = formatSqlDateTime(completionTime);
+  const actualCycleTime = calculateActualCycleTimeMinutes(startTime, completionTimestamp);
+  const plannedMinutes = plannedCycleTime === null || plannedCycleTime === undefined
+    ? null
+    : Number(plannedCycleTime);
+
+  const downtimeMinutes = actualCycleTime !== null && plannedMinutes !== null
+    ? Math.max(0, Number((actualCycleTime - plannedMinutes).toFixed(2)))
+    : null;
+
+  return {
+    completionTimestamp,
+    actualCycleTime,
+    downtimeMinutes,
+  };
+}
+
 async function getBlockingMaintenance(db: any) {
   const maintenances: any = await db.query(
     `SELECT maintenance_id, equipment_name, status,
@@ -295,7 +317,7 @@ export async function PUT(
     }
 
     const current: any = await db.query(
-      'SELECT production_order_id, start_time, end_time FROM operations WHERE operation_id = ?',
+      'SELECT production_order_id, start_time, end_time, planned_cycle_time FROM operations WHERE operation_id = ?',
       [params.id]
     );
 
@@ -313,8 +335,11 @@ export async function PUT(
     // Build dynamic UPDATE query - only update fields that are provided
     const updateFields: string[] = [];
     const updateValues: any[] = [];
-    const completionTimestamp = body.status === 'completed'
-      ? (body.endTime || current[0].end_time || formatSqlDateTime(new Date()))
+    const completionMetrics = body.status === 'completed'
+      ? calculateCompletionMetrics(
+          body.startTime !== undefined ? body.startTime : current[0].start_time,
+          body.plannedCycleTime !== undefined ? body.plannedCycleTime : current[0].planned_cycle_time
+        )
       : null;
 
     if (body.productionOrderId !== undefined) {
@@ -329,12 +354,9 @@ export async function PUT(
       updateFields.push('start_time = ?');
       updateValues.push(body.startTime || null);
     }
-    if (body.endTime !== undefined) {
+    if (body.status !== 'completed' && body.endTime !== undefined) {
       updateFields.push('end_time = ?');
       updateValues.push(body.endTime || null);
-    } else if (completionTimestamp) {
-      updateFields.push('end_time = ?');
-      updateValues.push(completionTimestamp);
     }
     if (body.plannedCycleTime !== undefined) {
       updateFields.push('planned_cycle_time = ?');
@@ -349,17 +371,20 @@ export async function PUT(
       updateValues.push(body.status || null);
     }
 
-    if (completionTimestamp) {
-      const startTimeForCycle = body.startTime !== undefined
-        ? body.startTime
-        : current[0].start_time;
-      const actualCycleTime = calculateActualCycleTimeMinutes(startTimeForCycle, completionTimestamp);
-      if (actualCycleTime !== null) {
+    if (completionMetrics) {
+      updateFields.push('end_time = ?');
+      updateValues.push(completionMetrics.completionTimestamp);
+
+      if (completionMetrics.actualCycleTime !== null) {
         updateFields.push('actual_cycle_time = ?');
-        updateValues.push(actualCycleTime);
+        updateValues.push(completionMetrics.actualCycleTime);
       }
-    }
-    if (body.downtimeMinutes !== undefined) {
+
+      if (completionMetrics.downtimeMinutes !== null) {
+        updateFields.push('downtime_minutes = ?');
+        updateValues.push(completionMetrics.downtimeMinutes);
+      }
+    } else if (body.downtimeMinutes !== undefined) {
       updateFields.push('downtime_minutes = ?');
       updateValues.push(body.downtimeMinutes ?? null);
     }
