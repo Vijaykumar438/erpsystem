@@ -112,7 +112,6 @@ export class TenantDataGenerator {
       'sales_orders',
       'customer_orders',
       'bom',
-      'inventory',
       // 'products', // Products table removed
       'maintenance',
       'sop_library',
