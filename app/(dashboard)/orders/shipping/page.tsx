@@ -593,7 +593,7 @@ export default function ShippingPage() {
       render: (date) => date ? dayjs(date).format('MMM DD, YYYY HH:mm') : '-',
     },
     {
-      title: 'Bottles Shipped',
+      title: 'Shipped IDs',
       dataIndex: 'bottleIdsShipped',
       key: 'bottleIdsShipped',
       render: (ids) => {
@@ -627,6 +627,7 @@ export default function ShippingPage() {
         { text: 'Planned', value: 'planned' },
         { text: 'In Transit', value: 'in_transit' },
         { text: 'Delivered', value: 'delivered' },
+        { text: 'POD Received', value: 'pod_received' },
       ],
       onFilter: (value, record) => record.status === value,
     },
@@ -806,18 +807,18 @@ export default function ShippingPage() {
 
           <Form.Item
             name="bottleIdsShipped"
-            label="Bottle IDs Shipped"
-            tooltip="Enter bottle IDs (comma-separated) or select from traceability"
+            label="Shipped IDs"
+            tooltip="Enter traceability IDs (comma-separated) or select from traceability"
           >
             <Select
               mode="tags"
-              placeholder="Enter or select bottle IDs (e.g., BOT-20241108-001, BOT-20241108-002)"
+              placeholder="Enter or select traceability IDs (e.g., BOT-20241108-001, BOT-20241108-002)"
               options={bottleIds.filter(id => id && typeof id === 'string' && id.length > 0).map(id => ({ value: id, label: id }))}
               filterOption={(inputValue, option) =>
                 (option?.label || '').toUpperCase().indexOf(inputValue.toUpperCase()) !== -1
               }
               tokenSeparators={[',']}
-              notFoundContent={bottleIds.length === 0 ? 'No bottle IDs available. Generate bottle IDs during production.' : 'No matching bottle IDs'}
+              notFoundContent={bottleIds.length === 0 ? 'No traceability IDs available. Generate IDs during production.' : 'No matching traceability IDs'}
             />
           </Form.Item>
 

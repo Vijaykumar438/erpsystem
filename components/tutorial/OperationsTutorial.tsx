@@ -642,10 +642,11 @@ export default function OperationsTutorial() {
       <Card>
         <Title level={3}>
           <CheckCircleOutlined className="mr-2 text-blue-500" />
-          Inspection and Shipping Completion Rules
+          Quality and Shipping Completion Rules
         </Title>
         <List
           dataSource={[
+            'There is no Inspection Approved Operations status or tag.',
             'Quality Inspection approval happens in the Quality Inspection module, not as an Operations status.',
             'When inspection is approved, the Production Order is completed and the shipment becomes eligible for shipping.',
             'When shipment status becomes Delivered, the linked Sales Order becomes Completed.',

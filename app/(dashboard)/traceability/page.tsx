@@ -202,10 +202,10 @@ export default function TraceabilityPage() {
       <Card className="mb-6">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Search Bottle ID
+            Search Traceability ID
           </label>
           <Select
-            placeholder="Select or type to search Bottle ID"
+            placeholder="Select or type to search traceability ID"
             size="large"
             className="w-full"
             showSearch
@@ -226,8 +226,8 @@ export default function TraceabilityPage() {
             }}
             notFoundContent={
               allBottles.length === 0
-                ? 'No Bottle IDs found in traceability database.'
-                : 'No matching Bottle IDs'
+                ? 'No traceability IDs found in the database.'
+                : 'No matching traceability IDs'
             }
           />
         </div>

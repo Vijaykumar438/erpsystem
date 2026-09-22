@@ -514,11 +514,11 @@ export default function QualityInspectionPage() {
 
           <Form.Item
             name="bottleId"
-            label="Bottle ID (Optional)"
-            tooltip="For bottle-level inspection tracking"
+            label="Traceability ID (Optional)"
+            tooltip="For unit-level inspection tracking"
           >
             <AutoComplete
-              placeholder="Enter or select bottle ID"
+              placeholder="Enter or select traceability ID"
               options={bottleIds.map(id => ({ value: id }))}
               filterOption={(inputValue, option) =>
                 option!.value.toUpperCase().indexOf(inputValue.toUpperCase()) !== -1
@@ -622,12 +622,12 @@ export default function QualityInspectionPage() {
                   </Form.Item>
                 </Col>
                 <Col span={12}>
-                  <Form.Item name="capDefects" label="Cap Defects" className="mb-2">
+                  <Form.Item name="capDefects" label="Closure Defects" className="mb-2">
                     <InputNumber className="w-full" min={0} max={failed} />
                   </Form.Item>
                 </Col>
                 <Col span={12}>
-                  <Form.Item name="capTightness" label="Cap Tightness" className="mb-2">
+                  <Form.Item name="capTightness" label="Closure Tightness" className="mb-2">
                     <Select placeholder="Select result">
                       <Select.Option value="Pass">Pass</Select.Option>
                       <Select.Option value="Fail">Fail</Select.Option>
@@ -654,7 +654,7 @@ export default function QualityInspectionPage() {
                 <Form.Item name="ballColorMatch" valuePropName="checked" className="flex-1" style={{ marginTop: 32 }}>
                   <Checkbox>Ball Color Match</Checkbox>
                 </Form.Item>
-                <Form.Item name="leakTest" label="Leak Test" className="flex-1">
+                <Form.Item name="leakTest" label="Seal Test" className="flex-1">
                   <Select placeholder="Select result">
                     <Select.Option value="Pass">Pass</Select.Option>
                     <Select.Option value="Fail">Fail</Select.Option>
