@@ -497,46 +497,6 @@ export default function OperationsPage() {
       },
     },
     {
-      title: 'S1_BTL_ID',
-      key: 's1BtlId',
-      width: 120,
-      render: (_, record) => {
-        const live = record.status === 'in_progress' && record.scadaLive;
-        const val = live ? record.scadaLive?.S1_BTL_ID : record.s1BtlId;
-        return val != null && val !== '' ? val : '-';
-      },
-    },
-    {
-      title: 'S2_BTL_ID',
-      key: 's2BtlId',
-      width: 120,
-      render: (_, record) => {
-        const live = record.status === 'in_progress' && record.scadaLive;
-        const val = live ? record.scadaLive?.S2_BTL_ID : record.s2BtlId;
-        return val != null && val !== '' ? val : '-';
-      },
-    },
-    {
-      title: 'S3_BTL_ID',
-      key: 's3BtlId',
-      width: 120,
-      render: (_, record) => {
-        const live = record.status === 'in_progress' && record.scadaLive;
-        const val = live ? record.scadaLive?.S3_BTL_ID : record.s3BtlId;
-        return val != null && val !== '' ? val : '-';
-      },
-    },
-    {
-      title: 'S4_BTL_ID',
-      key: 's4BtlId',
-      width: 120,
-      render: (_, record) => {
-        const live = record.status === 'in_progress' && record.scadaLive;
-        const val = live ? record.scadaLive?.S4_BTL_ID : record.s4BtlId;
-        return val != null && val !== '' ? val : '-';
-      },
-    },
-    {
       title: 'S3_CAPS_CONSUMED',
       key: 's3CapsConsumed',
       width: 150,
