@@ -360,7 +360,7 @@ async function autoCompleteCurrentOperationFromScada(db: any, dbType: string, pr
       return;
     }
 
-    let query = 'SELECT * FROM operations WHERE status = ?';
+    let query = 'SELECT * FROM operations WHERE LOWER(status) = ?';
     const params: any[] = ['in_progress'];
     if (productionOrderId) {
       query += ' AND production_order_id = ?';
@@ -436,6 +436,11 @@ export async function GET(request: NextRequest) {
 
     await autoCompleteCurrentOperationFromScada(db, dbType, productionOrderId);
 
+    const scadaMap = await fetchScadaData(db);
+    if ((scadaMap['OP_Complete'] ?? 0) >= 1) {
+      await autoCompleteCurrentOperationFromScada(db, dbType, productionOrderId);
+    }
+
     let query = 'SELECT * FROM operations ORDER BY created_at DESC';
     let params: any[] = [];
 
@@ -450,22 +455,19 @@ export async function GET(request: NextRequest) {
     const mappedOperations = operations.map(mapOperationResponse);
 
     // For in_progress operations, fetch live SCADA data and attach
-    const hasInProgress = mappedOperations.some((op: any) => op.status === 'in_progress');
-    if (hasInProgress) {
-      const scadaMap = await fetchScadaData(db);
-      if (Object.keys(scadaMap).length > 0) {
-        const scadaProcessedCount = scadaMap['S6_BTL_PROCESSED_CNT'];
-        for (const op of mappedOperations) {
-          if (op.status === 'in_progress') {
-            op.scadaLive = scadaMap;
-            if (op.productionOrderId) {
-              await syncProductionOrderProducedQtyFromScada(
-                db,
-                dbType,
-                op.productionOrderId,
-                scadaProcessedCount != null ? Number(scadaProcessedCount) : null
-              );
-            }
+    const hasInProgress = mappedOperations.some((op: any) => String(op.status).toLowerCase() === 'in_progress');
+    if (hasInProgress && Object.keys(scadaMap).length > 0) {
+      const scadaProcessedCount = scadaMap['S6_BTL_PROCESSED_CNT'];
+      for (const op of mappedOperations) {
+        if (String(op.status).toLowerCase() === 'in_progress') {
+          op.scadaLive = scadaMap;
+          if (op.productionOrderId) {
+            await syncProductionOrderProducedQtyFromScada(
+              db,
+              dbType,
+              op.productionOrderId,
+              scadaProcessedCount != null ? Number(scadaProcessedCount) : null
+            );
           }
         }
       }
