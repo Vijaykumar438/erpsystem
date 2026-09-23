@@ -5,6 +5,7 @@ import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapQualityInspectionResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
+import { syncProductionOrderQualityCountsFromInspection, upsertLiveOeeForProductionOrder } from '@/lib/utils/production-progress';
 
 function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
@@ -246,6 +247,21 @@ export async function POST(request: NextRequest) {
       ]
     );
 
+    if (productionOrderId) {
+      await syncProductionOrderQualityCountsFromInspection(
+        db,
+        dbType,
+        productionOrderId,
+        passed,
+        failed
+      );
+      await upsertLiveOeeForProductionOrder(
+        db,
+        dbType,
+        productionOrderId
+      );
+    }
+
     // Update or create bottle_traceability record with quality inspection results
     if (bottleId) {
       // Determine quality status based on inspection result
@@ -266,14 +282,14 @@ export async function POST(request: NextRequest) {
 
       const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
 
-    await completeProductionOrderIfApproved(
-      db,
-      dbType,
-      productionOrderId,
-      inspectionResult,
-      approvedForShipping,
-      disposition
-    );
+      await completeProductionOrderIfApproved(
+        db,
+        dbType,
+        productionOrderId,
+        inspectionResult,
+        approvedForShipping,
+        disposition
+      );
 
       if (existingBottle && existingBottle.length > 0) {
         // Update existing bottle record
@@ -321,6 +337,14 @@ export async function POST(request: NextRequest) {
           ]
         );
       }
+    }
+
+    if (productionOrderId) {
+      await upsertLiveOeeForProductionOrder(
+        db,
+        dbType,
+        productionOrderId
+      );
     }
 
     // Translate LIMIT for SQL Server

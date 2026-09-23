@@ -8,6 +8,29 @@ function getTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
 }
 
+function formatSqlDateTime(date: Date) {
+  return date.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function parseDateValue(value?: string | Date | number | null) {
+  if (!value) {
+    return null;
+  }
+
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+
+  if (typeof value !== 'string') {
+    const parsed = new Date(value as any);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  const normalized = value.includes('T') ? value : value.replace(' ', 'T');
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 async function getScadaProcessedCount(db: DatabaseConnection): Promise<number | null> {
   const rows: any = await db.query(
     'SELECT tag_value FROM scada_data WHERE tag_name = ?',
@@ -199,6 +222,34 @@ export async function syncProductionOrderQualityCountsFromScada(
   );
 }
 
+export async function syncProductionOrderQualityCountsFromInspection(
+  db: DatabaseConnection,
+  dbType: string,
+  productionOrderId: string,
+  goodCount?: number | null,
+  rejectCount?: number | null
+): Promise<void> {
+  if (!productionOrderId) {
+    return;
+  }
+
+  const normalizedGoodCount = goodCount === null || goodCount === undefined
+    ? null
+    : Math.max(0, Math.floor(Number(goodCount)));
+  const normalizedRejectCount = rejectCount === null || rejectCount === undefined
+    ? null
+    : Math.max(0, Math.floor(Number(rejectCount)));
+
+  await db.query(
+    `UPDATE production_orders
+     SET good_count = COALESCE(?, good_count),
+         reject_count = COALESCE(?, reject_count),
+         last_updated = ${getTimestampFunction(dbType)}
+     WHERE production_order_id = ?`,
+    [normalizedGoodCount, normalizedRejectCount, productionOrderId]
+  );
+}
+
 export async function syncProductionOrderActualCycleTimeFromOperation(
   db: DatabaseConnection,
   dbType: string,
@@ -214,5 +265,145 @@ export async function syncProductionOrderActualCycleTimeFromOperation(
      SET actual_cycle_time = ?, last_updated = ${getTimestampFunction(dbType)}
      WHERE production_order_id = ?`,
     [actualCycleTime, productionOrderId]
+  );
+}
+
+export async function upsertLiveOeeForProductionOrder(
+  db: DatabaseConnection,
+  dbType: string,
+  productionOrderId: string
+): Promise<void> {
+  if (!productionOrderId) {
+    return;
+  }
+
+  const productionOrders: any = await db.query(
+    `SELECT production_order_id, planned_qty, produced_qty, good_count, reject_count,
+            start_date, end_date, tact_time, actual_cycle_time, shift_id, status
+     FROM production_orders
+     WHERE production_order_id = ?`,
+    [productionOrderId]
+  );
+
+  const productionOrder = productionOrders?.[0];
+  if (!productionOrder) {
+    return;
+  }
+
+  const operationRows: any = await db.query(
+    `SELECT downtime_minutes, actual_cycle_time, end_time
+     FROM operations
+     WHERE production_order_id = ?
+     ORDER BY end_time DESC, created_at DESC`,
+    [productionOrderId]
+  );
+
+  const totalDowntime = (operationRows || []).reduce((sum: number, row: any) => {
+    const downtime = Number(row.downtime_minutes);
+    return sum + (Number.isFinite(downtime) ? downtime : 0);
+  }, 0);
+
+  const latestOperationWithCycleTime = (operationRows || []).find((row: any) => {
+    const cycleTime = Number(row.actual_cycle_time);
+    return Number.isFinite(cycleTime) && cycleTime > 0;
+  });
+
+  const startTime = parseDateValue(productionOrder.start_date);
+  const endTime = parseDateValue(productionOrder.end_date) || new Date();
+  const elapsedMinutes = startTime
+    ? Math.max(1, Math.round((endTime.getTime() - startTime.getTime()) / 60000))
+    : Math.max(1, Math.ceil((Number(productionOrder.planned_qty) || 0) * (Number(productionOrder.tact_time) || 1)));
+
+  const plannedQty = Math.max(0, Number(productionOrder.planned_qty) || 0);
+  const producedQty = Math.max(0, Number(productionOrder.produced_qty) || 0);
+  const goodCount = Math.max(0, Number(productionOrder.good_count) || 0);
+  const rejectCount = Math.max(0, Number(productionOrder.reject_count) || 0);
+  const idealCycleTime = Math.max(0.01, Number(productionOrder.tact_time) || 1);
+  const actualCycleTime = Math.max(
+    0.01,
+    Number(latestOperationWithCycleTime?.actual_cycle_time)
+      || Number(productionOrder.actual_cycle_time)
+      || idealCycleTime
+  );
+  const plannedProductionTime = Math.max(elapsedMinutes, Math.ceil(plannedQty * idealCycleTime) || 1);
+  const downtime = Math.max(0, Math.min(plannedProductionTime - 1, Math.round(totalDowntime)));
+  const operatingTime = Math.max(1, plannedProductionTime - downtime);
+  const availability = (operatingTime / plannedProductionTime) * 100;
+  const performance = Math.min(100, (idealCycleTime / actualCycleTime) * 100);
+  const totalUnits = Math.max(producedQty, goodCount + rejectCount, plannedQty > 0 ? Math.min(plannedQty, producedQty || plannedQty) : producedQty);
+  const effectiveGoodUnits = Math.min(totalUnits || goodCount, goodCount || totalUnits);
+  const quality = totalUnits > 0 ? (effectiveGoodUnits / totalUnits) * 100 : 0;
+  const oeeValue = (availability * performance * quality) / 10000;
+  const calculationDate = formatSqlDateTime(endTime);
+  const liveOeeId = `OEE-LIVE-${productionOrderId}`;
+
+  const existingRows: any = await db.query(
+    'SELECT oee_id FROM oee WHERE oee_id = ?',
+    [liveOeeId]
+  );
+
+  if (existingRows && existingRows.length > 0) {
+    await db.query(
+      `UPDATE oee
+       SET production_order_id = ?,
+           shift_id = ?,
+           calculation_date = ?,
+           planned_production_time = ?,
+           downtime = ?,
+           operating_time = ?,
+           availability = ?,
+           ideal_cycle_time = ?,
+           actual_cycle_time = ?,
+           performance = ?,
+           good_units = ?,
+           total_units = ?,
+           quality = ?,
+           oee_value = ?
+       WHERE oee_id = ?`,
+      [
+        productionOrderId,
+        productionOrder.shift_id || null,
+        calculationDate,
+        plannedProductionTime,
+        downtime,
+        operatingTime,
+        availability,
+        idealCycleTime,
+        actualCycleTime,
+        performance,
+        effectiveGoodUnits,
+        totalUnits,
+        quality,
+        oeeValue,
+        liveOeeId,
+      ]
+    );
+    return;
+  }
+
+  await db.query(
+    `INSERT INTO oee (
+      oee_id, production_order_id, shift_id, calculation_date,
+      planned_production_time, downtime, operating_time, availability,
+      ideal_cycle_time, actual_cycle_time, performance,
+      good_units, total_units, quality, oee_value
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      liveOeeId,
+      productionOrderId,
+      productionOrder.shift_id || null,
+      calculationDate,
+      plannedProductionTime,
+      downtime,
+      operatingTime,
+      availability,
+      idealCycleTime,
+      actualCycleTime,
+      performance,
+      effectiveGoodUnits,
+      totalUnits,
+      quality,
+      oeeValue,
+    ]
   );
 }
