@@ -49,14 +49,29 @@ export default function OEEReportPage() {
     }
   };
 
+  const getOeeTimestamp = (oee: OEE) => {
+    const calculationValue = dayjs(oee.calculationDate);
+    if (calculationValue.isValid()) {
+      return calculationValue;
+    }
+
+    return dayjs(oee.createdAt);
+  };
+
   // Filter OEE data by period
   const filteredOeeData = (() => {
     if (period === '7') {
       const sevenDaysAgo = dayjs().subtract(7, 'day');
-      return oeeData.filter(o => dayjs(o.calculationDate).isAfter(sevenDaysAgo));
+      return oeeData.filter(o => {
+        const timestamp = getOeeTimestamp(o);
+        return timestamp.isAfter(sevenDaysAgo) || timestamp.isSame(sevenDaysAgo);
+      });
     } else {
       const thirtyDaysAgo = dayjs().subtract(30, 'day');
-      return oeeData.filter(o => dayjs(o.calculationDate).isAfter(thirtyDaysAgo));
+      return oeeData.filter(o => {
+        const timestamp = getOeeTimestamp(o);
+        return timestamp.isAfter(thirtyDaysAgo) || timestamp.isSame(thirtyDaysAgo);
+      });
     }
   })();
 
@@ -76,9 +91,9 @@ export default function OEEReportPage() {
 
   // Trend data - use actual dates and sort by date
   const trendData = filteredOeeData
-    .sort((a, b) => new Date(a.calculationDate).getTime() - new Date(b.calculationDate).getTime())
+    .sort((a, b) => getOeeTimestamp(a).valueOf() - getOeeTimestamp(b).valueOf())
     .map((o) => ({
-      date: dayjs(o.calculationDate).format('MMM DD'),
+      date: getOeeTimestamp(o).format('MMM DD'),
       oee: o.oeeValue,
       availability: o.availability,
       performance: o.performance,
