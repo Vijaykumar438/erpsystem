@@ -66,6 +66,39 @@ async function getScadaQualityCounts(db: DatabaseConnection): Promise<{
   };
 }
 
+async function getLatestQualityInspectionCounts(
+  db: DatabaseConnection,
+  productionOrderId: string
+): Promise<{
+  goodCount: number | null;
+  rejectCount: number | null;
+}> {
+  if (!productionOrderId) {
+    return { goodCount: null, rejectCount: null };
+  }
+
+  const rows: any = await db.query(
+    `SELECT passed, failed
+     FROM quality_inspections
+     WHERE production_order_id = ?
+     ORDER BY inspection_date DESC, created_at DESC`,
+    [productionOrderId]
+  );
+
+  const latestInspection = rows?.[0];
+  if (!latestInspection) {
+    return { goodCount: null, rejectCount: null };
+  }
+
+  const passed = Number(latestInspection.passed);
+  const failed = Number(latestInspection.failed);
+
+  return {
+    goodCount: Number.isFinite(passed) ? Math.max(0, Math.floor(passed)) : null,
+    rejectCount: Number.isFinite(failed) ? Math.max(0, Math.floor(failed)) : null,
+  };
+}
+
 export async function getBallsPerProduct(
   db: DatabaseConnection,
   dbType: string,
@@ -147,10 +180,14 @@ export async function syncProductionOrderQualityCountsFromScada(
     return;
   }
 
-  const { goodCount, rejectCount } = {
+  const scadaCounts = {
     goodCount: await getLatestScadaTagValue(db, QC_PASS_COUNT_TAG, productionOrderId),
     rejectCount: await getLatestScadaTagValue(db, QC_FAIL_COUNT_TAG, productionOrderId),
   };
+
+  const inspectionCounts = await getLatestQualityInspectionCounts(db, productionOrderId);
+  const goodCount = scadaCounts.goodCount ?? inspectionCounts.goodCount;
+  const rejectCount = scadaCounts.rejectCount ?? inspectionCounts.rejectCount;
 
   await db.query(
     `UPDATE production_orders
