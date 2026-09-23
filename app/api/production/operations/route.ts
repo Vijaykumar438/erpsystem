@@ -440,7 +440,36 @@ export async function GET(request: NextRequest) {
 
     const scadaMap = await fetchScadaData(db);
     if ((scadaMap['OP_Complete'] ?? 0) >= 1) {
-      await autoCompleteCurrentOperationFromScada(db, dbType, productionOrderId);
+      let updateQuery = 'UPDATE operations SET status = ?, end_time = ?, actual_cycle_time = ?, downtime_minutes = ? WHERE LOWER(LTRIM(RTRIM(status))) = ?';
+      const updateValues: any[] = ['completed', formatSqlDateTime(new Date()), null, null, 'in_progress'];
+
+      if (productionOrderId) {
+        updateQuery += ' AND production_order_id = ?';
+        updateValues.push(productionOrderId);
+      }
+
+      const inProgressRows: any = await db.query(
+        productionOrderId
+          ? 'SELECT operation_id, start_time, planned_cycle_time FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ? AND production_order_id = ? ORDER BY start_time DESC, created_at DESC'
+          : 'SELECT operation_id, start_time, planned_cycle_time FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ? ORDER BY start_time DESC, created_at DESC',
+        productionOrderId ? ['in_progress', productionOrderId] : ['in_progress']
+      );
+
+      if (inProgressRows && inProgressRows.length > 0) {
+        for (const row of inProgressRows) {
+          const completionMetrics = calculateCompletionMetrics(row.start_time, row.planned_cycle_time);
+          await db.query(
+            `UPDATE operations SET status = ?, end_time = ?, actual_cycle_time = ?, downtime_minutes = ? WHERE operation_id = ?`,
+            [
+              'completed',
+              completionMetrics.completionTimestamp,
+              completionMetrics.actualCycleTime,
+              completionMetrics.downtimeMinutes,
+              row.operation_id,
+            ]
+          );
+        }
+      }
     }
 
     let query = 'SELECT * FROM operations ORDER BY created_at DESC';
