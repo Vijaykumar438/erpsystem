@@ -670,10 +670,6 @@ export default function ProductsBOMTutorial() {
                       description: 'Number of materials configured in BOM for this product.',
                     },
                     {
-                      column: 'Status',
-                      description: 'Active (green) or Inactive (red) status tag.',
-                    },
-                    {
                       column: 'Actions',
                       description: 'BOM button to configure recipe, Edit to modify product, Delete to remove product. Delete is available only to Tenant Admin or Super Admin.',
                     },

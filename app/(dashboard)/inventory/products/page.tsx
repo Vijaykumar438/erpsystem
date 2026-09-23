@@ -369,16 +369,6 @@ export default function ProductMasterPage() {
       render: (_, record) => getProductBOMs(record.productCode).length,
     },
     {
-      title: 'Status',
-      dataIndex: 'status',
-      key: 'status',
-      render: (status) => (
-        <Tag color={status === 'active' ? 'green' : 'red'}>
-          {status.toUpperCase()}
-        </Tag>
-      ),
-    },
-    {
       title: 'Actions',
       key: 'actions',
       width: 120,
