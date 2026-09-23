@@ -6,6 +6,9 @@ import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware'
 import { initTenantDatabase } from '@/lib/db/tenant-db';
 import { REQUIRED_TABLES_SCHEMA, COLUMN_TYPE_MAPPINGS } from '@/lib/utils/required-schema';
 
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
 type OperationStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'skipped';
 
 interface Operation {
