@@ -646,11 +646,6 @@ export default function ProductionOrdersTutorial() {
               icon: <PlayCircleOutlined className="text-green-500" />,
             },
             {
-              action: 'Pause Production',
-              description: 'Change status from In Progress back to Scheduled. Only available for In Progress orders.',
-              icon: <PauseCircleOutlined className="text-orange-500" />,
-            },
-            {
               action: 'Move to Quality Check',
               description: 'Move production from In Progress to Quality Check status. Use when production is finished and ready for quality inspection.',
               icon: <CheckOutlined className="text-blue-500" />,

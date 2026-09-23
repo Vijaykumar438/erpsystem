@@ -362,34 +362,6 @@ export default function ProductionOrdersPage() {
 
     if (order.status === 'in_progress') {
       items.push({
-        key: 'pause',
-        icon: <PauseCircleOutlined />,
-        label: 'Pause Production',
-        onClick: async () => {
-          try {
-            if (!tenantId) {
-              message.error('Please select a tenant');
-              return;
-            }
-
-            const response = await api.put(`/api/production/orders/${order.productionOrderId}?tenantId=${tenantId}`, { 
-              status: 'scheduled',
-              tenantId,
-            });
-
-            const data = await response.json();
-            if (data.success) {
-              message.success('Production paused');
-              fetchOrders();
-            } else {
-              message.error(data.message || 'Failed to pause production');
-            }
-          } catch (error) {
-            message.error('Failed to pause production');
-          }
-        },
-      });
-      items.push({
         key: 'move_to_quality',
         icon: <CheckOutlined />,
         label: 'Move to Quality Check',

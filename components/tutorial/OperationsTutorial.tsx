@@ -401,8 +401,6 @@ export default function OperationsTutorial() {
                       'Pending: Operation is scheduled but not started',
                       'In Progress: Operation is currently running',
                       'Completed: Operation is finished',
-                      'Paused: Operation is temporarily stopped',
-                      'Cancelled: Operation was cancelled',
                     ]}
                     renderItem={(item) => (
                       <List.Item>
@@ -441,7 +439,7 @@ export default function OperationsTutorial() {
             },
             {
               field: 'Status',
-              description: 'Current status of the operation: Pending, In Progress, Completed, Paused, or Cancelled.',
+              description: 'Current status of the operation: Pending, In Progress, or Completed.',
             },
           ]}
           renderItem={(item) => (
@@ -526,29 +524,11 @@ export default function OperationsTutorial() {
               ),
             },
             {
-              color: 'orange',
-              children: (
-                <div>
-                  <Tag color="warning">PAUSED</Tag>
-                  <Text className="ml-2">Operation is temporarily stopped. Can be resumed later.</Text>
-                </div>
-              ),
-            },
-            {
               color: 'green',
               children: (
                 <div>
                   <Tag color="success">COMPLETED</Tag>
                   <Text className="ml-2">Operation is finished. Both start and end times are recorded, and actual cycle time can be calculated.</Text>
-                </div>
-              ),
-            },
-            {
-              color: 'red',
-              children: (
-                <div>
-                  <Tag color="error">CANCELLED</Tag>
-                  <Text className="ml-2">Operation was cancelled and will not be completed.</Text>
                 </div>
               ),
             },
@@ -595,28 +575,12 @@ export default function OperationsTutorial() {
                 <td className="border border-orange-200 px-3 py-2">Live manufacturing has started.</td>
               </tr>
               <tr>
-                <td className="border border-orange-200 px-3 py-2"><Tag color="warning">Paused</Tag></td>
-                <td className="border border-orange-200 px-3 py-2">Scheduled</td>
-                <td className="border border-orange-200 px-3 py-2">In Production</td>
-                <td className="border border-orange-200 px-3 py-2">In Production</td>
-                <td className="border border-orange-200 px-3 py-2">Not eligible</td>
-                <td className="border border-orange-200 px-3 py-2">Production is temporarily stopped but still active.</td>
-              </tr>
-              <tr>
                 <td className="border border-orange-200 px-3 py-2"><Tag color="success">Completed</Tag></td>
                 <td className="border border-orange-200 px-3 py-2">Quality Check</td>
                 <td className="border border-orange-200 px-3 py-2">In Production</td>
                 <td className="border border-orange-200 px-3 py-2">In Production</td>
                 <td className="border border-orange-200 px-3 py-2">Not eligible until inspection passes</td>
                 <td className="border border-orange-200 px-3 py-2">Operation work is finished and the order moves to inspection readiness, not direct completion.</td>
-              </tr>
-              <tr>
-                <td className="border border-orange-200 px-3 py-2"><Tag color="error">Cancelled</Tag></td>
-                <td className="border border-orange-200 px-3 py-2">Cancelled</td>
-                <td className="border border-orange-200 px-3 py-2">Cancelled</td>
-                <td className="border border-orange-200 px-3 py-2">Cancelled only if all linked sales orders are cancelled</td>
-                <td className="border border-orange-200 px-3 py-2">Not eligible</td>
-                <td className="border border-orange-200 px-3 py-2">Production will not continue for this operation chain.</td>
               </tr>
               <tr>
                 <td className="border border-orange-200 px-3 py-2"><Tag color="green">Delivered</Tag></td>
@@ -651,7 +615,6 @@ export default function OperationsTutorial() {
             'When inspection is approved, the Production Order is completed and the shipment becomes eligible for shipping.',
             'When shipment status becomes Delivered, the linked Sales Order becomes Completed.',
             'A Customer Order becomes Completed only when all linked Sales Orders are Completed.',
-            'A Customer Order becomes Cancelled only when all linked Sales Orders are Cancelled.',
           ]}
           renderItem={(item) => (
             <List.Item>
@@ -780,7 +743,7 @@ export default function OperationsTutorial() {
             },
             {
               column: 'Status',
-              description: 'Current status: Pending, In Progress, Completed, Paused, or Cancelled.',
+              description: 'Current status: Pending, In Progress, or Completed.',
             },
             {
               column: 'Downtime',

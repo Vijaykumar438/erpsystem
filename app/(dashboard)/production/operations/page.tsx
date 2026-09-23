@@ -476,8 +476,6 @@ export default function OperationsPage() {
         { text: 'Pending', value: 'pending' },
         { text: 'In Progress', value: 'in_progress' },
         { text: 'Completed', value: 'completed' },
-        { text: 'Paused', value: 'paused' },
-        { text: 'Cancelled', value: 'cancelled' },
       ],
       onFilter: (value, record) => record.status === value,
     },
@@ -815,8 +813,6 @@ export default function OperationsPage() {
                 <Select.Option value="pending">Pending</Select.Option>
                 <Select.Option value="in_progress">In Progress</Select.Option>
                 <Select.Option value="completed">Completed</Select.Option>
-                <Select.Option value="paused">Paused</Select.Option>
-                <Select.Option value="cancelled">Cancelled</Select.Option>
               </Select>
             </Form.Item>
           </Space>
