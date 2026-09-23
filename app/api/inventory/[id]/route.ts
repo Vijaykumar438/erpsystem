@@ -7,6 +7,9 @@ import { mapInventoryResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { RAW_MATERIAL_CODES, isValidRawMaterialCode } from '@/lib/utils/raw-materials';
 
+const RAW_MATERIAL_MAX_CAPACITY = 30;
+const RAW_MATERIAL_REORDER_LEVEL = 10;
+
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -133,13 +136,12 @@ export async function PUT(
     }
 
     // Calculate low_stock_flag and shortage_qty
-    const availableQty = body.availableQty !== undefined ? body.availableQty : 0;
-    const reorderLevel = body.reorderLevel !== undefined ? body.reorderLevel : 0;
+    const requestedAvailableQty = body.availableQty !== undefined ? Number(body.availableQty) : 0;
+    const availableQty = Math.max(0, Math.min(RAW_MATERIAL_MAX_CAPACITY, requestedAvailableQty));
+    const reorderLevel = RAW_MATERIAL_REORDER_LEVEL;
     const lowStockFlag = availableQty <= reorderLevel;
     const shortageQty = availableQty < reorderLevel ? (reorderLevel - availableQty) : 0;
-    const suggestedOrderQty = body.suggestedOrderQty !== undefined 
-      ? body.suggestedOrderQty 
-      : (body.maxStockLevel ? (body.maxStockLevel - availableQty) : null);
+    const suggestedOrderQty = RAW_MATERIAL_MAX_CAPACITY - availableQty;
 
     // Calculate consumption_rate from Material Order history (last 30 days)
     let consumptionRate = body.consumptionRate;
@@ -176,6 +178,10 @@ export async function PUT(
       updateFields.push('reorder_level = ?');
       updateValues.push(reorderLevel);
     }
+    if (body.availableQty !== undefined || body.reorderLevel !== undefined) {
+      updateFields.push('max_stock_level = ?');
+      updateValues.push(RAW_MATERIAL_MAX_CAPACITY);
+    }
     
     // Auto-calculate derived fields
     if (body.availableQty !== undefined || body.reorderLevel !== undefined) {
@@ -187,12 +193,8 @@ export async function PUT(
       updateValues.push(shortageQty);
     }
     if (body.availableQty !== undefined) {
-      // Recalculate suggested_order_qty if max_stock_level exists
-      const maxStockLevel = current[0].max_stock_level;
-      if (maxStockLevel) {
-        updateFields.push('suggested_order_qty = ?');
-        updateValues.push(maxStockLevel - availableQty);
-      }
+      updateFields.push('suggested_order_qty = ?');
+      updateValues.push(suggestedOrderQty > 0 ? suggestedOrderQty : null);
     }
     
     // Always update last_updated and updated_by

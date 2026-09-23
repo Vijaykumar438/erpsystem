@@ -400,22 +400,19 @@ export default function InventoryManagementPage() {
               rules={[
                 { required: true, message: 'Quantity is required' },
                 { type: 'number', min: 0, message: 'Quantity cannot be negative' },
+                { type: 'number', max: 30, message: 'Quantity cannot exceed 30' },
               ]}
               className="flex-1"
             >
-              <InputNumber className="w-full" placeholder="Current stock" min={0} />
+              <InputNumber className="w-full" placeholder="Current stock" min={0} max={30} />
             </Form.Item>
 
             <Form.Item
               name="reorderLevel"
               label="Reorder Level"
-              rules={[
-                { required: true, message: 'Reorder level is required' },
-                { type: 'number', min: 1, message: 'Reorder level must be at least 1' },
-              ]}
               className="flex-1"
             >
-              <InputNumber className="w-full" placeholder="Minimum stock" min={1} />
+              <InputNumber className="w-full" placeholder="Minimum stock" min={10} max={30} disabled />
             </Form.Item>
           </Space>
 
