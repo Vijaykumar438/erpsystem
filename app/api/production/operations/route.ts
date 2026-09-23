@@ -476,6 +476,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: mappedOperations,
+      scadaDebug: {
+        opComplete: scadaMap['OP_Complete'] ?? null,
+      },
       source: dbType,
     });
   } catch (error: any) {

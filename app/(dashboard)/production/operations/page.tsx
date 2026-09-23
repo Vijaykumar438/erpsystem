@@ -26,6 +26,7 @@ const { TextArea } = Input;
 export default function OperationsPage() {
   const [operations, setOperations] = useState<Operation[]>([]);
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
+  const [opCompleteDebugValue, setOpCompleteDebugValue] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingOperation, setEditingOperation] = useState<Operation | null>(null);
@@ -105,6 +106,11 @@ export default function OperationsPage() {
       const data = await response.json();
       if (data.success) {
         setOperations(data.data || []);
+        setOpCompleteDebugValue(
+          data.scadaDebug?.opComplete !== undefined && data.scadaDebug?.opComplete !== null
+            ? Number(data.scadaDebug.opComplete)
+            : null
+        );
       } else {
         message.error(data.message || 'Failed to load operations');
       }
@@ -655,6 +661,9 @@ export default function OperationsPage() {
           >
             Refresh SCADA
           </Button>
+          <Tag color={opCompleteDebugValue && opCompleteDebugValue >= 1 ? 'success' : 'default'}>
+            OP_Complete: {opCompleteDebugValue ?? '-'}
+          </Tag>
           <Button
             type="primary"
             icon={<PlusOutlined />}
