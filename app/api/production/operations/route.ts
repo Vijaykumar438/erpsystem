@@ -237,6 +237,25 @@ async function syncParentStatuses(db: any, dbType: string, productionOrderId?: s
 }
 
 async function completeOperationFromScada(db: any, dbType: string, operation: any) {
+  let scadaRows: any[] = [];
+
+  try {
+    const tagNames = Object.keys(SCADA_TAG_TO_COLUMN);
+    scadaRows = await db.query(
+      'SELECT tag_name, tag_value, data_type FROM scada_data WHERE tag_name IN (' +
+      tagNames.map(() => '?').join(', ') + ')',
+      tagNames
+    );
+  } catch (error) {
+    console.warn('Failed to snapshot SCADA data before automatic operation completion:', error);
+    return;
+  }
+
+  if (!Array.isArray(scadaRows) || scadaRows.length === 0) {
+    console.warn(`Skipping automatic completion for operation ${operation.operation_id} because no SCADA snapshot rows were available.`);
+    return;
+  }
+
   const updateFields: string[] = ['status = ?'];
   const updateValues: any[] = ['completed'];
 
@@ -258,27 +277,16 @@ async function completeOperationFromScada(db: any, dbType: string, operation: an
     updateValues.push(completionMetrics.downtimeMinutes);
   }
 
-  try {
-    const tagNames = Object.keys(SCADA_TAG_TO_COLUMN);
-    const scadaRows: any = await db.query(
-      'SELECT tag_name, tag_value, data_type FROM scada_data WHERE tag_name IN (' +
-      tagNames.map(() => '?').join(', ') + ')',
-      tagNames
-    );
-
-    for (const row of scadaRows) {
-      const column = SCADA_TAG_TO_COLUMN[row.tag_name];
-      if (column) {
-        updateFields.push(`${column} = ?`);
-        if (STRING_TAGS.has(row.tag_name)) {
-          updateValues.push(row.tag_value != null ? String(row.tag_value) : null);
-        } else {
-          updateValues.push(row.tag_value != null ? parseInt(row.tag_value) : null);
-        }
+  for (const row of scadaRows) {
+    const column = SCADA_TAG_TO_COLUMN[row.tag_name];
+    if (column) {
+      updateFields.push(`${column} = ?`);
+      if (STRING_TAGS.has(row.tag_name)) {
+        updateValues.push(row.tag_value != null ? String(row.tag_value) : null);
+      } else {
+        updateValues.push(row.tag_value != null ? parseInt(row.tag_value) : null);
       }
     }
-  } catch (error) {
-    console.warn('Failed to snapshot SCADA data on automatic operation completion:', error);
   }
 
   updateValues.push(operation.operation_id);
@@ -449,34 +457,16 @@ export async function GET(request: NextRequest) {
 
     const scadaMap = await fetchScadaData(db);
     if ((scadaMap['OP_Complete'] ?? 0) >= 1) {
-      let updateQuery = 'UPDATE operations SET status = ?, end_time = ?, actual_cycle_time = ?, downtime_minutes = ? WHERE LOWER(LTRIM(RTRIM(status))) = ?';
-      const updateValues: any[] = ['completed', formatSqlDateTime(new Date()), null, null, 'in_progress'];
-
-      if (productionOrderId) {
-        updateQuery += ' AND production_order_id = ?';
-        updateValues.push(productionOrderId);
-      }
-
       const inProgressRows: any = await db.query(
         productionOrderId
-          ? 'SELECT operation_id, start_time, planned_cycle_time FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ? AND production_order_id = ? ORDER BY start_time DESC, created_at DESC'
-          : 'SELECT operation_id, start_time, planned_cycle_time FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ? ORDER BY start_time DESC, created_at DESC',
+          ? 'SELECT * FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ? AND production_order_id = ? ORDER BY start_time DESC, created_at DESC'
+          : 'SELECT * FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ? ORDER BY start_time DESC, created_at DESC',
         productionOrderId ? ['in_progress', productionOrderId] : ['in_progress']
       );
 
       if (inProgressRows && inProgressRows.length > 0) {
         for (const row of inProgressRows) {
-          const completionMetrics = calculateCompletionMetrics(row.start_time, row.planned_cycle_time);
-          await db.query(
-            `UPDATE operations SET status = ?, end_time = ?, actual_cycle_time = ?, downtime_minutes = ? WHERE operation_id = ?`,
-            [
-              'completed',
-              completionMetrics.completionTimestamp,
-              completionMetrics.actualCycleTime,
-              completionMetrics.downtimeMinutes,
-              row.operation_id,
-            ]
-          );
+          await completeOperationFromScada(db, dbType, row);
         }
       }
     }
