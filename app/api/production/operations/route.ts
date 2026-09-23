@@ -352,50 +352,33 @@ async function completeOperationFromScada(db: any, dbType: string, operation: an
 
 async function autoCompleteCurrentOperationFromScada(db: any, dbType: string, productionOrderId?: string | null) {
   try {
-    const opCompleteQuery = dbType === 'mssql'
-      ? 'SELECT TOP 1 tag_value, production_order_id FROM scada_data WHERE tag_name = ? ORDER BY timestamp DESC'
-      : 'SELECT tag_value, production_order_id FROM scada_data WHERE tag_name = ? ORDER BY timestamp DESC LIMIT 1';
-    const opCompleteRows: any = await db.query(opCompleteQuery, ['OP_Complete']);
+    const opCompleteRows: any = await db.query(
+      'SELECT tag_value FROM scada_data WHERE tag_name = ? ORDER BY timestamp DESC',
+      ['OP_Complete']
+    );
 
     const opCompleteValue = opCompleteRows?.[0]?.tag_value;
-    const scadaProductionOrderId = opCompleteRows?.[0]?.production_order_id || null;
     const normalizedOpCompleteValue = Number(opCompleteValue);
     const shouldComplete = opCompleteValue === true || (!Number.isNaN(normalizedOpCompleteValue) && normalizedOpCompleteValue >= 1);
     if (!shouldComplete) {
       return;
     }
-
-    const targetProductionOrderId = productionOrderId || scadaProductionOrderId;
-
     let query = 'SELECT * FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ?';
     const params: any[] = ['in_progress'];
-    if (targetProductionOrderId) {
+    if (productionOrderId) {
       query += ' AND production_order_id = ?';
-      params.push(targetProductionOrderId);
+      params.push(productionOrderId);
     }
     query += ' ORDER BY start_time DESC, created_at DESC';
 
     const activeOperations: any = await db.query(query, params);
-    const currentOperation = activeOperations?.[0];
-    if (!currentOperation) {
-      if (targetProductionOrderId) {
-        const fallbackOperations: any = await db.query(
-          'SELECT * FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ? ORDER BY start_time DESC, created_at DESC',
-          ['in_progress']
-        );
-        const fallbackOperation = fallbackOperations?.[0];
-        if (!fallbackOperation) {
-          return;
-        }
-
-        await completeOperationFromScada(db, dbType, fallbackOperation);
-        return;
-      }
-
+    if (!activeOperations || activeOperations.length === 0) {
       return;
     }
 
-    await completeOperationFromScada(db, dbType, currentOperation);
+    for (const currentOperation of activeOperations) {
+      await completeOperationFromScada(db, dbType, currentOperation);
+    }
   } catch (error) {
     console.warn('Failed to auto-complete operation from SCADA OP_Complete:', error);
   }
@@ -454,8 +437,6 @@ export async function GET(request: NextRequest) {
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
-
-    await autoCompleteCurrentOperationFromScada(db, dbType, productionOrderId);
 
     const scadaMap = await fetchScadaData(db);
     if ((scadaMap['OP_Complete'] ?? 0) >= 1) {
