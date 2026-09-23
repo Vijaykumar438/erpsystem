@@ -356,7 +356,7 @@ export default function OEEDashboardPage() {
                   showInfo={false}
                 />
                 <div className="text-xs text-gray-500 mt-2">
-                  {currentOEE.idealCycleTime}s / {currentOEE.actualCycleTime.toFixed(1)}s cycle time
+                  {currentOEE.idealCycleTime} min / {currentOEE.actualCycleTime.toFixed(1)} min cycle time
                 </div>
               </Card>
             </Col>
