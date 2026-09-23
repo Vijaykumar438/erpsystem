@@ -23,32 +23,47 @@ async function getScadaProcessedCount(db: DatabaseConnection): Promise<number | 
   return Number.isFinite(parsedValue) ? parsedValue : null;
 }
 
+async function getLatestScadaTagValue(
+  db: DatabaseConnection,
+  tagName: string,
+  productionOrderId?: string | null
+): Promise<number | null> {
+  const rows: any = productionOrderId
+    ? await db.query(
+        `SELECT tag_value
+         FROM scada_data
+         WHERE tag_name = ?
+           AND (production_order_id = ? OR production_order_id IS NULL)
+         ORDER BY CASE WHEN production_order_id = ? THEN 0 ELSE 1 END, timestamp DESC`,
+        [tagName, productionOrderId, productionOrderId]
+      )
+    : await db.query(
+        'SELECT tag_value FROM scada_data WHERE tag_name = ? ORDER BY timestamp DESC',
+        [tagName]
+      );
+
+  const rawValue = rows?.[0]?.tag_value;
+  if (rawValue === null || rawValue === undefined) {
+    return null;
+  }
+
+  const parsedValue = Number(rawValue);
+  if (!Number.isFinite(parsedValue)) {
+    return null;
+  }
+
+  return Math.max(0, Math.floor(parsedValue));
+}
+
 async function getScadaQualityCounts(db: DatabaseConnection): Promise<{
   goodCount: number | null;
   rejectCount: number | null;
-}> {
-  const rows: any = await db.query(
-    'SELECT tag_name, tag_value FROM scada_data WHERE tag_name IN (?, ?)',
-    [QC_PASS_COUNT_TAG, QC_FAIL_COUNT_TAG]
-  );
-
-  let goodCount: number | null = null;
-  let rejectCount: number | null = null;
-
-  for (const row of rows || []) {
-    const parsedValue = Number(row.tag_value);
-    const normalizedValue = Number.isFinite(parsedValue) ? Math.max(0, Math.floor(parsedValue)) : null;
-
-    if (row.tag_name === QC_PASS_COUNT_TAG) {
-      goodCount = normalizedValue;
-    }
-
-    if (row.tag_name === QC_FAIL_COUNT_TAG) {
-      rejectCount = normalizedValue;
-    }
-  }
-
-  return { goodCount, rejectCount };
+}>
+ {
+  return {
+    goodCount: await getLatestScadaTagValue(db, QC_PASS_COUNT_TAG),
+    rejectCount: await getLatestScadaTagValue(db, QC_FAIL_COUNT_TAG),
+  };
 }
 
 export async function getBallsPerProduct(
@@ -132,7 +147,10 @@ export async function syncProductionOrderQualityCountsFromScada(
     return;
   }
 
-  const { goodCount, rejectCount } = await getScadaQualityCounts(db);
+  const { goodCount, rejectCount } = {
+    goodCount: await getLatestScadaTagValue(db, QC_PASS_COUNT_TAG, productionOrderId),
+    rejectCount: await getLatestScadaTagValue(db, QC_FAIL_COUNT_TAG, productionOrderId),
+  };
 
   await db.query(
     `UPDATE production_orders
