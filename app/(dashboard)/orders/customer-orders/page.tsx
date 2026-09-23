@@ -368,7 +368,6 @@ export default function CustomerOrdersPage() {
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
       draft: 'default',
-      submitted: 'processing',
       approved: 'success',
       in_production: 'warning',
       completed: 'success',
@@ -447,8 +446,7 @@ export default function CustomerOrdersPage() {
 
     // Define valid status transitions
     const statusTransitions: Record<string, string[]> = {
-      draft: ['submitted', 'approved', 'in_production', 'cancelled'],
-      submitted: ['approved', 'in_production', 'cancelled'],
+      draft: ['approved', 'in_production', 'cancelled'],
       approved: ['in_production', 'cancelled'],
       in_production: ['completed', 'cancelled'],
       cancelled: [], // Cancelled orders cannot be changed
@@ -571,7 +569,6 @@ export default function CustomerOrdersPage() {
       ),
       filters: [
         { text: 'Draft', value: 'draft' },
-        { text: 'Submitted', value: 'submitted' },
         { text: 'Approved', value: 'approved' },
         { text: 'In Production', value: 'in_production' },
         { text: 'Completed', value: 'completed' },
@@ -795,7 +792,6 @@ export default function CustomerOrdersPage() {
             >
               <Select>
                 <Select.Option value="draft">Draft</Select.Option>
-                <Select.Option value="submitted">Submitted</Select.Option>
                 <Select.Option value="approved">Approved</Select.Option>
                 <Select.Option value="in_production">In Production</Select.Option>
                 <Select.Option value="completed">Completed</Select.Option>

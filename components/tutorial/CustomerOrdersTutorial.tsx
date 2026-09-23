@@ -56,7 +56,6 @@ export default function CustomerOrdersTutorial() {
                   </div>
                 ),
                 description: 'Access the ERP system',
-                status: 'finish',
               },
               {
                 title: (
@@ -332,14 +331,14 @@ export default function CustomerOrdersTutorial() {
                   </Tag>
                   <div className="text-xs text-gray-500 mt-1">{item.desc}</div>
                 </div>
-                {idx < 4 && <ArrowRightOutlined className="mx-4 text-gray-400" />}
+                {idx < 3 && <ArrowRightOutlined className="mx-4 text-gray-400" />}
               </div>
             ))}
           </div>
           <div className="mt-4 text-center">
             <Tag color="red">Cancelled</Tag>
             <Text type="secondary" className="ml-2 text-xs">
-              (can be cancelled from Draft, Submitted, or Approved status)
+              (can be cancelled from Draft or Approved status)
             </Text>
           </div>
         </div>
@@ -353,12 +352,6 @@ export default function CustomerOrdersTutorial() {
               canEdit: 'Yes',
               canDelete: 'Yes',
               description: 'Order is being created. You can edit it freely. Delete is available only to Tenant Admin or Super Admin.',
-            },
-            {
-              status: 'Submitted',
-              canEdit: 'Yes',
-              canDelete: 'Yes',
-              description: 'Order submitted for approval. Can still be edited. Delete is available only to Tenant Admin or Super Admin.',
             },
             {
               status: 'Approved',
@@ -631,9 +624,9 @@ export default function CustomerOrdersTutorial() {
               color: 'blue',
               children: (
                 <div>
-                  <Text strong>{`Change Status to "Submitted"`}</Text>
+                  <Text strong>{`Change Status to "Approved"`}</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    {`When ready, change status to "Submitted" to send for approval.`}
+                    {`When ready, change status to "Approved" to send the order into the production flow.`}
                   </div>
                 </div>
               ),
@@ -642,7 +635,7 @@ export default function CustomerOrdersTutorial() {
               color: 'green',
               children: (
                 <div>
-                  <Text strong>{`Approve Order (Status: "Approved")`}</Text>
+                  <Text strong>{`Order Ready for Sales Processing (Status: "Approved")`}</Text>
                   <div className="text-sm text-gray-600 mt-1">
                     Once approved, the order is ready to be converted to a Sales Order.
                   </div>
@@ -674,7 +667,7 @@ export default function CustomerOrdersTutorial() {
                 <div>
                   <Text strong>Sales Order Triggers Production</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    {`When Sales Order status changes to "Released", it automatically creates a Production Order.`}
+                    {`When Sales Order status changes to "Approved", it automatically creates a Production Order.`}
                   </div>
                 </div>
               ),
@@ -784,23 +777,19 @@ export default function CustomerOrdersTutorial() {
           dataSource={[
             {
               step: '1. Review Your Order',
-              description: 'Check all details are correct before submitting',
+              description: 'Check all details are correct before approving',
             },
             {
-              step: `2. Change Status to "Submitted"`,
-              description: 'When ready, change status to submit for approval',
+              step: `2. Change Status to "Approved"`,
+              description: 'When ready, change status to approved',
             },
             {
-              step: '3. Approve the Order',
-              description: `Change status to "Approved" when ready`,
-            },
-            {
-              step: '4. Create Sales Order',
+              step: '3. Create Sales Order',
               description: 'Go to Sales Orders page and create a sales order from this approved customer order',
               link: '/orders/sales-orders',
             },
             {
-              step: '5. Monitor Production',
+              step: '4. Monitor Production',
               description: 'Track the order through Production Orders, Material Orders, Quality, and Shipping',
             },
           ]}

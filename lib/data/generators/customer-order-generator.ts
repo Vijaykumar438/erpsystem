@@ -47,8 +47,7 @@ export class CustomerOrderGenerator extends BaseGenerator {
     const statusDistribution = [
       { status: 'completed', weight: 30 },
       { status: 'in_production', weight: 25 },
-      { status: 'approved', weight: 20 },
-      { status: 'submitted', weight: 15 },
+      { status: 'approved', weight: 35 },
       { status: 'draft', weight: 7 },
       { status: 'cancelled', weight: 3 },
     ];

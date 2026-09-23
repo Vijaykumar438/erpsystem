@@ -3,7 +3,7 @@ export type UserRole = 'super_admin' | 'tenant_admin' | 'operator' | 'viewer';
 
 // Status Types
 export type Status = 'active' | 'inactive' | 'suspended';
-export type OrderStatus = 'draft' | 'submitted' | 'approved' | 'in_production' | 'completed' | 'cancelled';
+export type OrderStatus = 'draft' | 'approved' | 'in_production' | 'completed' | 'cancelled';
 export type ProductionStatus = 'draft' | 'scheduled' | 'in_progress' | 'quality_check' | 'completed' | 'cancelled';
 export type ShippingStatus = 'draft' | 'planned' | 'in_transit' | 'delivered';
 
