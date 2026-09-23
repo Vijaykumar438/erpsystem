@@ -72,6 +72,10 @@ function calculateActualCycleTimeMinutes(startTime?: string | null, endTime?: st
   return Number((diffMs / 60000).toFixed(2));
 }
 
+function normalizeStatus(value?: string | null) {
+  return String(value || '').trim().toLowerCase();
+}
+
 function calculateCompletionMetrics(
   startTime?: string | null,
   plannedCycleTime?: number | string | null,
@@ -135,7 +139,7 @@ async function syncParentStatuses(db: any, dbType: string, productionOrderId?: s
     return;
   }
 
-  const statuses = operations.map((operation: any) => operation.status || 'pending');
+  const statuses = operations.map((operation: any) => normalizeStatus(operation.status) || 'pending');
 
   let productionStatus: string | null = null;
   let salesStatus: string | null = null;
@@ -360,7 +364,7 @@ async function autoCompleteCurrentOperationFromScada(db: any, dbType: string, pr
       return;
     }
 
-    let query = 'SELECT * FROM operations WHERE LOWER(status) = ?';
+    let query = 'SELECT * FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ?';
     const params: any[] = ['in_progress'];
     if (productionOrderId) {
       query += ' AND production_order_id = ?';
@@ -455,11 +459,11 @@ export async function GET(request: NextRequest) {
     const mappedOperations = operations.map(mapOperationResponse);
 
     // For in_progress operations, fetch live SCADA data and attach
-    const hasInProgress = mappedOperations.some((op: any) => String(op.status).toLowerCase() === 'in_progress');
+    const hasInProgress = mappedOperations.some((op: any) => normalizeStatus(op.status) === 'in_progress');
     if (hasInProgress && Object.keys(scadaMap).length > 0) {
       const scadaProcessedCount = scadaMap['S6_BTL_PROCESSED_CNT'];
       for (const op of mappedOperations) {
-        if (String(op.status).toLowerCase() === 'in_progress') {
+        if (normalizeStatus(op.status) === 'in_progress') {
           op.scadaLive = scadaMap;
           if (op.productionOrderId) {
             await syncProductionOrderProducedQtyFromScada(

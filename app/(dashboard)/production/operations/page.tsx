@@ -499,7 +499,7 @@ export default function OperationsPage() {
     {
       title: 'S3_CAPS_CONSUMED',
       key: 's3CapsConsumed',
-      width: 150,
+      width: 170,
       render: (_, record) => {
         const live = record.status === 'in_progress' && record.scadaLive;
         const val = live ? record.scadaLive?.S3_CAPS_CONSUMED : record.s3CapsConsumed;
@@ -509,7 +509,7 @@ export default function OperationsPage() {
     {
       title: 'S5_BTL_STORED_CNT',
       key: 's5BtlStoredCnt',
-      width: 160,
+      width: 170,
       render: (_, record) => {
         const live = record.status === 'in_progress' && record.scadaLive;
         const val = live ? record.scadaLive?.S5_BTL_STORED_CNT : record.s5BtlStoredCnt;
@@ -529,7 +529,7 @@ export default function OperationsPage() {
     {
       title: 'S2_PILL_IN_MASHOP',
       key: 's2PillInMashop',
-      width: 160,
+      width: 170,
       render: (_, record) => {
         const live = record.status === 'in_progress' && record.scadaLive;
         const val = live ? record.scadaLive?.S2_PILL_IN_MASHOP : record.s2PillInMashop;
@@ -539,7 +539,7 @@ export default function OperationsPage() {
     {
       title: 'S1_BTL_PROCESSED',
       key: 's1BtlProcessedCnt',
-      width: 150,
+      width: 170,
       render: (_, record) => {
         const live = record.status === 'in_progress' && record.scadaLive;
         const val = live ? record.scadaLive?.S1_BTL_PROCESSED_CNT : record.s1BtlProcessedCnt;
@@ -549,7 +549,7 @@ export default function OperationsPage() {
     {
       title: 'S2_BTL_PROCESSED',
       key: 's2BtlProcessedCnt',
-      width: 150,
+      width: 170,
       render: (_, record) => {
         const live = record.status === 'in_progress' && record.scadaLive;
         const val = live ? record.scadaLive?.S2_BTL_PROCESSED_CNT : record.s2BtlProcessedCnt;
@@ -559,7 +559,7 @@ export default function OperationsPage() {
     {
       title: 'S3_BTL_PROCESSED',
       key: 's3BtlProcessedCnt',
-      width: 150,
+      width: 170,
       render: (_, record) => {
         const live = record.status === 'in_progress' && record.scadaLive;
         const val = live ? record.scadaLive?.S3_BTL_PROCESSED_CNT : record.s3BtlProcessedCnt;
@@ -569,7 +569,7 @@ export default function OperationsPage() {
     {
       title: 'S4_BTL_PROCESSED',
       key: 's4BtlProcessedCnt',
-      width: 150,
+      width: 170,
       render: (_, record) => {
         const live = record.status === 'in_progress' && record.scadaLive;
         const val = live ? record.scadaLive?.S4_BTL_PROCESSED_CNT : record.s4BtlProcessedCnt;
@@ -579,7 +579,7 @@ export default function OperationsPage() {
     {
       title: 'S5_BTL_PROCESSED',
       key: 's5BtlProcessedCnt',
-      width: 150,
+      width: 170,
       render: (_, record) => {
         const live = record.status === 'in_progress' && record.scadaLive;
         const val = live ? record.scadaLive?.S5_BTL_PROCESSED_CNT : record.s5BtlProcessedCnt;
@@ -589,7 +589,7 @@ export default function OperationsPage() {
     {
       title: 'S6_BTL_PROCESSED',
       key: 's6BtlProcessedCnt',
-      width: 150,
+      width: 170,
       render: (_, record) => {
         const live = record.status === 'in_progress' && record.scadaLive;
         const val = live ? record.scadaLive?.S6_BTL_PROCESSED_CNT : record.s6BtlProcessedCnt;
