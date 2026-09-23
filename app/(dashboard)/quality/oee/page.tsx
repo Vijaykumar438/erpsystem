@@ -104,11 +104,23 @@ export default function OEEDashboardPage() {
 
   const trendStart = getTrendRangeStart(selectedTrendRange);
 
+  const getOeeTimestamp = (oee: OEE) => {
+    const calculationValue = dayjs(oee.calculationDate);
+    if (calculationValue.isValid()) {
+      return calculationValue;
+    }
+
+    return dayjs(oee.createdAt);
+  };
+
   // Filter OEE data by shift and selected time range
   const filteredOeeData = oeeData
     .filter(o => (selectedShift === 'all' ? true : o.shiftId === selectedShift))
-    .filter(o => dayjs(o.calculationDate).isAfter(trendStart) || dayjs(o.calculationDate).isSame(trendStart))
-    .sort((a, b) => dayjs(a.calculationDate).valueOf() - dayjs(b.calculationDate).valueOf());
+    .filter(o => {
+      const timestamp = getOeeTimestamp(o);
+      return timestamp.isAfter(trendStart) || timestamp.isSame(trendStart);
+    })
+    .sort((a, b) => getOeeTimestamp(a).valueOf() - getOeeTimestamp(b).valueOf());
 
   // Calculate current/average OEE
   const currentOEE = filteredOeeData.length > 0 ? filteredOeeData[filteredOeeData.length - 1] : null;
@@ -161,7 +173,7 @@ export default function OEEDashboardPage() {
 
   // Trend data for chart
   const trendData = filteredOeeData.map((o) => ({
-    date: getTrendAxisLabel(o.calculationDate, selectedTrendRange),
+    date: getTrendAxisLabel(getOeeTimestamp(o).toDate(), selectedTrendRange),
     availability: o.availability,
     performance: o.performance,
     quality: o.quality,
