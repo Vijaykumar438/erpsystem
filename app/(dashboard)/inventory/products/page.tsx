@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Tabs, Card, DatePicker, notification, Popconfirm } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Tabs, Card, notification, Popconfirm } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   PlusOutlined,
@@ -154,8 +154,6 @@ export default function ProductMasterPage() {
         componentDescription: values.componentDescription || inventory.find(i => i.materialCode === values.materialCode)?.materialDescription || '',
         quantityPerUnit: values.quantityPerUnit,
         recipeId: values.recipeId || null,
-        effectiveDate: values.effectiveDate ? values.effectiveDate.format('YYYY-MM-DD') : null,
-        expiryDate: values.expiryDate ? values.expiryDate.format('YYYY-MM-DD') : null,
         createdBy: session?.user?.email,
       };
 
@@ -179,8 +177,6 @@ export default function ProductMasterPage() {
             quantityPerUnit: undefined,
             componentDescription: undefined,
             recipeId: undefined,
-            effectiveDate: undefined,
-            expiryDate: undefined,
           });
           // Then set selectedProduct (this will trigger re-render and hide productCode field)
           setSelectedProduct(productCode);
@@ -191,8 +187,6 @@ export default function ProductMasterPage() {
             quantityPerUnit: undefined,
             componentDescription: undefined,
             recipeId: undefined,
-            effectiveDate: undefined,
-            expiryDate: undefined,
           });
         }
       } else {
@@ -213,10 +207,6 @@ export default function ProductMasterPage() {
           });
         } else if ((response.status === 409 || data.existingBOM) && data.existingBOM) {
           const existing = data.existingBOM;
-          const formatDate = (dateStr: string | null) => {
-            if (!dateStr) return 'No limit';
-            return dayjs(dateStr).format('MMM DD, YYYY');
-          };
 
           notification.warning({
             message: 'BOM Item Already Exists',
@@ -232,10 +222,7 @@ export default function ProductMasterPage() {
                     <div><strong>Product Code:</strong> {existing.productCode}</div>
                     <div><strong>Material Code:</strong> {existing.materialCode}</div>
                     <div><strong>Quantity Per Unit:</strong> {existing.quantityPerUnit}</div>
-                    <div><strong>Status:</strong> {existing.isActive ? 'Active' : 'Inactive'}</div>
                     {existing.recipeId && <div><strong>Recipe ID:</strong> {existing.recipeId}</div>}
-                    <div><strong>Effective Date:</strong> {formatDate(existing.effectiveDate)}</div>
-                    <div><strong>Expiry Date:</strong> {formatDate(existing.expiryDate)}</div>
                   </div>
                 </div>
                 <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
@@ -252,25 +239,18 @@ export default function ProductMasterPage() {
         } else if (data.conflictingRecipe) {
           // Check if this is a conflicting recipe error
           const conflict = data.conflictingRecipe;
-          const formatDate = (dateStr: string | null) => {
-            if (!dateStr) return 'No limit';
-            return dayjs(dateStr).format('MMM DD, YYYY');
-          };
-
           notification.error({
-            message: 'Overlapping Active Recipe Detected',
+            message: 'Duplicate BOM Recipe Detected',
             description: (
               <div>
                 <div style={{ marginBottom: '12px', color: '#262626' }}>
-                  Cannot create overlapping active recipe. Please deactivate existing recipe first or adjust date ranges.
+                  Cannot create a conflicting BOM recipe for the same product and material combination.
                 </div>
                 <div style={{ padding: '8px', backgroundColor: '#fff7e6', borderRadius: '4px', border: '1px solid #ffe58f' }}>
                   <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Conflicting Recipe Details:</div>
                   <div style={{ fontSize: '13px', color: '#595959', lineHeight: '1.6' }}>
                     <div><strong>BOM ID:</strong> {conflict.bomId}</div>
                     <div><strong>Recipe ID:</strong> {conflict.recipeId || 'N/A'}</div>
-                    <div><strong>Effective Date:</strong> {formatDate(conflict.effectiveDate)}</div>
-                    <div><strong>Expiry Date:</strong> {formatDate(conflict.expiryDate)}</div>
                   </div>
                 </div>
               </div>
@@ -451,18 +431,6 @@ export default function ProductMasterPage() {
       key: 'quantityPerUnit',
     },
     {
-      title: 'Effective Date',
-      dataIndex: 'effectiveDate',
-      key: 'effectiveDate',
-      render: (date) => date ? dayjs(date).format('MMM DD, YYYY') : '-',
-    },
-    {
-      title: 'Expiry Date',
-      dataIndex: 'expiryDate',
-      key: 'expiryDate',
-      render: (date) => date ? dayjs(date).format('MMM DD, YYYY') : '-',
-    },
-    {
       title: 'Actions',
       key: 'actions',
       render: (_, record) => (
@@ -637,24 +605,6 @@ export default function ProductMasterPage() {
             >
               <Input />
             </Form.Item>
-
-            <Space className="w-full" size="large">
-              <Form.Item
-                name="effectiveDate"
-                label="Effective Date"
-                className="flex-1"
-              >
-                <DatePicker className="w-full" placeholder="Start date" />
-              </Form.Item>
-
-              <Form.Item
-                name="expiryDate"
-                label="Expiry Date"
-                className="flex-1"
-              >
-                <DatePicker className="w-full" placeholder="End date (optional)" />
-              </Form.Item>
-            </Space>
 
             <Form.Item className="mb-0">
               <Button 

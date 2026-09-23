@@ -446,27 +446,13 @@ export default function ProductsBOMTutorial() {
               ),
             },
             {
-              title: 'Set Effective and Expiry Dates (Optional)',
+              title: 'Review Recipe ID (Optional)',
               description: (
                 <div className="space-y-2">
-                  <Text>Define when this recipe is active:</Text>
-                  <br />
-                  <Text strong>Effective Date:</Text> When this recipe becomes active
-                  <br />
-                  <Text strong>Expiry Date:</Text> When this recipe expires
-                  <br />
-                  <Text type="secondary">Leave blank for recipes that are always active.</Text>
-                </div>
-              ),
-            },
-            {
-              title: 'Set Active Status',
-              description: (
-                <div className="space-y-2">
-                  <Text>Check "Active" to make this recipe active. Uncheck to deactivate.</Text>
+                  <Text>Recipe ID is optional and can be used only if you want an internal identifier for the BOM row.</Text>
                   <Alert
-                    message="Recipe Versioning"
-                    description="The system prevents overlapping active recipes. If dates overlap with an existing active recipe, you'll get a warning."
+                    message="Simplified BOM Entry"
+                    description="BOM setup now focuses on product, material, quantity per unit, and optional recipe ID only."
                     type="info"
                     showIcon
                     className="mt-2"
@@ -491,7 +477,7 @@ export default function ProductsBOMTutorial() {
         
         <Alert
           message="Multiple Recipes Per Product"
-          description="You can have multiple recipes (versions) for the same product, each with different effective dates."
+          description="You can keep multiple BOM rows for a product, identified by their product-material combinations and optional recipe IDs."
           type="info"
           showIcon
           className="mb-4"
@@ -501,19 +487,19 @@ export default function ProductsBOMTutorial() {
           dataSource={[
             {
               scenario: 'Recipe Changes Over Time',
-              example: 'Product recipe changes on Jan 1, 2024. Create a new recipe with effective date Jan 1, 2024, and set the old recipe expiry date to Dec 31, 2023.',
+              example: 'If the product recipe changes, create the updated BOM rows with the new quantities or materials and use Recipe ID if you want to track the revision.',
             },
             {
-              scenario: 'Seasonal Recipes',
-              example: 'Different recipes for summer and winter. Use effective/expiry dates to automatically switch between recipes.',
+              scenario: 'Alternative Recipes',
+              example: 'Different BOM variants can be tracked with Recipe IDs if your team needs to distinguish them operationally.',
             },
             {
-              scenario: 'A/B Testing',
-              example: 'Test a new recipe alongside the existing one. Create a new recipe with a future effective date, then activate it when ready.',
+              scenario: 'Recipe Trial',
+              example: 'Test a new recipe by adding the revised BOM rows and coordinating the change operationally.',
             },
             {
-              scenario: 'Active Recipe Selection',
-              example: 'The system automatically selects the active recipe based on current date and is_active flag. Only one active recipe is used at a time.',
+              scenario: 'BOM Selection',
+              example: 'The system uses the BOM rows configured for the product when calculating material requirements.',
             },
           ]}
           renderItem={(item) => (
@@ -528,8 +514,8 @@ export default function ProductsBOMTutorial() {
         <Divider />
 
         <Alert
-          message="Overlapping Recipe Prevention"
-          description="The system prevents creating overlapping active recipes. If you try to create a recipe with dates that overlap an existing active recipe, you'll receive a warning and the recipe won't be saved."
+          message="Duplicate BOM Prevention"
+          description="The system prevents duplicate or conflicting BOM entries for the same product-material setup and will warn you instead of saving them twice."
           type="warning"
           showIcon
         />
@@ -632,18 +618,6 @@ export default function ProductsBOMTutorial() {
                         field: 'Recipe ID',
                         description: 'Identifier for recipe versioning (e.g., RECIPE-V1, RECIPE-2024).',
                       },
-                      {
-                        field: 'Effective Date',
-                        description: 'Date when this recipe becomes active. Leave blank for immediate activation.',
-                      },
-                      {
-                        field: 'Expiry Date',
-                        description: 'Date when this recipe expires. Leave blank for recipes that don\'t expire.',
-                      },
-                      {
-                        field: 'Active',
-                        description: 'Checkbox to mark recipe as active. Only active recipes are used in production.',
-                      },
                     ]}
                     renderItem={(item) => (
                       <List.Item>
@@ -735,18 +709,6 @@ export default function ProductsBOMTutorial() {
                     {
                       column: 'Recipe ID',
                       description: 'Recipe version identifier (if provided).',
-                    },
-                    {
-                      column: 'Effective Date',
-                      description: 'Date when recipe becomes active.',
-                    },
-                    {
-                      column: 'Expiry Date',
-                      description: 'Date when recipe expires.',
-                    },
-                    {
-                      column: 'Active',
-                      description: 'Shows Active (green) or Inactive (red) tag.',
                     },
                     {
                       column: 'Actions',
@@ -902,11 +864,11 @@ export default function ProductsBOMTutorial() {
             },
             {
               issue: 'Overlapping recipe error',
-              solution: 'Adjust effective/expiry dates to avoid overlap, or deactivate the existing recipe before creating a new one.',
+              solution: 'Review the existing BOM rows for the same product and material, then update or delete the conflicting row instead of creating a duplicate.',
             },
             {
               issue: 'Material Orders not generated',
-              solution: 'Ensure BOM is configured and active. Check that the product has at least one active BOM item with valid dates.',
+              solution: 'Ensure BOM is configured for the product and that it has the required material rows.',
             },
             {
               issue: 'Cannot delete product',
@@ -914,7 +876,7 @@ export default function ProductsBOMTutorial() {
             },
             {
               issue: 'BOM item not showing in production',
-              solution: 'Check that the recipe is active (is_active = true) and dates are valid (effective date ≤ today ≤ expiry date).',
+              solution: 'Check that the correct BOM rows exist for the product and that the material setup is complete.',
             },
           ]}
           renderItem={(item) => (
@@ -942,9 +904,7 @@ export default function ProductsBOMTutorial() {
             'Always configure BOM immediately after creating a product',
             'Include all materials needed for production in BOM (raw materials, packaging, etc.)',
             'Set accurate quantity per unit based on actual production requirements',
-            'Use recipe versioning when recipe changes over time',
-            'Set effective/expiry dates for time-based recipe changes',
-            'Keep only one active recipe per product at a time',
+            'Use recipe IDs when recipe changes over time and you need to track revisions',
             'Review BOM regularly to ensure accuracy',
             'Test BOM by creating a small Production Order before full production',
             'Document recipe changes with clear Recipe IDs',
