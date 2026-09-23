@@ -6,6 +6,9 @@ import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapOperationResponse } from '@/lib/utils/data-mapper';
 import { syncProductionOrderProducedQtyFromScada, syncProductionOrderQualityCountsFromScada, syncProductionOrderActualCycleTimeFromOperation } from '@/lib/utils/production-progress';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 // SCADA tag names that map to Operations
 const SCADA_OPERATIONS_TAGS = [
   'OP_Complete',
@@ -351,7 +354,8 @@ async function autoCompleteCurrentOperationFromScada(db: any, dbType: string, pr
     );
 
     const opCompleteValue = opCompleteRows?.[0]?.tag_value;
-    const shouldComplete = opCompleteValue === 1 || opCompleteValue === true || String(opCompleteValue) === '1';
+    const normalizedOpCompleteValue = Number(opCompleteValue);
+    const shouldComplete = opCompleteValue === true || (!Number.isNaN(normalizedOpCompleteValue) && normalizedOpCompleteValue >= 1);
     if (!shouldComplete) {
       return;
     }
