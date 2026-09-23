@@ -229,7 +229,7 @@ export default function SalesOrdersTutorial() {
             },
             {
               step: '2. Approve Customer Order',
-              description: 'Change the customer order status to "Approved" (or "Submitted" or "In Production")',
+              description: 'Change the customer order status to "Approved"',
             },
             {
               step: '3. Return to Sales Orders',

@@ -105,9 +105,9 @@ export default function SalesOrdersPage() {
       const response = await api.get(`/api/orders/customer-orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        // Show approved, in_production, or submitted customer orders
+        // Show customer orders that are eligible for sales-order creation
         const availableOrders = (data.data || []).filter((co: CustomerOrder) => 
-          ['approved', 'in_production', 'submitted'].includes(co.status)
+          ['approved'].includes(co.status)
         );
         setCustomerOrders(availableOrders);
       }
@@ -192,7 +192,7 @@ export default function SalesOrdersPage() {
 
       const data = await response.json();
       if (data.success) {
-        // Check if sales order was released and has material order shortages
+        // Check if sales order approval created material-order shortages
         if (data.productionOrder?.materialOrders) {
           const materialOrders = data.productionOrder.materialOrders;
           const shortages = materialOrders.filter((mo: any) => mo.shortageFlag === true);
@@ -215,7 +215,7 @@ export default function SalesOrdersPage() {
               description: (
                 <div>
                   <div style={{ marginBottom: '12px', color: '#262626' }}>
-                    Sales order released successfully. Production order created with {materialOrders.length} material order(s), but {shortages.length} material(s) have shortages.
+                    Sales order approved successfully. Production order created with {materialOrders.length} material order(s), but {shortages.length} material(s) have shortages.
                   </div>
                   <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
                     {shortageList}
@@ -275,7 +275,6 @@ export default function SalesOrdersPage() {
     const colors: Record<string, string> = {
       pending: 'default',
       approved: 'success',
-      released: 'blue',
       in_production: 'processing',
       completed: 'success',
       cancelled: 'error',
@@ -423,7 +422,6 @@ export default function SalesOrdersPage() {
       filters: [
         { text: 'Pending', value: 'pending' },
         { text: 'Approved', value: 'approved' },
-        { text: 'Released', value: 'released' },
         { text: 'In Production', value: 'in_production' },
         { text: 'Completed', value: 'completed' },
         { text: 'Cancelled', value: 'cancelled' },
@@ -629,8 +627,8 @@ export default function SalesOrdersPage() {
               >
                 <Select
                   onChange={(value) => {
-                    // If changing to released, ensure approval fields are filled
-                    if (value === 'released') {
+                    // If changing to approved, ensure approval fields are filled
+                    if (value === 'approved') {
                       const currentApprovedBy = form.getFieldValue('approvedBy');
                       const currentApprovalDate = form.getFieldValue('approvalDate');
                       if (!currentApprovedBy) {
@@ -644,7 +642,6 @@ export default function SalesOrdersPage() {
                 >
                   <Select.Option value="pending">Pending</Select.Option>
                   <Select.Option value="approved">Approved</Select.Option>
-                  <Select.Option value="released">Released</Select.Option>
                   <Select.Option value="in_production">In Production</Select.Option>
                   <Select.Option value="completed">Completed</Select.Option>
                   <Select.Option value="cancelled">Cancelled</Select.Option>
@@ -660,8 +657,8 @@ export default function SalesOrdersPage() {
                     ({ getFieldValue }) => ({
                       validator(_, value) {
                         const status = getFieldValue('status');
-                        if (status === 'released' && !value) {
-                          return Promise.reject(new Error('Approved By is required before releasing order'));
+                        if (status === 'approved' && !value) {
+                          return Promise.reject(new Error('Approved By is required before approving order'));
                         }
                         return Promise.resolve();
                       },
@@ -679,8 +676,8 @@ export default function SalesOrdersPage() {
                     ({ getFieldValue }) => ({
                       validator(_, value) {
                         const status = getFieldValue('status');
-                        if (status === 'released' && !value) {
-                          return Promise.reject(new Error('Approval Date is required before releasing order'));
+                        if (status === 'approved' && !value) {
+                          return Promise.reject(new Error('Approval Date is required before approving order'));
                         }
                         return Promise.resolve();
                       },

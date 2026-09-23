@@ -64,7 +64,7 @@ export class SalesOrderGenerator extends BaseGenerator {
         
         let approvedBy = null;
         let approvalDate = null;
-        if (status === 'released' || status === 'in_production' || status === 'completed') {
+        if (status === 'approved' || status === 'in_production' || status === 'completed') {
           approvedBy = await this.getRandomUserEmail();
           approvalDate = this.formatDateTime(new Date(dueDate.getTime() - 7 * 24 * 60 * 60 * 1000));
         }
@@ -117,10 +117,10 @@ export class SalesOrderGenerator extends BaseGenerator {
     }
 
     if (customerOrderStatus === 'in_production') {
-      return index % 2 === 0 ? 'in_production' : 'released';
+      return index % 2 === 0 ? 'in_production' : 'approved';
     }
 
-    return index % 3 === 0 ? 'released' : 'approved';
+    return 'approved';
   }
 
   private shuffleArray<T>(array: T[]): T[] {

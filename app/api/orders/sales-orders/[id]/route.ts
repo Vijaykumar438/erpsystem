@@ -155,16 +155,16 @@ export async function PUT(
       );
     }
     
-    // Sales Order Approval Validation: Require approved_by and approval_date when status changes to "released"
+    // Sales Order Approval Validation: Require approved_by and approval_date when status changes to "approved"
     let approvedBy = body.approvedBy;
     let approvalDate = body.approvalDate;
-    if (newStatus === 'released' && currentStatus !== 'released') {
+    if (newStatus === 'approved' && currentStatus !== 'approved') {
       // Validate approval fields are provided
       if (!approvedBy) {
         return NextResponse.json(
           {
             success: false,
-            message: 'Approved By is required before releasing order',
+            message: 'Approved By is required before approving order',
           },
           { status: 400 }
         );
@@ -173,7 +173,7 @@ export async function PUT(
         return NextResponse.json(
           {
             success: false,
-            message: 'Approval Date is required before releasing order',
+            message: 'Approval Date is required before approving order',
           },
           { status: 400 }
         );
@@ -233,8 +233,8 @@ export async function PUT(
       updateValues
     );
 
-    // Auto-Create Production Order from Sales Order when status changes to "released"
-    if (newStatus === 'released' && currentStatus !== 'released') {
+    // Auto-create production order from sales order when status changes to "approved"
+    if (newStatus === 'approved' && currentStatus !== 'approved') {
       try {
         const salesOrder = current[0];
         const allocatedQty = await getAllocatedProductionQty(db, salesOrder.sales_order_id);
@@ -250,7 +250,7 @@ export async function PUT(
             success: true,
             data: mapSalesOrderResponse(updatedNoPo[0]),
             productionOrder: null,
-            message: 'Sales order released successfully. No remaining quantity available for a new production order.',
+            message: 'Sales order approved successfully. No remaining quantity available for a new production order.',
           });
         }
         
@@ -306,7 +306,7 @@ export async function PUT(
           return NextResponse.json(
             {
               success: false,
-              message: 'Insufficient stock for one or more raw materials. Cannot release order.',
+              message: 'Insufficient stock for one or more raw materials. Cannot approve order.',
               error: 'INSUFFICIENT_STOCK',
               stockIssues,
             },
