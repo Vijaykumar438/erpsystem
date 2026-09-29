@@ -332,9 +332,6 @@ export async function PUT(
       ? (body.productionOrderId || null)
       : (current[0].production_order_id || null);
 
-    // Build dynamic UPDATE query - only update fields that are provided
-    const updateFields: string[] = [];
-    const updateValues: any[] = [];
     const completionMetrics = body.status === 'completed'
       ? calculateCompletionMetrics(
           body.startTime !== undefined ? body.startTime : current[0].start_time,
@@ -342,57 +339,98 @@ export async function PUT(
         )
       : null;
 
-    if (
-      body.productionOrderId !== undefined
-      && (body.productionOrderId || null) !== (current[0].production_order_id || null)
-    ) {
-      updateFields.push('production_order_id = ?');
-      updateValues.push(body.productionOrderId || null);
-    }
-    if (body.operatorName !== undefined) {
-      updateFields.push('operator_name = ?');
-      updateValues.push(body.operatorName || null);
-    }
-    if (body.startTime !== undefined) {
-      updateFields.push('start_time = ?');
-      updateValues.push(body.startTime || null);
-    }
-    if (body.status !== 'completed' && body.endTime !== undefined) {
-      updateFields.push('end_time = ?');
-      updateValues.push(body.endTime || null);
-    }
-    if (body.plannedCycleTime !== undefined) {
-      updateFields.push('planned_cycle_time = ?');
-      updateValues.push(body.plannedCycleTime ?? null);
-    }
-    if (body.actualCycleTime !== undefined && body.status !== 'completed') {
-      updateFields.push('actual_cycle_time = ?');
-      updateValues.push(body.actualCycleTime ?? null);
-    }
-    if (body.status !== undefined) {
-      updateFields.push('status = ?');
-      updateValues.push(body.status || null);
-    }
-
     if (completionMetrics) {
-      updateFields.push('end_time = ?');
-      updateValues.push(completionMetrics.completionTimestamp);
+      const completionUpdateFields: string[] = ['status = ?', 'end_time = ?'];
+      const completionUpdateValues: any[] = ['completed', completionMetrics.completionTimestamp];
+
+      if (body.operatorName !== undefined) {
+        completionUpdateFields.push('operator_name = ?');
+        completionUpdateValues.push(body.operatorName || null);
+      }
+
+      if (body.startTime !== undefined) {
+        completionUpdateFields.push('start_time = ?');
+        completionUpdateValues.push(body.startTime || null);
+      }
+
+      if (body.plannedCycleTime !== undefined) {
+        completionUpdateFields.push('planned_cycle_time = ?');
+        completionUpdateValues.push(body.plannedCycleTime ?? null);
+      }
 
       if (completionMetrics.actualCycleTime !== null) {
-        updateFields.push('actual_cycle_time = ?');
-        updateValues.push(completionMetrics.actualCycleTime);
+        completionUpdateFields.push('actual_cycle_time = ?');
+        completionUpdateValues.push(completionMetrics.actualCycleTime);
       }
 
       if (completionMetrics.downtimeMinutes !== null) {
-        updateFields.push('downtime_minutes = ?');
-        updateValues.push(completionMetrics.downtimeMinutes);
+        completionUpdateFields.push('downtime_minutes = ?');
+        completionUpdateValues.push(completionMetrics.downtimeMinutes);
       }
+
+      await db.query(
+        `UPDATE operations SET ${completionUpdateFields.join(', ')} WHERE operation_id = ?`,
+        [...completionUpdateValues, params.id]
+      );
     } else if (body.downtimeMinutes !== undefined) {
-      updateFields.push('downtime_minutes = ?');
-      updateValues.push(body.downtimeMinutes ?? null);
+      await db.query(
+        `UPDATE operations SET downtime_minutes = ? WHERE operation_id = ?`,
+        [body.downtimeMinutes ?? null, params.id]
+      );
+    } else {
+      // Build dynamic UPDATE query - only update fields that are provided
+      const updateFields: string[] = [];
+      const updateValues: any[] = [];
+
+      if (
+        body.productionOrderId !== undefined
+        && (body.productionOrderId || null) !== (current[0].production_order_id || null)
+      ) {
+        updateFields.push('production_order_id = ?');
+        updateValues.push(body.productionOrderId || null);
+      }
+      if (body.operatorName !== undefined) {
+        updateFields.push('operator_name = ?');
+        updateValues.push(body.operatorName || null);
+      }
+      if (body.startTime !== undefined) {
+        updateFields.push('start_time = ?');
+        updateValues.push(body.startTime || null);
+      }
+      if (body.endTime !== undefined) {
+        updateFields.push('end_time = ?');
+        updateValues.push(body.endTime || null);
+      }
+      if (body.plannedCycleTime !== undefined) {
+        updateFields.push('planned_cycle_time = ?');
+        updateValues.push(body.plannedCycleTime ?? null);
+      }
+      if (body.actualCycleTime !== undefined) {
+        updateFields.push('actual_cycle_time = ?');
+        updateValues.push(body.actualCycleTime ?? null);
+      }
+      if (body.status !== undefined) {
+        updateFields.push('status = ?');
+        updateValues.push(body.status || null);
+      }
+
+      if (updateFields.length === 0) {
+        return NextResponse.json({
+          success: false,
+          message: 'No fields to update',
+        }, { status: 400 });
+      }
+
+      // Add the operation_id for the WHERE clause
+      updateValues.push(params.id);
+
+      await db.query(
+        `UPDATE operations SET ${updateFields.join(', ')} WHERE operation_id = ?`,
+        updateValues
+      );
     }
 
-    // When completing an operation, snapshot current SCADA values
+    // When completing an operation, snapshot current SCADA values using a separate update so field order cannot shift.
     if (body.status === 'completed') {
       try {
         const tagNames = Object.keys(SCADA_TAG_TO_COLUMN);
@@ -402,37 +440,32 @@ export async function PUT(
           tagNames
         );
 
+        const scadaFields: string[] = [];
+        const scadaValues: any[] = [];
+
         for (const row of scadaRows) {
           const column = SCADA_TAG_TO_COLUMN[row.tag_name];
           if (column) {
-            updateFields.push(`${column} = ?`);
+            scadaFields.push(`${column} = ?`);
             if (STRING_TAGS.has(row.tag_name)) {
-              updateValues.push(row.tag_value != null ? String(row.tag_value) : null);
+              scadaValues.push(row.tag_value != null ? String(row.tag_value) : null);
             } else {
-              updateValues.push(row.tag_value != null ? parseInt(row.tag_value) : null);
+              scadaValues.push(row.tag_value != null ? Number(row.tag_value) : null);
             }
           }
+        }
+
+        if (scadaFields.length > 0) {
+          await db.query(
+            `UPDATE operations SET ${scadaFields.join(', ')} WHERE operation_id = ?`,
+            [...scadaValues, params.id]
+          );
         }
       } catch (error) {
         console.warn('Failed to snapshot SCADA data on operation complete:', error);
         // Continue without SCADA snapshot — don't block the completion
       }
     }
-
-    if (updateFields.length === 0) {
-      return NextResponse.json({
-        success: false,
-        message: 'No fields to update',
-      }, { status: 400 });
-    }
-
-    // Add the operation_id for the WHERE clause
-    updateValues.push(params.id);
-
-    await db.query(
-      `UPDATE operations SET ${updateFields.join(', ')} WHERE operation_id = ?`,
-      updateValues
-    );
 
     const refreshedOperationRows: any = await db.query(
       'SELECT * FROM operations WHERE operation_id = ?',
