@@ -268,6 +268,29 @@ export async function syncProductionOrderActualCycleTimeFromOperation(
   );
 }
 
+export async function syncProductionOrderTactTimeFromOperation(
+  db: DatabaseConnection,
+  dbType: string,
+  productionOrderId: string,
+  plannedCycleTime?: number | null
+): Promise<void> {
+  if (!productionOrderId || plannedCycleTime === null || plannedCycleTime === undefined) {
+    return;
+  }
+
+  const normalizedPlannedCycleTime = Number(plannedCycleTime);
+  if (!Number.isFinite(normalizedPlannedCycleTime) || normalizedPlannedCycleTime <= 0) {
+    return;
+  }
+
+  await db.query(
+    `UPDATE production_orders
+     SET tact_time = ?, last_updated = ${getTimestampFunction(dbType)}
+     WHERE production_order_id = ?`,
+    [normalizedPlannedCycleTime, productionOrderId]
+  );
+}
+
 export async function upsertLiveOeeForProductionOrder(
   db: DatabaseConnection,
   dbType: string,

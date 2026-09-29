@@ -4,7 +4,7 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapOperationResponse } from '@/lib/utils/data-mapper';
-import { syncProductionOrderProducedQtyFromScada, syncProductionOrderQualityCountsFromScada, syncProductionOrderActualCycleTimeFromOperation, upsertLiveOeeForProductionOrder } from '@/lib/utils/production-progress';
+import { syncProductionOrderProducedQtyFromScada, syncProductionOrderQualityCountsFromScada, syncProductionOrderActualCycleTimeFromOperation, syncProductionOrderTactTimeFromOperation, upsertLiveOeeForProductionOrder } from '@/lib/utils/production-progress';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -361,6 +361,12 @@ async function completeOperationFromScada(db: any, dbType: string, operation: an
       dbType,
       updated.production_order_id,
       updated.actual_cycle_time ?? null
+    );
+    await syncProductionOrderTactTimeFromOperation(
+      db,
+      dbType,
+      updated.production_order_id,
+      updated.planned_cycle_time ?? null
     );
     await upsertLiveOeeForProductionOrder(
       db,

@@ -680,9 +680,9 @@ export default function ProductionOrdersPage() {
                 { type: 'number', min: 0.01, message: 'TACT time must be at least 0.01 minutes' },
               ]}
               className="flex-1"
-              tooltip="Standard cycle time per unit in minutes"
+              tooltip="Automatically set from the Planned Cycle Time of the operation when it completes"
             >
-              <InputNumber className="w-full" placeholder="e.g., 0.5" min={0.01} step={0.01} />
+              <InputNumber className="w-full" placeholder="e.g., 0.5" min={0.01} step={0.01} disabled />
             </Form.Item>
 
             <Form.Item
