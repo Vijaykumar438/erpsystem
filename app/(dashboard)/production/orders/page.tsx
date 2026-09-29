@@ -675,10 +675,6 @@ export default function ProductionOrdersPage() {
             <Form.Item
               name="tactTime"
               label="TACT Time (minutes)"
-              rules={[
-                { required: true, message: 'TACT time is required' },
-                { type: 'number', min: 0.01, message: 'TACT time must be at least 0.01 minutes' },
-              ]}
               className="flex-1"
               tooltip="Automatically set from the Planned Cycle Time of the operation when it completes"
             >
@@ -728,7 +724,7 @@ export default function ProductionOrdersPage() {
             <Form.Item
               name="actualCycleTime"
               label="Actual Cycle Time (mm:ss)"
-              tooltip="Enter time in minutes:seconds format, e.g., 1:30 for 1 minute 30 seconds"
+              tooltip="Automatically set from the completed operation and shown as read-only"
               rules={[
                 {
                   validator: (_, value) => {
@@ -744,7 +740,7 @@ export default function ProductionOrdersPage() {
                 },
               ]}
             >
-              <Input className="w-full" placeholder="e.g., 1:30 (1 min 30 sec)" />
+              <Input className="w-full" placeholder="e.g., 1:30 (1 min 30 sec)" disabled />
             </Form.Item>
           )}
 
