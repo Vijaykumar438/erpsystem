@@ -95,7 +95,7 @@ async function syncParentStatuses(db: any, dbType: string, productionOrderId?: s
   }
 
   const operations: any = await db.query(
-    'SELECT status FROM operations WHERE production_order_id = ?',
+    'SELECT status FROM operations WHERE CAST(production_order_id AS NVARCHAR(50)) = ?',
     [productionOrderId]
   );
 
@@ -131,12 +131,12 @@ async function syncParentStatuses(db: any, dbType: string, productionOrderId?: s
   await db.query(
     `UPDATE production_orders
      SET status = ?, last_updated = ${timestampFunction}
-     WHERE production_order_id = ?`,
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?`,
     [productionStatus, productionOrderId]
   );
 
   const linkedOrders: any = await db.query(
-    'SELECT sales_order_id FROM production_orders WHERE production_order_id = ?',
+    'SELECT sales_order_id FROM production_orders WHERE CAST(production_order_id AS NVARCHAR(50)) = ?',
     [productionOrderId]
   );
 
@@ -224,7 +224,7 @@ export async function GET(
     const db = await getTenantDb(config);
 
     const operations: any = await db.query(
-      'SELECT * FROM operations WHERE operation_id = ?',
+        'SELECT * FROM operations WHERE CAST(operation_id AS NVARCHAR(50)) = ?',
       [params.id]
     );
 
@@ -317,7 +317,7 @@ export async function PUT(
     }
 
     const current: any = await db.query(
-      'SELECT production_order_id, start_time, end_time, planned_cycle_time FROM operations WHERE operation_id = ?',
+      'SELECT production_order_id, start_time, end_time, planned_cycle_time FROM operations WHERE CAST(operation_id AS NVARCHAR(50)) = ?',
       [params.id]
     );
 
@@ -520,7 +520,7 @@ export async function PUT(
       if (productionOrderId) {
         try {
           const poRows: any = await db.query(
-            'SELECT product_code, operator_name, shift_id FROM production_orders WHERE production_order_id = ?',
+            'SELECT product_code, operator_name, shift_id FROM production_orders WHERE CAST(production_order_id AS NVARCHAR(50)) = ?',
             [productionOrderId]
           );
           if (poRows && poRows.length > 0) {

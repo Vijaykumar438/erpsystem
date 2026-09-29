@@ -38,7 +38,7 @@ async function completeProductionOrderIfApproved(
   await db.query(
     `UPDATE production_orders
      SET status = ?, last_updated = ${timestampFunction}
-     WHERE production_order_id = ?`,
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?`,
     ['completed', productionOrderId]
   );
 }
@@ -167,7 +167,7 @@ export async function POST(request: NextRequest) {
         const { translateQuery } = await import('@/lib/db/query-translator');
         const scadaQuery = translateQuery(
           `SELECT tag_value FROM scada_data
-           WHERE tag_name = 'GoodCount' AND production_order_id = ?
+           WHERE tag_name = 'GoodCount' AND CAST(production_order_id AS NVARCHAR(50)) = ?
            ORDER BY timestamp DESC LIMIT 1`,
           dbType
         );
@@ -308,7 +308,7 @@ export async function POST(request: NextRequest) {
         if (productionOrderId) {
           try {
             const prodOrder: any = await db.query(
-              'SELECT product_code FROM production_orders WHERE production_order_id = ?',
+              'SELECT product_code FROM production_orders WHERE CAST(production_order_id AS NVARCHAR(50)) = ?',
               [productionOrderId]
             );
             if (prodOrder && prodOrder.length > 0) {

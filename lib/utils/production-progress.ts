@@ -56,8 +56,8 @@ async function getLatestScadaTagValue(
         `SELECT tag_value
          FROM scada_data
          WHERE tag_name = ?
-           AND (production_order_id = ? OR production_order_id IS NULL)
-         ORDER BY CASE WHEN production_order_id = ? THEN 0 ELSE 1 END, timestamp DESC`,
+           AND (CAST(production_order_id AS NVARCHAR(50)) = ? OR production_order_id IS NULL)
+         ORDER BY CASE WHEN CAST(production_order_id AS NVARCHAR(50)) = ? THEN 0 ELSE 1 END, timestamp DESC`,
         [tagName, productionOrderId, productionOrderId]
       )
     : await db.query(
@@ -103,7 +103,7 @@ async function getLatestQualityInspectionCounts(
   const rows: any = await db.query(
     `SELECT passed, failed
      FROM quality_inspections
-     WHERE production_order_id = ?
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?
      ORDER BY inspection_date DESC, created_at DESC`,
     [productionOrderId]
   );
@@ -164,7 +164,7 @@ export async function syncProductionOrderProducedQtyFromScada(
   }
 
   const productionOrders: any = await db.query(
-    'SELECT product_code, planned_qty FROM production_orders WHERE production_order_id = ?',
+    'SELECT product_code, planned_qty FROM production_orders WHERE CAST(production_order_id AS NVARCHAR(50)) = ?',
     [productionOrderId]
   );
 
@@ -187,7 +187,7 @@ export async function syncProductionOrderProducedQtyFromScada(
   await db.query(
     `UPDATE production_orders
      SET produced_qty = ?, last_updated = ${getTimestampFunction(dbType)}
-     WHERE production_order_id = ?`,
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?`,
     [clampedProducedQty, productionOrderId]
   );
 
@@ -217,7 +217,7 @@ export async function syncProductionOrderQualityCountsFromScada(
      SET good_count = COALESCE(?, good_count),
          reject_count = COALESCE(?, reject_count),
          last_updated = ${getTimestampFunction(dbType)}
-     WHERE production_order_id = ?`,
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?`,
     [goodCount, rejectCount, productionOrderId]
   );
 }
@@ -245,7 +245,7 @@ export async function syncProductionOrderQualityCountsFromInspection(
      SET good_count = COALESCE(?, good_count),
          reject_count = COALESCE(?, reject_count),
          last_updated = ${getTimestampFunction(dbType)}
-     WHERE production_order_id = ?`,
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?`,
     [normalizedGoodCount, normalizedRejectCount, productionOrderId]
   );
 }
@@ -263,7 +263,7 @@ export async function syncProductionOrderActualCycleTimeFromOperation(
   await db.query(
     `UPDATE production_orders
      SET actual_cycle_time = ?, last_updated = ${getTimestampFunction(dbType)}
-     WHERE production_order_id = ?`,
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?`,
     [actualCycleTime, productionOrderId]
   );
 }
@@ -286,7 +286,7 @@ export async function syncProductionOrderTactTimeFromOperation(
   await db.query(
     `UPDATE production_orders
      SET tact_time = ?, last_updated = ${getTimestampFunction(dbType)}
-     WHERE production_order_id = ?`,
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?`,
     [normalizedPlannedCycleTime, productionOrderId]
   );
 }
@@ -304,7 +304,7 @@ export async function upsertLiveOeeForProductionOrder(
     `SELECT production_order_id, planned_qty, produced_qty, good_count, reject_count,
             start_date, end_date, tact_time, actual_cycle_time, shift_id, status
      FROM production_orders
-     WHERE production_order_id = ?`,
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?`,
     [productionOrderId]
   );
 
@@ -316,7 +316,7 @@ export async function upsertLiveOeeForProductionOrder(
   const operationRows: any = await db.query(
     `SELECT downtime_minutes, actual_cycle_time, end_time
      FROM operations
-     WHERE production_order_id = ?
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?
      ORDER BY end_time DESC, created_at DESC`,
     [productionOrderId]
   );
