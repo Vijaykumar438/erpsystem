@@ -342,7 +342,10 @@ export async function PUT(
         )
       : null;
 
-    if (body.productionOrderId !== undefined) {
+    if (
+      body.productionOrderId !== undefined
+      && (body.productionOrderId || null) !== (current[0].production_order_id || null)
+    ) {
       updateFields.push('production_order_id = ?');
       updateValues.push(body.productionOrderId || null);
     }
