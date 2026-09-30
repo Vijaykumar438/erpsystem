@@ -177,12 +177,7 @@ export default function ShippingPage() {
       salesOrder &&
       salesOrder.status &&
       approvedSalesOrderIds.has(salesOrder.salesOrderId) &&
-      (
-        salesOrder.status === 'released' ||
-        salesOrder.status === 'approved' ||
-        salesOrder.status === 'completed' ||
-        salesOrder.status === 'in_production'
-      )
+      salesOrder.status === 'in_production'
     );
 
     setSalesOrders(availableOrders);
