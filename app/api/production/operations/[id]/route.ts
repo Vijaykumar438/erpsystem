@@ -14,9 +14,18 @@ function formatSqlDateTime(date: Date) {
   return date.toISOString().slice(0, 19).replace('T', ' ');
 }
 
-function parseOperationDate(value?: string | null) {
+function parseOperationDate(value?: string | Date | number | null) {
   if (!value) {
     return null;
+  }
+
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+
+  if (typeof value !== 'string') {
+    const parsedNonString = new Date(value as any);
+    return Number.isNaN(parsedNonString.getTime()) ? null : parsedNonString;
   }
 
   const normalized = value.includes('T') ? value : value.replace(' ', 'T');
