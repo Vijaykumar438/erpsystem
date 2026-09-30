@@ -313,30 +313,110 @@ export default function SalesOrdersPage() {
     }
   };
 
-  const getActionMenuItems = (order: SalesOrder): MenuProps['items'] => [
-    {
+  const handleStatusUpdate = async (order: SalesOrder, newStatus: string) => {
+    if (!tenantId) return;
+
+    if (order.status === 'completed' || order.status === 'cancelled') {
+      message.warning('Cannot change status of completed or cancelled sales orders');
+      return;
+    }
+
+    Modal.confirm({
+      title: 'Update Sales Order Status',
+      content: `Are you sure you want to change the status from "${order.status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}" to "${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}"?`,
+      okText: 'Yes, Update',
+      okType: 'primary',
+      cancelText: 'Cancel',
+      onOk: async () => {
+        try {
+          setLoading(true);
+          const response = await api.put(`/api/orders/sales-orders/${order.salesOrderId}?tenantId=${tenantId}`, {
+            tenantId,
+            status: newStatus,
+            approvedBy: newStatus === 'approved' ? (session?.user?.email || undefined) : undefined,
+            approvalDate: newStatus === 'approved' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : undefined,
+          });
+          const data = await response.json();
+
+          if (data.success) {
+            message.success(`Sales order status updated to ${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}`);
+            fetchOrders();
+          } else {
+            message.error(data.message || 'Failed to update sales order status');
+          }
+        } catch (error) {
+          message.error('Failed to update sales order status');
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+  };
+
+  const getAvailableStatuses = (currentStatus: string): string[] => {
+    if (currentStatus === 'completed' || currentStatus === 'cancelled') {
+      return [];
+    }
+
+    const statusTransitions: Record<string, string[]> = {
+      pending: ['approved', 'cancelled'],
+      approved: ['in_production', 'cancelled'],
+      in_production: ['completed', 'cancelled'],
+      released: ['in_production', 'cancelled'],
+    };
+
+    return statusTransitions[currentStatus] || [];
+  };
+
+  const getActionMenuItems = (order: SalesOrder): MenuProps['items'] => {
+    const availableStatuses = getAvailableStatuses(order.status);
+    const statusMenuItems: MenuProps['items'] = availableStatuses.map((status) => ({
+      key: `status-${status}`,
+      label: status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+      onClick: () => handleStatusUpdate(order, status),
+    }));
+
+    const items: MenuProps['items'] = [
+      {
       key: 'view',
       icon: <EyeOutlined />,
       label: 'View Details',
       onClick: () => handleViewDetails(order),
-    },
-    {
+      },
+      {
       key: 'edit',
       icon: <EditOutlined />,
       label: 'Edit Order',
       onClick: () => handleEdit(order),
       disabled: order.status === 'completed' || order.status === 'cancelled',
-    },
-    { type: 'divider' },
-    {
+      },
+    ];
+
+    if (statusMenuItems.length > 0) {
+      items.push(
+        { type: 'divider' },
+        {
+          key: 'status',
+          label: 'Update Status',
+          children: statusMenuItems,
+        }
+      );
+    }
+
+    items.push(
+      { type: 'divider' },
+      {
       key: 'delete',
       icon: <DeleteOutlined />,
       label: 'Delete Order',
       danger: true,
       onClick: () => handleDelete(order),
       disabled: order.status === 'in_production' || order.status === 'completed',
-    },
-  ];
+      }
+    );
+
+    return items;
+  };
 
   // Show tutorial view if tutorial mode is enabled
   if (isTutorialMode) {

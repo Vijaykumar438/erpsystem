@@ -355,24 +355,100 @@ export default function MaintenancePage() {
     return colors[status] || 'default';
   };
 
-  const getActionMenuItems = (maintenance: Maintenance): MenuProps['items'] => [
-    {
+  const handleStatusUpdate = async (maintenance: Maintenance, newStatus: string) => {
+    if (!tenantId) return;
+
+    if (maintenance.status === 'completed' || maintenance.status === 'cancelled') {
+      message.warning('Cannot change status of completed or cancelled maintenance');
+      return;
+    }
+
+    Modal.confirm({
+      title: 'Update Maintenance Status',
+      content: `Are you sure you want to change the status from "${maintenance.status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}" to "${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}"?`,
+      okText: 'Yes, Update',
+      okType: 'primary',
+      cancelText: 'Cancel',
+      onOk: async () => {
+        try {
+          setLoading(true);
+          const response = await api.put(`/api/maintenance/${maintenance.maintenanceId}?tenantId=${tenantId}`, {
+            tenantId,
+            status: newStatus,
+          });
+          const data = await response.json();
+
+          if (data.success) {
+            message.success(`Maintenance status updated to ${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}`);
+            fetchMaintenances();
+          } else {
+            message.error(data.message || 'Failed to update maintenance status');
+          }
+        } catch (error) {
+          message.error('Failed to update maintenance status');
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+  };
+
+  const getAvailableStatuses = (currentStatus: string): string[] => {
+    if (currentStatus === 'completed' || currentStatus === 'cancelled') {
+      return [];
+    }
+
+    const statusTransitions: Record<string, string[]> = {
+      scheduled: ['in_progress', 'cancelled'],
+      in_progress: ['completed', 'cancelled'],
+    };
+
+    return statusTransitions[currentStatus] || [];
+  };
+
+  const getActionMenuItems = (maintenance: Maintenance): MenuProps['items'] => {
+    const availableStatuses = getAvailableStatuses(maintenance.status);
+    const statusMenuItems: MenuProps['items'] = availableStatuses.map((status) => ({
+      key: `status-${status}`,
+      label: status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+      onClick: () => handleStatusUpdate(maintenance, status),
+    }));
+
+    const items: MenuProps['items'] = [
+      {
       key: 'edit',
       icon: <EditOutlined />,
       label: 'Edit Maintenance',
       onClick: () => handleEdit(maintenance),
       disabled: maintenance.status === 'completed',
-    },
-    { type: 'divider' },
-    {
+      },
+    ];
+
+    if (statusMenuItems.length > 0) {
+      items.push(
+        { type: 'divider' },
+        {
+          key: 'status',
+          label: 'Update Status',
+          children: statusMenuItems,
+        }
+      );
+    }
+
+    items.push(
+      { type: 'divider' },
+      {
       key: 'delete',
       icon: <DeleteOutlined />,
       label: 'Delete Maintenance',
       danger: true,
       onClick: () => handleDelete(maintenance),
       disabled: maintenance.status === 'in_progress' || maintenance.status === 'completed',
-    },
-  ];
+      }
+    );
+
+    return items;
+  };
 
   // Check for active maintenance
   const activeMaintenance = maintenances.find(m => m.status === 'in_progress');

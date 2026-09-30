@@ -378,7 +378,68 @@ export default function OperationsPage() {
     return colors[status || 'pending'] || 'default';
   };
 
+  const handleStatusUpdate = async (operation: Operation, newStatus: string) => {
+    if (!tenantId) return;
+
+    if (operation.status === 'completed') {
+      message.warning('Cannot change status of completed operations');
+      return;
+    }
+
+    Modal.confirm({
+      title: 'Update Operation Status',
+      content: `Are you sure you want to change the status from "${(operation.status || 'pending').replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}" to "${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}"?`,
+      okText: 'Yes, Update',
+      okType: 'primary',
+      cancelText: 'Cancel',
+      onOk: async () => {
+        try {
+          setLoading(true);
+          const response = await api.put(`/api/production/operations/${operation.operationId}?tenantId=${tenantId}`, {
+            tenantId,
+            status: newStatus,
+          });
+          const data = await response.json();
+
+          if (data.success) {
+            message.success(`Operation status updated to ${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}`);
+            fetchOperations();
+          } else {
+            message.error(data.message || 'Failed to update operation status');
+          }
+        } catch (error) {
+          message.error('Failed to update operation status');
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+  };
+
+  const getAvailableStatuses = (currentStatus?: string): string[] => {
+    if (!currentStatus || currentStatus === 'pending') {
+      return ['in_progress', 'completed'];
+    }
+
+    if (currentStatus === 'completed') {
+      return [];
+    }
+
+    const statusTransitions: Record<string, string[]> = {
+      in_progress: ['completed'],
+    };
+
+    return statusTransitions[currentStatus] || [];
+  };
+
   const getActionMenuItems = (operation: Operation): MenuProps['items'] => {
+    const availableStatuses = getAvailableStatuses(operation.status);
+    const statusMenuItems: MenuProps['items'] = availableStatuses.map((status) => ({
+      key: `status-${status}`,
+      label: status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+      onClick: () => handleStatusUpdate(operation, status),
+    }));
+
     const items: MenuProps['items'] = [
       {
         key: 'edit',
@@ -386,6 +447,20 @@ export default function OperationsPage() {
         label: 'Edit Operation',
         onClick: () => handleEdit(operation),
       },
+    ];
+
+    if (statusMenuItems.length > 0) {
+      items.push(
+        { type: 'divider' },
+        {
+          key: 'status',
+          label: 'Update Status',
+          children: statusMenuItems,
+        }
+      );
+    }
+
+    items.push(
       { type: 'divider' },
       {
         key: 'delete',
@@ -393,8 +468,8 @@ export default function OperationsPage() {
         label: 'Delete Operation',
         danger: true,
         onClick: () => handleDelete(operation),
-      },
-    ];
+      }
+    );
 
     return items;
   };

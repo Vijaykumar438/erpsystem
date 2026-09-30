@@ -330,6 +330,59 @@ export default function ProductionOrdersPage() {
     }
   };
 
+  const handleStatusUpdate = async (order: ProductionOrder, newStatus: string) => {
+    if (!tenantId) return;
+
+    if (order.status === 'completed' || order.status === 'cancelled') {
+      message.warning('Cannot change status of completed or cancelled production orders');
+      return;
+    }
+
+    Modal.confirm({
+      title: 'Update Production Order Status',
+      content: `Are you sure you want to change the status from "${order.status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}" to "${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}"?`,
+      okText: 'Yes, Update',
+      okType: 'primary',
+      cancelText: 'Cancel',
+      onOk: async () => {
+        try {
+          setLoading(true);
+          const response = await api.put(`/api/production/orders/${order.productionOrderId}?tenantId=${tenantId}`, {
+            tenantId,
+            status: newStatus,
+          });
+          const data = await response.json();
+
+          if (data.success) {
+            message.success(`Production order status updated to ${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}`);
+            fetchOrders();
+          } else {
+            message.error(data.message || 'Failed to update production order status');
+          }
+        } catch (error) {
+          message.error('Failed to update production order status');
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+  };
+
+  const getAvailableStatuses = (currentStatus: string): string[] => {
+    if (currentStatus === 'completed' || currentStatus === 'cancelled') {
+      return [];
+    }
+
+    const statusTransitions: Record<string, string[]> = {
+      draft: ['scheduled', 'cancelled'],
+      scheduled: ['in_progress', 'cancelled'],
+      in_progress: ['quality_check', 'cancelled'],
+      quality_check: ['completed', 'cancelled'],
+    };
+
+    return statusTransitions[currentStatus] || [];
+  };
+
   const getDispositionColor = (disposition: string) => {
     switch (disposition?.toLowerCase()) {
       case 'accept':
@@ -344,6 +397,13 @@ export default function ProductionOrdersPage() {
   };
 
   const getActionMenuItems = (order: ProductionOrder): MenuProps['items'] => {
+    const availableStatuses = getAvailableStatuses(order.status);
+    const statusMenuItems: MenuProps['items'] = availableStatuses.map((status) => ({
+      key: `status-${status}`,
+      label: status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+      onClick: () => handleStatusUpdate(order, status),
+    }));
+
     const items: MenuProps['items'] = [
       {
         key: 'view',
@@ -360,7 +420,19 @@ export default function ProductionOrdersPage() {
       },
     ];
 
+    if (statusMenuItems.length > 0) {
+      items.push(
+        { type: 'divider' },
+        {
+          key: 'status',
+          label: 'Update Status',
+          children: statusMenuItems,
+        }
+      );
+    }
+
     if (order.status === 'in_progress') {
+      items.push({ type: 'divider' });
       items.push({
         key: 'move_to_quality',
         icon: <CheckOutlined />,
@@ -398,6 +470,7 @@ export default function ProductionOrdersPage() {
     }
     // Add Cancel Order option for draft, scheduled, or in_progress orders
     if (order.status === 'draft' || order.status === 'scheduled' || order.status === 'in_progress') {
+      items.push({ type: 'divider' });
       items.push({
         key: 'cancel',
         icon: <CloseCircleOutlined />,

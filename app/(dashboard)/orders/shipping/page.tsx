@@ -478,6 +478,58 @@ export default function ShippingPage() {
     return colors[status] || 'default';
   };
 
+  const handleStatusUpdate = async (shipment: ShippingSchedule, newStatus: string) => {
+    if (!tenantId) return;
+
+    if (shipment.status === 'delivered') {
+      message.warning('Cannot change status of delivered shipments');
+      return;
+    }
+
+    Modal.confirm({
+      title: 'Update Shipment Status',
+      content: `Are you sure you want to change the status from "${shipment.status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}" to "${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}"?`,
+      okText: 'Yes, Update',
+      okType: 'primary',
+      cancelText: 'Cancel',
+      onOk: async () => {
+        try {
+          setLoading(true);
+          const response = await api.put(`/api/orders/shipping/${shipment.shippingId}?tenantId=${tenantId}`, {
+            tenantId,
+            status: newStatus,
+          });
+          const data = await response.json();
+
+          if (data.success) {
+            message.success(`Shipment status updated to ${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}`);
+            fetchShipments();
+          } else {
+            message.error(data.message || 'Failed to update shipment status');
+          }
+        } catch (error) {
+          message.error('Failed to update shipment status');
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+  };
+
+  const getAvailableStatuses = (currentStatus: string): string[] => {
+    if (currentStatus === 'delivered') {
+      return [];
+    }
+
+    const statusTransitions: Record<string, string[]> = {
+      draft: ['planned'],
+      planned: ['in_transit'],
+      in_transit: ['delivered'],
+    };
+
+    return statusTransitions[currentStatus] || [];
+  };
+
   const handleViewDetails = async (shipment: ShippingSchedule) => {
     setDetailLoading(true);
     try {
@@ -501,6 +553,13 @@ export default function ShippingPage() {
   };
 
   const getActionMenuItems = (shipment: ShippingSchedule): MenuProps['items'] => {
+    const availableStatuses = getAvailableStatuses(shipment.status);
+    const statusMenuItems: MenuProps['items'] = availableStatuses.map((status) => ({
+      key: `status-${status}`,
+      label: status.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+      onClick: () => handleStatusUpdate(shipment, status),
+    }));
+
     const items: MenuProps['items'] = [
       {
         key: 'view',
@@ -517,7 +576,19 @@ export default function ShippingPage() {
       },
     ];
 
+    if (statusMenuItems.length > 0) {
+      items.push(
+        { type: 'divider' },
+        {
+          key: 'status',
+          label: 'Update Status',
+          children: statusMenuItems,
+        }
+      );
+    }
+
     if (shipment.status === 'planned') {
+      items.push({ type: 'divider' });
       items.push({
         key: 'dispatch',
         icon: <CarOutlined />,
