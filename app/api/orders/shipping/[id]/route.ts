@@ -23,6 +23,68 @@ function normalizeTraceabilityIds(value: unknown): string[] {
   return [];
 }
 
+async function syncShippingBottleTraceability(db: any, dbType: string, shippingRecord: any) {
+  const bottleIds = normalizeTraceabilityIds(shippingRecord?.bottle_ids_shipped ?? shippingRecord?.bottleIdsShipped);
+  if (!bottleIds.length) {
+    return;
+  }
+
+  const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+  const shippingStatus = shippingRecord?.status || 'planned';
+  const shipmentDate = shippingRecord?.dispatch_date ?? shippingRecord?.dispatchDate ?? shippingRecord?.delivered_at ?? shippingRecord?.dispatched_at ?? new Date();
+  const productCode = String(shippingRecord?.product_code ?? shippingRecord?.productCode ?? 'UNKNOWN').trim() || 'UNKNOWN';
+  const destination = shippingRecord?.destination || 'Pending';
+  const shippingId = shippingRecord?.shipping_id ?? shippingRecord?.shippingId;
+
+  for (const bottleId of bottleIds) {
+    if (!TRACEABILITY_ID_PATTERN.test(String(bottleId))) {
+      continue;
+    }
+
+    const existing: any = await db.query(
+      'SELECT bottle_id FROM bottle_traceability WHERE bottle_id = ?',
+      [bottleId]
+    );
+
+    if (existing && existing.length > 0) {
+      await db.query(
+        `UPDATE bottle_traceability
+         SET product_code = ?,
+             shipping_status = ?,
+             shipping_schedule_id = ?,
+             shipment_date = ?,
+             traceability_status = ?,
+             current_location = ?,
+             last_updated = ${timestampFunction}
+         WHERE bottle_id = ?`,
+        [productCode, shippingStatus, shippingId, shipmentDate, shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : 'scheduled', destination, bottleId]
+      );
+      continue;
+    }
+
+    await db.query(
+      `INSERT INTO bottle_traceability (
+        bottle_id, product_code, materials_used, production_date,
+        quality_status, shipping_status, shipping_schedule_id,
+        shipment_date, traceability_status, current_location,
+        created_at, last_updated
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${timestampFunction}, ${timestampFunction})`,
+      [
+        bottleId,
+        productCode,
+        null,
+        shipmentDate,
+        'pending',
+        shippingStatus,
+        shippingId,
+        shipmentDate,
+        shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : 'scheduled',
+        destination,
+      ]
+    );
+  }
+}
+
 async function syncDeliveredOrderStatuses(db: any, dbType: string, shippingId: string) {
   const shippingRows: any = await db.query(
     'SELECT sales_order_id, customer_order_id FROM shipping_schedules WHERE shipping_id = ?',
@@ -258,6 +320,12 @@ export async function PUT(
     if (newStatus === 'delivered' && currentStatus !== 'delivered') {
       await syncDeliveredOrderStatuses(db, dbType, params.id);
     }
+
+    await syncShippingBottleTraceability(db, dbType, {
+      ...updated[0],
+      status: newStatus ?? updated[0].status,
+      bottle_ids_shipped: updated[0].bottle_ids_shipped,
+    });
 
     return NextResponse.json({
       success: true,

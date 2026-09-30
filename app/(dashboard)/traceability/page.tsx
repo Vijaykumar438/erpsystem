@@ -426,23 +426,23 @@ export default function TraceabilityPage() {
             </Card>
           )}
 
-          <Card title="Reverse Hierarchy" className="mb-6 bg-blue-50/30">
-            <div className="space-y-4">
+          <Card title="Reverse Hierarchy" className="mb-6 bg-gradient-to-br from-blue-50 to-indigo-50">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {reverseHierarchy?.customerOrder && (
-                <div className="rounded-lg border border-blue-200 bg-white p-4">
-                  <div className="text-xs uppercase tracking-wide text-blue-600 font-semibold">Customer Order</div>
-                  <div className="mt-2 font-medium">{reverseHierarchy.customerOrder.customerOrderId}</div>
-                  <div className="text-sm text-gray-600">Product: {reverseHierarchy.customerOrder.productCode}</div>
+                <div className="rounded-xl border border-blue-200 bg-white p-4 shadow-sm">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-600">Customer Order</div>
+                  <div className="mt-3 text-lg font-semibold text-gray-800">{reverseHierarchy.customerOrder.customerOrderId}</div>
+                  <div className="mt-2 text-sm text-gray-600">Product: {reverseHierarchy.customerOrder.productCode}</div>
                   <div className="text-sm text-gray-600">Qty: {reverseHierarchy.customerOrder.quantity}</div>
                   <div className="text-sm text-gray-600">Status: {reverseHierarchy.customerOrder.status}</div>
                 </div>
               )}
 
               {reverseHierarchy?.salesOrder && (
-                <div className="rounded-lg border border-indigo-200 bg-white p-4">
-                  <div className="text-xs uppercase tracking-wide text-indigo-600 font-semibold">Sales Order</div>
-                  <div className="mt-2 font-medium">{reverseHierarchy.salesOrder.salesOrderId}</div>
-                  <div className="text-sm text-gray-600">Customer Order: {reverseHierarchy.salesOrder.customerOrderId}</div>
+                <div className="rounded-xl border border-indigo-200 bg-white p-4 shadow-sm">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-600">Sales Order</div>
+                  <div className="mt-3 text-lg font-semibold text-gray-800">{reverseHierarchy.salesOrder.salesOrderId}</div>
+                  <div className="mt-2 text-sm text-gray-600">Customer Order: {reverseHierarchy.salesOrder.customerOrderId}</div>
                   <div className="text-sm text-gray-600">Product: {reverseHierarchy.salesOrder.productCode}</div>
                   <div className="text-sm text-gray-600">Qty: {reverseHierarchy.salesOrder.quantity}</div>
                   <div className="text-sm text-gray-600">Status: {reverseHierarchy.salesOrder.status}</div>
@@ -450,10 +450,10 @@ export default function TraceabilityPage() {
               )}
 
               {reverseHierarchy?.productionOrder && (
-                <div className="rounded-lg border border-green-200 bg-white p-4">
-                  <div className="text-xs uppercase tracking-wide text-green-600 font-semibold">Production Order</div>
-                  <div className="mt-2 font-medium">{reverseHierarchy.productionOrder.productionOrderId}</div>
-                  <div className="text-sm text-gray-600">Product: {reverseHierarchy.productionOrder.productCode}</div>
+                <div className="rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-600">Production Order</div>
+                  <div className="mt-3 text-lg font-semibold text-gray-800">{reverseHierarchy.productionOrder.productionOrderId}</div>
+                  <div className="mt-2 text-sm text-gray-600">Product: {reverseHierarchy.productionOrder.productCode}</div>
                   <div className="text-sm text-gray-600">Planned Qty: {reverseHierarchy.productionOrder.plannedQty}</div>
                   <div className="text-sm text-gray-600">Produced Qty: {reverseHierarchy.productionOrder.producedQty}</div>
                   <div className="text-sm text-gray-600">Status: {reverseHierarchy.productionOrder.status}</div>
@@ -461,13 +461,13 @@ export default function TraceabilityPage() {
               )}
 
               {reverseHierarchy?.operations?.length > 0 && (
-                <div className="rounded-lg border border-amber-200 bg-white p-4">
-                  <div className="text-xs uppercase tracking-wide text-amber-600 font-semibold">Operations</div>
-                  <div className="mt-2 space-y-2">
+                <div className="rounded-xl border border-amber-200 bg-white p-4 shadow-sm md:col-span-2 xl:col-span-3">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-600">Operations</div>
+                  <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {reverseHierarchy.operations.map((operation: any, index: number) => (
-                      <div key={operation.operationId || index} className="border-b border-gray-100 pb-2 last:border-0 last:pb-0">
-                        <div className="font-medium">{operation.operationId}</div>
-                        <div className="text-sm text-gray-600">Status: {operation.status}</div>
+                      <div key={operation.operationId || index} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                        <div className="font-semibold text-gray-800">{operation.operationId}</div>
+                        <div className="mt-2 text-sm text-gray-600">Status: {operation.status}</div>
                         <div className="text-sm text-gray-600">Operator: {operation.operatorName || '-'}</div>
                         <div className="text-sm text-gray-600">Actual Cycle Time: {operation.actualCycleTime ? `${operation.actualCycleTime} min` : '-'}</div>
                       </div>
@@ -477,10 +477,10 @@ export default function TraceabilityPage() {
               )}
 
               {reverseHierarchy?.inspection && (
-                <div className="rounded-lg border border-red-200 bg-white p-4">
-                  <div className="text-xs uppercase tracking-wide text-red-600 font-semibold">Inspection</div>
-                  <div className="mt-2 font-medium">{reverseHierarchy.inspection.qualityId || reverseHierarchy.inspection.qualityInspectionId || 'Inspection record'}</div>
-                  <div className="text-sm text-gray-600">Result: {reverseHierarchy.inspection.disposition || reverseHierarchy.inspection.inspectionResult || 'Not specified'}</div>
+                <div className="rounded-xl border border-red-200 bg-white p-4 shadow-sm">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-red-600">Inspection</div>
+                  <div className="mt-3 text-lg font-semibold text-gray-800">{reverseHierarchy.inspection.qualityId || reverseHierarchy.inspection.qualityInspectionId || 'Inspection record'}</div>
+                  <div className="mt-2 text-sm text-gray-600">Result: {reverseHierarchy.inspection.disposition || reverseHierarchy.inspection.inspectionResult || 'Not specified'}</div>
                   <div className="text-sm text-gray-600">Passed: {reverseHierarchy.inspection.passed}</div>
                   <div className="text-sm text-gray-600">Failed: {reverseHierarchy.inspection.failed}</div>
                   <div className="text-sm text-gray-600">Inspector: {reverseHierarchy.inspection.inspector || '-'}</div>
@@ -488,16 +488,22 @@ export default function TraceabilityPage() {
               )}
 
               {reverseHierarchy?.shippingSchedule && (
-                <div className="rounded-lg border border-cyan-200 bg-white p-4">
-                  <div className="text-xs uppercase tracking-wide text-cyan-600 font-semibold">Shipping</div>
-                  <div className="mt-2 font-medium">{reverseHierarchy.shippingSchedule.shippingId}</div>
-                  <div className="text-sm text-gray-600">Status: {reverseHierarchy.shippingSchedule.status}</div>
+                <div className="rounded-xl border border-cyan-200 bg-white p-4 shadow-sm">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-600">Shipping</div>
+                  <div className="mt-3 text-lg font-semibold text-gray-800">{reverseHierarchy.shippingSchedule.shippingId}</div>
+                  <div className="mt-2 text-sm text-gray-600">Status: {reverseHierarchy.shippingSchedule.status}</div>
                   <div className="text-sm text-gray-600">Vehicle: {reverseHierarchy.shippingSchedule.vehicleNumber || '-'}</div>
                   <div className="text-sm text-gray-600">Destination: {reverseHierarchy.shippingSchedule.destination || '-'}</div>
                   <div className="text-sm text-gray-600">Shipped IDs: {reverseHierarchy.shippingSchedule.bottleIdsShipped || '-'}</div>
                 </div>
               )}
             </div>
+
+            {!reverseHierarchy && (
+              <div className="mt-4 rounded-lg border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-500">
+                No matching upstream hierarchy was found for this traceability ID yet.
+              </div>
+            )}
           </Card>
 
           <Card title="Lifecycle Timeline" className="bg-gray-50">
