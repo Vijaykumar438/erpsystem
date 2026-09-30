@@ -77,6 +77,18 @@ export async function DELETE(
          WHERE bottle_id = ? AND quality_inspection_id = ?`,
         ['pending', 'produced', inspection.bottle_id, params.id]
       );
+    } else if (inspection.production_order_id) {
+      // Inspections are captured at the production-order level; reset every
+      // bottle that had been marked with this inspection's result.
+      await db.query(
+        `UPDATE bottle_traceability
+         SET quality_status = ?,
+             quality_inspection_id = NULL,
+             traceability_status = ?,
+             last_updated = ${timestampFunction}
+         WHERE production_order_id = ? AND quality_inspection_id = ?`,
+        ['pending', 'produced', inspection.production_order_id, params.id]
+      );
     }
 
     if (inspection.production_order_id) {

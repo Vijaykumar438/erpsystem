@@ -270,8 +270,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Update or create bottle_traceability record with quality inspection results
-    if (bottleId) {
+    // Update bottle_traceability records with quality inspection results.
+    // Inspections are captured at the production-order level (no per-bottle
+    // entry in the Inspection form), so apply the result to every bottle
+    // already generated for this production order rather than requiring a
+    // bottleId that the form no longer collects.
+    if (productionOrderId) {
       // Determine quality status based on inspection result
       let qualityStatus = 'pending';
       if (inspectionResult === 'pass' || approvedForShipping) {
@@ -281,12 +285,6 @@ export async function POST(request: NextRequest) {
       } else if (disposition === 'accept' || disposition === 'conditional_accept') {
         qualityStatus = 'passed';
       }
-
-      // Check if bottle exists in traceability table
-      const existingBottle: any = await db.query(
-        'SELECT * FROM bottle_traceability WHERE bottle_id = ?',
-        [bottleId]
-      );
 
       const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
 
@@ -299,52 +297,17 @@ export async function POST(request: NextRequest) {
         disposition
       );
 
-      if (existingBottle && existingBottle.length > 0) {
-        // Update existing bottle record
-        await db.query(
-          `UPDATE bottle_traceability 
-           SET quality_status = ?,
-               quality_inspection_id = ?,
-               last_updated = ${timestampFunction}
-           WHERE bottle_id = ?`,
-          [qualityStatus, qualityId, bottleId]
-        );
-      } else {
-        // Create new traceability record if it doesn't exist
-        // Get product code from production order if available
-        let productCode = null;
-        if (productionOrderId) {
-          try {
-            const prodOrder: any = await db.query(
-              'SELECT product_code FROM production_orders WHERE CAST(production_order_id AS NVARCHAR(50)) = ?',
-              [productionOrderId]
-            );
-            if (prodOrder && prodOrder.length > 0) {
-              productCode = prodOrder[0].product_code;
-            }
-          } catch (error) {
-            console.warn('Failed to fetch product code from production order:', error);
-          }
-        }
-
-        // Create new traceability record
-        await db.query(
-          `INSERT INTO bottle_traceability (
-            bottle_id, production_order_id, product_code,
-            quality_status, quality_inspection_id, shipping_status,
-            traceability_status, created_at, last_updated
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ${timestampFunction}, ${timestampFunction})`,
-          [
-            bottleId,
-            productionOrderId || null,
-            productCode,
-            qualityStatus,
-            qualityId,
-            'pending',
-            'inspected',
-          ]
-        );
-      }
+      // Only update bottles already generated for this production order;
+      // never fabricate a traceability row here (bottle IDs are only ever
+      // created by production's generate-bottle-ids flow).
+      await db.query(
+        `UPDATE bottle_traceability
+         SET quality_status = ?,
+             quality_inspection_id = ?,
+             last_updated = ${timestampFunction}
+         WHERE production_order_id = ?`,
+        [qualityStatus, qualityId, productionOrderId]
+      );
     }
 
     if (productionOrderId) {
