@@ -6,6 +6,21 @@ import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapProductionOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
+async function getBlockingOperationForProductionOrder(db: any, productionOrderId: string) {
+  const operations: any = await db.query(
+    `SELECT operation_id
+     FROM operations
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?
+       AND status <> 'cancelled'
+     ORDER BY created_at DESC`,
+    [productionOrderId]
+  );
+
+  return operations && operations.length > 0
+    ? operations[0]
+    : null;
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -280,6 +295,22 @@ export async function DELETE(
       return NextResponse.json(
         { success: false, message: 'Production order not found' },
         { status: 404 }
+      );
+    }
+
+    const blockingOperation = await getBlockingOperationForProductionOrder(db, params.id);
+    if (blockingOperation) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Cannot delete production order ${params.id} because operation ${blockingOperation.operation_id} exists below this hierarchy. Delete or cancel the operation first.`,
+          error: 'HIERARCHY_DELETE_BLOCKED',
+          hierarchy: {
+            productionOrderId: params.id,
+            operationId: blockingOperation.operation_id,
+          },
+        },
+        { status: 409 }
       );
     }
 

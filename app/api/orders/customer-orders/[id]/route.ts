@@ -6,6 +6,22 @@ import { mapCustomerOrderResponse } from '@/lib/utils/data-mapper';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse, requireRole } from '@/lib/utils/auth-middleware';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
+async function getBlockingHierarchyForCustomerOrder(db: any, customerOrderId: string) {
+  const hierarchyRows: any = await db.query(
+    `SELECT so.sales_order_id, po.production_order_id
+     FROM sales_orders so
+     INNER JOIN production_orders po ON po.sales_order_id = so.sales_order_id
+     WHERE so.customer_order_id = ?
+       AND po.status <> 'cancelled'
+     ORDER BY po.created_at DESC, so.created_at DESC`,
+    [customerOrderId]
+  );
+
+  return hierarchyRows && hierarchyRows.length > 0
+    ? hierarchyRows[0]
+    : null;
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -200,6 +216,23 @@ export async function DELETE(
       return NextResponse.json(
         { success: false, message: 'Order not found' },
         { status: 404 }
+      );
+    }
+
+    const blockingHierarchy = await getBlockingHierarchyForCustomerOrder(db, params.id);
+    if (blockingHierarchy) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Cannot delete customer order ${params.id} because sales order ${blockingHierarchy.sales_order_id} has production order ${blockingHierarchy.production_order_id} below this hierarchy. Delete or cancel the production order first.`,
+          error: 'HIERARCHY_DELETE_BLOCKED',
+          hierarchy: {
+            customerOrderId: params.id,
+            salesOrderId: blockingHierarchy.sales_order_id,
+            productionOrderId: blockingHierarchy.production_order_id,
+          },
+        },
+        { status: 409 }
       );
     }
 

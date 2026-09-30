@@ -35,6 +35,21 @@ async function getCustomerOrderQuantity(db: any, customerOrderId: string | null 
   return customerOrders[0].quantity;
 }
 
+async function getBlockingProductionOrderForSalesOrder(db: any, salesOrderId: string) {
+  const productionOrders: any = await db.query(
+    `SELECT production_order_id
+     FROM production_orders
+     WHERE sales_order_id = ?
+       AND status <> 'cancelled'
+     ORDER BY created_at DESC`,
+    [salesOrderId]
+  );
+
+  return productionOrders && productionOrders.length > 0
+    ? productionOrders[0]
+    : null;
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -484,6 +499,22 @@ export async function DELETE(
       return NextResponse.json(
         { success: false, message: 'Sales order not found' },
         { status: 404 }
+      );
+    }
+
+    const blockingProductionOrder = await getBlockingProductionOrderForSalesOrder(db, params.id);
+    if (blockingProductionOrder) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Cannot delete sales order ${params.id} because production order ${blockingProductionOrder.production_order_id} exists below this hierarchy. Delete or cancel the production order first.`,
+          error: 'HIERARCHY_DELETE_BLOCKED',
+          hierarchy: {
+            salesOrderId: params.id,
+            productionOrderId: blockingProductionOrder.production_order_id,
+          },
+        },
+        { status: 409 }
       );
     }
 
