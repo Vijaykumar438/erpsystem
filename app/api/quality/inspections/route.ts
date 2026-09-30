@@ -7,6 +7,8 @@ import { mapQualityInspectionResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { syncProductionOrderQualityCountsFromInspection, upsertLiveOeeForProductionOrder } from '@/lib/utils/production-progress';
 
+const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/i;
+
 function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
 }
@@ -128,6 +130,12 @@ export async function POST(request: NextRequest) {
     const qualityId = body.qualityId !== undefined ? body.qualityId : `QI-${Date.now()}`;
     const productionOrderId = body.productionOrderId !== undefined ? body.productionOrderId : null;
     const bottleId = body.bottleId !== undefined ? (body.bottleId || null) : null;
+    if (bottleId && !TRACEABILITY_ID_PATTERN.test(String(bottleId).trim())) {
+      return NextResponse.json({
+        success: false,
+        message: 'Traceability ID must use Q1 to Qn format.',
+      }, { status: 400 });
+    }
     const inspectionDate = body.inspectionDate !== undefined ? body.inspectionDate : null;
     const inspector = body.inspector !== undefined ? body.inspector : null;
     

@@ -4,8 +4,10 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { mapBottleTraceabilityResponse } from '@/lib/utils/data-mapper';
 
-// Generate BottleIDs for a Production Order
-// Format: BOT-YYYYMMDD-SEQ (e.g., BOT-20250117-0001)
+const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/i;
+
+// Generate traceability IDs for a Production Order.
+// Format: Q1, Q2, Q3 ...
 export async function POST(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -67,23 +69,28 @@ export async function POST(request: NextRequest) {
 
     const materialsUsed = JSON.stringify(materialOrders.map((mo: any) => mo.material_order_id));
 
-    // Generate BottleIDs
+    // Generate traceability IDs.
     const today = new Date();
-    const dateStr = today.toISOString().slice(0, 10).replace(/-/g, '');
     const quantity = parseInt(body.quantity);
     const generatedBottles = [];
 
-    // Get existing count for sequence
+    // Determine the next Q-sequence globally for the tenant.
     const existing: any = await db.query(
-      `SELECT COUNT(*) as count FROM bottle_traceability 
-       WHERE bottle_id LIKE ?`,
-      [`BOT-${dateStr}-%`]
+      `SELECT bottle_id FROM bottle_traceability WHERE bottle_id LIKE ?`,
+      ['Q%']
     );
-    const startSeq = (existing[0]?.count || 0) + 1;
+    const maxSequence = (existing || []).reduce((max: number, row: any) => {
+      const match = TRACEABILITY_ID_PATTERN.exec(String(row.bottle_id || '').trim());
+      if (!match) {
+        return max;
+      }
+      const sequence = Number(match[1]);
+      return Number.isFinite(sequence) ? Math.max(max, sequence) : max;
+    }, 0);
+    const startSeq = maxSequence + 1;
 
     for (let i = 0; i < quantity; i++) {
-      const seq = String(startSeq + i).padStart(4, '0');
-      const bottleId = `BOT-${dateStr}-${seq}`;
+      const bottleId = `Q${startSeq + i}`;
 
       await db.query(
         `INSERT INTO bottle_traceability (
@@ -117,7 +124,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Generated ${quantity} BottleIDs successfully`,
+      message: `Generated ${quantity} traceability ID(s) successfully`,
       data: bottles.map(mapBottleTraceabilityResponse),
       bottleIds: generatedBottles,
     });

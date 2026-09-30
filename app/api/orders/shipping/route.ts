@@ -6,6 +6,24 @@ import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapShippingScheduleResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
+const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/i;
+
+function normalizeTraceabilityIds(value: unknown): string[] {
+  if (!value) {
+    return [];
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item).trim()).filter(Boolean);
+  }
+
+  if (typeof value === 'string') {
+    return value.split(',').map((item) => item.trim()).filter(Boolean);
+  }
+
+  return [];
+}
+
 async function getLatestProductionEndDate(db: any, salesOrderId: string, approvedValue: any) {
   const rows: any = await db.query(
     `SELECT po.end_date
@@ -150,6 +168,13 @@ export async function POST(request: NextRequest) {
     const quantity = body.quantity !== undefined ? body.quantity : null;
     const destination = body.destination !== undefined ? body.destination : null;
     const bottleIdsShipped = body.bottleIdsShipped !== undefined ? (body.bottleIdsShipped || null) : null;
+    const normalizedBottleIds = normalizeTraceabilityIds(bottleIdsShipped);
+    if (normalizedBottleIds.some((id) => !TRACEABILITY_ID_PATTERN.test(id))) {
+      return NextResponse.json({
+        success: false,
+        message: 'Shipped IDs must use Q1 to Qn format.',
+      }, { status: 400 });
+    }
     const shippingNotes = body.shippingNotes !== undefined ? (body.shippingNotes || null) : null;
     const status = body.dispatchNow ? 'in_transit' : (body.status !== undefined ? (body.status || 'planned') : 'planned');
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;

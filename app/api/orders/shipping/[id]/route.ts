@@ -5,6 +5,24 @@ import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapShippingScheduleResponse } from '@/lib/utils/data-mapper';
 
+const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/i;
+
+function normalizeTraceabilityIds(value: unknown): string[] {
+  if (!value) {
+    return [];
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item).trim()).filter(Boolean);
+  }
+
+  if (typeof value === 'string') {
+    return value.split(',').map((item) => item.trim()).filter(Boolean);
+  }
+
+  return [];
+}
+
 async function syncDeliveredOrderStatuses(db: any, dbType: string, shippingId: string) {
   const shippingRows: any = await db.query(
     'SELECT sales_order_id, customer_order_id FROM shipping_schedules WHERE shipping_id = ?',
@@ -191,6 +209,13 @@ export async function PUT(
       updateValues.push(body.expectedDeliveryDate || null);
     }
     if (body.bottleIdsShipped !== undefined) {
+      const normalizedBottleIds = normalizeTraceabilityIds(body.bottleIdsShipped);
+      if (normalizedBottleIds.some((id) => !TRACEABILITY_ID_PATTERN.test(id))) {
+        return NextResponse.json({
+          success: false,
+          message: 'Shipped IDs must use Q1 to Qn format.',
+        }, { status: 400 });
+      }
       updateFields.push('bottle_ids_shipped = ?');
       updateValues.push(body.bottleIdsShipped || null);
     }

@@ -570,9 +570,24 @@ export default function QualityInspectionPage() {
             name="bottleId"
             label="Traceability ID (Optional)"
             tooltip="For unit-level inspection tracking"
+            rules={[
+              {
+                validator: (_, value) => {
+                  if (!value) {
+                    return Promise.resolve();
+                  }
+
+                  if (/^Q([1-9]\d*)$/i.test(String(value).trim())) {
+                    return Promise.resolve();
+                  }
+
+                  return Promise.reject(new Error('Use Q1 to Qn format, such as Q1 or Q25'));
+                },
+              },
+            ]}
           >
             <AutoComplete
-              placeholder="Enter or select traceability ID"
+              placeholder="Enter or select traceability ID (e.g., Q1, Q2)"
               options={bottleIds.map(id => ({ value: id }))}
               filterOption={(inputValue, option) =>
                 option!.value.toUpperCase().indexOf(inputValue.toUpperCase()) !== -1
