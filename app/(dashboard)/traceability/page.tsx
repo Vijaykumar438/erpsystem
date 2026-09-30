@@ -18,6 +18,7 @@ import TraceabilityTutorial from '@/components/tutorial/TraceabilityTutorial';
 
 export default function TraceabilityPage() {
   const [allBottles, setAllBottles] = useState<BottleTraceability[]>([]);
+  const [traceabilityOptions, setTraceabilityOptions] = useState<string[]>([]);
   const [selectedBottle, setSelectedBottle] = useState<BottleTraceability | null>(null);
   const [reverseHierarchy, setReverseHierarchy] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -38,11 +39,31 @@ export default function TraceabilityPage() {
     if (!tenantId) return;
     setLoading(true);
     try {
-      const response = await api.get(`/api/traceability?tenantId=${tenantId}`);
-      const data = await response.json();
-      if (data.success) {
-        setAllBottles(data.data || []);
-      }
+      const [traceabilityResponse, shippingResponse] = await Promise.all([
+        api.get(`/api/traceability?tenantId=${tenantId}`),
+        api.get(`/api/orders/shipping?tenantId=${tenantId}`),
+      ]);
+
+      const traceabilityData = await traceabilityResponse.json();
+      const shippingData = await shippingResponse.json();
+
+      const traceabilityIds = (traceabilityData.success ? traceabilityData.data || [] : []).map((item: BottleTraceability) => item.bottleId);
+      const shippingIds = (shippingData.success ? shippingData.data || [] : []).flatMap((shipment: any) => {
+        if (!shipment.bottleIdsShipped) return [];
+        const ids = String(shipment.bottleIdsShipped)
+          .split(',')
+          .map((id: string) => id.trim())
+          .filter(Boolean);
+        return ids;
+      });
+
+      const uniqueIds = Array.from(new Set([...traceabilityIds, ...shippingIds]));
+      const mergedBottles = (traceabilityData.success ? traceabilityData.data || [] : []).filter((bottle: BottleTraceability) =>
+        uniqueIds.includes(bottle.bottleId)
+      );
+
+      setAllBottles(mergedBottles);
+      setTraceabilityOptions(uniqueIds);
     } catch (error) {
       console.error('Failed to load traceability data');
       message.error('Failed to load traceability data');
@@ -289,35 +310,36 @@ export default function TraceabilityPage() {
             filterOption={(input, option) =>
               (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
             }
-            options={allBottles.map(bottle => ({
-              value: bottle.bottleId,
-              label: bottle.bottleId,
+            options={traceabilityOptions.map((id) => ({
+              value: id,
+              label: id,
             }))}
             onChange={(value) => {
               if (value) {
                 handleSearch(value);
               } else {
                 setSelectedBottle(null);
+                setReverseHierarchy(null);
               }
             }}
             notFoundContent={
-              allBottles.length === 0
-                ? 'No traceability IDs found in the database.'
+              traceabilityOptions.length === 0
+                ? 'No shipping traceability IDs found yet.'
                 : 'No matching traceability IDs'
             }
           />
         </div>
-        {allBottles.length > 0 && (
+        {traceabilityOptions.length > 0 && (
           <div className="mt-3 text-sm text-gray-500">
-            <p>Example IDs to try:</p>
-            <div className="flex gap-2 mt-2">
-              {allBottles.slice(0, 4).map((bottle) => (
+            <p>Available shipping IDs:</p>
+            <div className="flex flex-wrap gap-2 mt-2">
+              {traceabilityOptions.slice(0, 10).map((id) => (
                 <Tag
-                  key={bottle.bottleId}
+                  key={id}
                   className="cursor-pointer"
-                  onClick={() => handleSearch(bottle.bottleId)}
+                  onClick={() => handleSearch(id)}
                 >
-                  {bottle.bottleId}
+                  {id}
                 </Tag>
               ))}
             </div>
