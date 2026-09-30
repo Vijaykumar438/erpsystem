@@ -111,10 +111,7 @@ export default function QualityInspectionPage() {
       const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        // Only show completed or quality_check orders
-        const availableOrders = (data.data || []).filter((po: ProductionOrder) =>
-          ['completed', 'quality_check', 'in_progress'].includes(po.status)
-        );
+        const availableOrders = (data.data || []).filter((po: ProductionOrder) => po.status === 'quality_check');
         setProductionOrders(availableOrders);
       }
     } catch (error) {

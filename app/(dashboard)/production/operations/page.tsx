@@ -197,7 +197,8 @@ export default function OperationsPage() {
       const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        setProductionOrders(data.data || []);
+        const availableOrders = (data.data || []).filter((po: ProductionOrder) => po.status === 'scheduled');
+        setProductionOrders(availableOrders);
       }
     } catch (error) {
       console.error('Failed to load production orders');
