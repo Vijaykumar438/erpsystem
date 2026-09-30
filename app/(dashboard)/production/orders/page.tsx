@@ -436,7 +436,7 @@ export default function ProductionOrdersPage() {
       label: 'Delete Order',
       danger: true,
       onClick: () => handleDelete(order),
-      disabled: order.status === 'in_progress' || order.status === 'completed',
+      disabled: !canDeleteRecords || order.status === 'in_progress',
     });
 
     return items;

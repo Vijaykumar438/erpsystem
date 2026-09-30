@@ -439,7 +439,7 @@ export default function ShippingPage() {
       label: 'Delete Shipment',
       danger: true,
       onClick: () => handleDelete(shipment),
-      disabled: shipment.status !== 'draft' && shipment.status !== 'planned',
+      disabled: !canDeleteRecords,
     });
 
     return items;
