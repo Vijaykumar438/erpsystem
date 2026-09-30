@@ -10,8 +10,6 @@ import {
   EyeOutlined,
   EditOutlined,
   DeleteOutlined,
-  CarOutlined,
-  CheckCircleOutlined,
   SyncOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -260,158 +258,6 @@ export default function ShippingPage() {
     });
   };
 
-  const handleDispatch = async (shipment: ShippingSchedule) => {
-    if (!tenantId) {
-      message.error('Please select a tenant');
-      return;
-    }
-
-    try {
-      const response = await api.put(`/api/orders/shipping/${shipment.shippingId}?tenantId=${tenantId}`, {
-        status: 'in_transit',
-        dispatchedAt: new Date().toISOString(),
-        tenantId,
-      });
-      const data = await response.json();
-      if (data.success) {
-        message.success('Shipment dispatched successfully');
-        fetchShipments();
-      } else {
-        // Show detailed error notification
-        const status = response.status;
-        const errorMessage = data.message || 'Failed to dispatch shipment';
-        
-        let errorType = 'Unknown Error';
-        let troubleshootingTips: string[] = [];
-        
-        if (status === 400) {
-          errorType = 'Validation Error';
-          if (errorMessage.includes('Tenant ID')) {
-            troubleshootingTips = [
-              'Ensure you are logged in and have selected a tenant',
-              'Try refreshing the page and logging in again',
-            ];
-          } else if (errorMessage.includes('No fields to update')) {
-            troubleshootingTips = [
-              'The shipment status may already be set to in_transit',
-              'Try refreshing the page to see the current status',
-            ];
-          } else {
-            troubleshootingTips = [
-              'Please check all required fields are filled correctly',
-              'Verify the shipment data is valid',
-            ];
-          }
-        } else if (status === 404) {
-          errorType = 'Not Found';
-          troubleshootingTips = [
-            'The shipment may have been deleted by another user',
-            'Try refreshing the page to see the latest shipments',
-            'Verify the shipment ID is correct',
-          ];
-        } else if (status === 500) {
-          errorType = 'Server Error';
-          if (errorMessage.includes('Database not configured')) {
-            troubleshootingTips = [
-              'Database connection is not properly configured',
-              'Contact your system administrator',
-            ];
-          } else if (errorMessage.includes('Duplicate entry') || errorMessage.includes('UNIQUE constraint')) {
-            errorType = 'Duplicate Entry';
-            troubleshootingTips = [
-              'A shipment with this ID or similar details already exists',
-              'Try using a different shipment ID or check existing shipments',
-            ];
-          } else if (errorMessage.includes('Foreign key constraint') || errorMessage.includes('FOREIGN KEY')) {
-            errorType = 'Reference Error';
-            troubleshootingTips = [
-              'The sales order ID or customer order ID may not exist',
-              'Verify the referenced order IDs are valid',
-              'Check that the orders exist in the system before dispatching',
-            ];
-          } else {
-            troubleshootingTips = [
-              'An unexpected error occurred on the server',
-              'Try again in a few moments',
-              'If the problem persists, contact support with the error details below',
-            ];
-          }
-        }
-        
-        notification.error({
-          message: 'Failed to Dispatch Shipment',
-          description: (
-            <div>
-              <div style={{ marginBottom: '12px', color: '#262626' }}>
-                {errorMessage}
-              </div>
-              <div style={{ padding: '8px', backgroundColor: '#fff2f0', borderRadius: '4px', border: '1px solid #ffccc7', marginBottom: '12px' }}>
-                <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Error Details:</div>
-                <div style={{ fontSize: '13px', color: '#595959', lineHeight: '1.6' }}>
-                  <div><strong>Error Type:</strong> {errorType}</div>
-                  <div><strong>HTTP Status:</strong> {status}</div>
-                  <div><strong>Shipment ID:</strong> {shipment.shippingId}</div>
-                  {shipment.salesOrderId && (
-                    <div><strong>Sales Order ID:</strong> {shipment.salesOrderId}</div>
-                  )}
-                  {shipment.customerOrderId && (
-                    <div><strong>Customer Order ID:</strong> {shipment.customerOrderId}</div>
-                  )}
-                </div>
-              </div>
-              {troubleshootingTips.length > 0 && (
-                <div>
-                  <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Troubleshooting:</div>
-                  <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
-                    {troubleshootingTips.map((tip, index) => (
-                      <li key={index}>{tip}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          ),
-          placement: 'topRight',
-          duration: 0, // Don't auto-close
-          style: {
-            width: 500,
-          },
-        });
-      }
-    } catch (error: any) {
-      // Handle network errors or other exceptions
-      notification.error({
-        message: 'Failed to Dispatch Shipment',
-        description: (
-          <div>
-            <div style={{ marginBottom: '12px', color: '#262626' }}>
-              {error.message || 'An unexpected error occurred while dispatching the shipment'}
-            </div>
-            <div style={{ padding: '8px', backgroundColor: '#fff2f0', borderRadius: '4px', border: '1px solid #ffccc7' }}>
-              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Possible Causes:</div>
-              <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#595959', lineHeight: '1.8' }}>
-                <li>Network connection issue - check your internet connection</li>
-                <li>Server is temporarily unavailable - try again in a few moments</li>
-                <li>Request timeout - the dispatch operation may have taken too long</li>
-              </ul>
-            </div>
-            <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
-              <strong>Shipment ID:</strong> {shipment.shippingId}
-            </div>
-            <div style={{ marginTop: '8px', fontSize: '12px', color: '#8c8c8c' }}>
-              If this problem persists, please contact support.
-            </div>
-          </div>
-        ),
-        placement: 'topRight',
-        duration: 0, // Don't auto-close
-        style: {
-          width: 500,
-        },
-      });
-    }
-  };
-
   const handleSubmit = async (values: any) => {
     if (!tenantId) {
       message.error('Please select a tenant');
@@ -522,7 +368,6 @@ export default function ShippingPage() {
     }
 
     const statusTransitions: Record<string, string[]> = {
-      draft: ['planned'],
       planned: ['in_transit'],
       in_transit: ['delivered'],
     };
@@ -585,16 +430,6 @@ export default function ShippingPage() {
           children: statusMenuItems,
         }
       );
-    }
-
-    if (shipment.status === 'planned') {
-      items.push({ type: 'divider' });
-      items.push({
-        key: 'dispatch',
-        icon: <CarOutlined />,
-        label: 'Dispatch Now',
-        onClick: () => handleDispatch(shipment),
-      });
     }
 
     items.push({ type: 'divider' });
@@ -707,7 +542,6 @@ export default function ShippingPage() {
         </Tag>
       ),
       filters: [
-        { text: 'Draft', value: 'draft' },
         { text: 'Planned', value: 'planned' },
         { text: 'In Transit', value: 'in_transit' },
         { text: 'Delivered', value: 'delivered' },
@@ -919,7 +753,6 @@ export default function ShippingPage() {
               rules={[{ required: true }]}
             >
               <Select>
-                <Select.Option value="draft">Draft</Select.Option>
                 <Select.Option value="planned">Planned</Select.Option>
                 <Select.Option value="in_transit">In Transit</Select.Option>
                 <Select.Option value="delivered">Delivered</Select.Option>
@@ -933,11 +766,6 @@ export default function ShippingPage() {
               <Button type="primary" htmlType="submit" loading={loading}>
                 {editingShipment ? 'Update Schedule' : 'Save'}
               </Button>
-              {!editingShipment && (
-                <Button type="primary" htmlType="submit" loading={loading} icon={<CarOutlined />}>
-                  Dispatch Now
-                </Button>
-              )}
             </Space>
           </Form.Item>
         </Form>
