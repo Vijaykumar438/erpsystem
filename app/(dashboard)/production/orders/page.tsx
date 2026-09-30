@@ -12,7 +12,6 @@ import {
   DeleteOutlined,
   PlayCircleOutlined,
   PauseCircleOutlined,
-  CheckOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { ProductionOrder, Product, SalesOrder, Quality } from '@/lib/types';
@@ -430,43 +429,6 @@ export default function ProductionOrdersPage() {
       );
     }
 
-    if (order.status === 'in_progress') {
-      items.push({ type: 'divider' });
-      items.push({
-        key: 'move_to_quality',
-        icon: <CheckOutlined />,
-        label: 'Move to Quality Check',
-        onClick: async () => {
-          Modal.confirm({
-            title: 'Move to Quality Check',
-            content: `Are you sure production is complete and ready for quality inspection?`,
-            okText: 'Yes, Move to Quality',
-            onOk: async () => {
-              try {
-                if (!tenantId) {
-                  message.error('Please select a tenant');
-                  return;
-                }
-
-                const response = await api.put(`/api/production/orders/${order.productionOrderId}?tenantId=${tenantId}`, { 
-                  status: 'quality_check',
-                  tenantId,
-                });
-                const data = await response.json();
-                if (data.success) {
-                  message.success('Production moved to quality check');
-                  fetchOrders();
-                } else {
-                  message.error(data.message || 'Failed to move to quality check');
-                }
-              } catch (error) {
-                message.error('Failed to move to quality check');
-              }
-            },
-          });
-        },
-      });
-    }
     items.push({ type: 'divider' });
     items.push({
       key: 'delete',
