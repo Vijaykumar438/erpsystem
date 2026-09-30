@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Progress, Card, Statistic, Row, Col, Checkbox, AutoComplete, notification, Spin } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Progress, Card, Statistic, Row, Col, Checkbox, notification, Spin } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   PlusOutlined,
@@ -23,7 +23,6 @@ export default function QualityInspectionPage() {
   const [inspections, setInspections] = useState<Quality[]>([]);
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [bottleIds, setBottleIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
@@ -62,23 +61,9 @@ export default function QualityInspectionPage() {
       fetchInspections();
       fetchProductionOrders();
       fetchProducts();
-      fetchBottleIds();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId, tenantLoading, isTutorialMode]);
-
-  const fetchBottleIds = async () => {
-    if (!tenantId) return;
-    try {
-      const response = await api.get(`/api/traceability?tenantId=${tenantId}`);
-      const data = await response.json();
-      if (data.success) {
-        setBottleIds((data.data || []).map((b: any) => b.bottleId));
-      }
-    } catch (error) {
-      console.error('Failed to load bottle IDs');
-    }
-  };
 
   useEffect(() => {
     form.setFieldsValue({ 
@@ -563,35 +548,6 @@ export default function QualityInspectionPage() {
                 value: po.productionOrderId,
                 label: `${po.productionOrderId} - ${po.productCode}`,
               }))}
-            />
-          </Form.Item>
-
-          <Form.Item
-            name="bottleId"
-            label="Traceability ID (Optional)"
-            tooltip="For unit-level inspection tracking"
-            rules={[
-              {
-                validator: (_, value) => {
-                  if (!value) {
-                    return Promise.resolve();
-                  }
-
-                  if (/^Q([1-9]\d*)$/i.test(String(value).trim())) {
-                    return Promise.resolve();
-                  }
-
-                  return Promise.reject(new Error('Use Q1 to Qn format, such as Q1 or Q25'));
-                },
-              },
-            ]}
-          >
-            <AutoComplete
-              placeholder="Enter or select traceability ID (e.g., Q1, Q2)"
-              options={bottleIds.map(id => ({ value: id }))}
-              filterOption={(inputValue, option) =>
-                option!.value.toUpperCase().indexOf(inputValue.toUpperCase()) !== -1
-              }
             />
           </Form.Item>
 

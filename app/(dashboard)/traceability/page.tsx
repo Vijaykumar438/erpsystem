@@ -19,6 +19,7 @@ import TraceabilityTutorial from '@/components/tutorial/TraceabilityTutorial';
 export default function TraceabilityPage() {
   const [allBottles, setAllBottles] = useState<BottleTraceability[]>([]);
   const [selectedBottle, setSelectedBottle] = useState<BottleTraceability | null>(null);
+  const [reverseHierarchy, setReverseHierarchy] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const { tenantId, isLoading: tenantLoading } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
@@ -50,6 +51,73 @@ export default function TraceabilityPage() {
     }
   };
 
+  const loadReverseHierarchy = async (bottle: BottleTraceability) => {
+    if (!tenantId) return;
+
+    try {
+      const productionOrderId = bottle.productionOrderId;
+      const shippingScheduleId = bottle.shippingScheduleId;
+
+      const [productionOrdersRes, operationsRes, qualityRes, shippingRes] = await Promise.all([
+        productionOrderId
+          ? api.get(`/api/production/orders/${productionOrderId}?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: null }) }))
+          : Promise.resolve({ json: async () => ({ success: false, data: null }) }),
+        productionOrderId
+          ? api.get(`/api/production/operations?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: [] }) }))
+          : Promise.resolve({ json: async () => ({ success: false, data: [] }) }),
+        productionOrderId
+          ? api.get(`/api/quality/inspections?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: [] }) }))
+          : Promise.resolve({ json: async () => ({ success: false, data: [] }) }),
+        shippingScheduleId
+          ? api.get(`/api/orders/shipping/${shippingScheduleId}?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: null }) }))
+          : Promise.resolve({ json: async () => ({ success: false, data: null }) }),
+      ]);
+
+      const productionOrderPayload = await productionOrdersRes.json();
+      const operationsPayload = await operationsRes.json();
+      const qualityPayload = await qualityRes.json();
+      const shippingPayload = await shippingRes.json();
+
+      const productionOrder = productionOrderPayload.success ? productionOrderPayload.data : null;
+      const allOperations = operationsPayload.success ? operationsPayload.data || [] : [];
+      const inspectionList = qualityPayload.success ? qualityPayload.data || [] : [];
+      const shippingSchedule = shippingPayload.success ? shippingPayload.data : null;
+
+      const operations = allOperations.filter((operation: any) => operation.productionOrderId === productionOrderId);
+      const matchingInspection = inspectionList.find((inspection: any) =>
+        inspection.productionOrderId === productionOrderId &&
+        (!inspection.bottleId || inspection.bottleId === bottle.bottleId)
+      ) || inspectionList.find((inspection: any) => inspection.productionOrderId === productionOrderId) || null;
+
+      let salesOrder: any = null;
+      let customerOrder: any = null;
+
+      if (productionOrder?.salesOrderId) {
+        const salesResponse = await api.get(`/api/orders/sales-orders/${productionOrder.salesOrderId}?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: null }) }));
+        const salesPayload = await salesResponse.json();
+        salesOrder = salesPayload.success ? salesPayload.data : null;
+
+        if (salesOrder?.customerOrderId) {
+          const customerResponse = await api.get(`/api/orders/customer-orders/${salesOrder.customerOrderId}?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: null }) }));
+          const customerPayload = await customerResponse.json();
+          customerOrder = customerPayload.success ? customerPayload.data : null;
+        }
+      }
+
+      setReverseHierarchy({
+        productionOrder,
+        operations,
+        inspection: matchingInspection,
+        salesOrder,
+        customerOrder,
+        shippingSchedule,
+      });
+    } catch (error) {
+      console.error('Failed to load reverse hierarchy:', error);
+      setReverseHierarchy(null);
+    }
+  };
+
   const handleSearch = async (bottleId: string) => {
     if (!bottleId.trim()) {
       message.warning('Please enter an ID');
@@ -61,9 +129,11 @@ export default function TraceabilityPage() {
       const bottle = allBottles.find(b => b.bottleId === bottleId.trim());
       if (bottle) {
         setSelectedBottle(bottle);
+        await loadReverseHierarchy(bottle);
       } else {
         message.error(`ID "${bottleId}" not found`);
         setSelectedBottle(null);
+        setReverseHierarchy(null);
       }
     } catch (error) {
       message.error('Search failed');
@@ -355,6 +425,80 @@ export default function TraceabilityPage() {
               </Button>
             </Card>
           )}
+
+          <Card title="Reverse Hierarchy" className="mb-6 bg-blue-50/30">
+            <div className="space-y-4">
+              {reverseHierarchy?.customerOrder && (
+                <div className="rounded-lg border border-blue-200 bg-white p-4">
+                  <div className="text-xs uppercase tracking-wide text-blue-600 font-semibold">Customer Order</div>
+                  <div className="mt-2 font-medium">{reverseHierarchy.customerOrder.customerOrderId}</div>
+                  <div className="text-sm text-gray-600">Product: {reverseHierarchy.customerOrder.productCode}</div>
+                  <div className="text-sm text-gray-600">Qty: {reverseHierarchy.customerOrder.quantity}</div>
+                  <div className="text-sm text-gray-600">Status: {reverseHierarchy.customerOrder.status}</div>
+                </div>
+              )}
+
+              {reverseHierarchy?.salesOrder && (
+                <div className="rounded-lg border border-indigo-200 bg-white p-4">
+                  <div className="text-xs uppercase tracking-wide text-indigo-600 font-semibold">Sales Order</div>
+                  <div className="mt-2 font-medium">{reverseHierarchy.salesOrder.salesOrderId}</div>
+                  <div className="text-sm text-gray-600">Customer Order: {reverseHierarchy.salesOrder.customerOrderId}</div>
+                  <div className="text-sm text-gray-600">Product: {reverseHierarchy.salesOrder.productCode}</div>
+                  <div className="text-sm text-gray-600">Qty: {reverseHierarchy.salesOrder.quantity}</div>
+                  <div className="text-sm text-gray-600">Status: {reverseHierarchy.salesOrder.status}</div>
+                </div>
+              )}
+
+              {reverseHierarchy?.productionOrder && (
+                <div className="rounded-lg border border-green-200 bg-white p-4">
+                  <div className="text-xs uppercase tracking-wide text-green-600 font-semibold">Production Order</div>
+                  <div className="mt-2 font-medium">{reverseHierarchy.productionOrder.productionOrderId}</div>
+                  <div className="text-sm text-gray-600">Product: {reverseHierarchy.productionOrder.productCode}</div>
+                  <div className="text-sm text-gray-600">Planned Qty: {reverseHierarchy.productionOrder.plannedQty}</div>
+                  <div className="text-sm text-gray-600">Produced Qty: {reverseHierarchy.productionOrder.producedQty}</div>
+                  <div className="text-sm text-gray-600">Status: {reverseHierarchy.productionOrder.status}</div>
+                </div>
+              )}
+
+              {reverseHierarchy?.operations?.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-white p-4">
+                  <div className="text-xs uppercase tracking-wide text-amber-600 font-semibold">Operations</div>
+                  <div className="mt-2 space-y-2">
+                    {reverseHierarchy.operations.map((operation: any, index: number) => (
+                      <div key={operation.operationId || index} className="border-b border-gray-100 pb-2 last:border-0 last:pb-0">
+                        <div className="font-medium">{operation.operationId}</div>
+                        <div className="text-sm text-gray-600">Status: {operation.status}</div>
+                        <div className="text-sm text-gray-600">Operator: {operation.operatorName || '-'}</div>
+                        <div className="text-sm text-gray-600">Actual Cycle Time: {operation.actualCycleTime ? `${operation.actualCycleTime} min` : '-'}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {reverseHierarchy?.inspection && (
+                <div className="rounded-lg border border-red-200 bg-white p-4">
+                  <div className="text-xs uppercase tracking-wide text-red-600 font-semibold">Inspection</div>
+                  <div className="mt-2 font-medium">{reverseHierarchy.inspection.qualityId || reverseHierarchy.inspection.qualityInspectionId || 'Inspection record'}</div>
+                  <div className="text-sm text-gray-600">Result: {reverseHierarchy.inspection.disposition || reverseHierarchy.inspection.inspectionResult || 'Not specified'}</div>
+                  <div className="text-sm text-gray-600">Passed: {reverseHierarchy.inspection.passed}</div>
+                  <div className="text-sm text-gray-600">Failed: {reverseHierarchy.inspection.failed}</div>
+                  <div className="text-sm text-gray-600">Inspector: {reverseHierarchy.inspection.inspector || '-'}</div>
+                </div>
+              )}
+
+              {reverseHierarchy?.shippingSchedule && (
+                <div className="rounded-lg border border-cyan-200 bg-white p-4">
+                  <div className="text-xs uppercase tracking-wide text-cyan-600 font-semibold">Shipping</div>
+                  <div className="mt-2 font-medium">{reverseHierarchy.shippingSchedule.shippingId}</div>
+                  <div className="text-sm text-gray-600">Status: {reverseHierarchy.shippingSchedule.status}</div>
+                  <div className="text-sm text-gray-600">Vehicle: {reverseHierarchy.shippingSchedule.vehicleNumber || '-'}</div>
+                  <div className="text-sm text-gray-600">Destination: {reverseHierarchy.shippingSchedule.destination || '-'}</div>
+                  <div className="text-sm text-gray-600">Shipped IDs: {reverseHierarchy.shippingSchedule.bottleIdsShipped || '-'}</div>
+                </div>
+              )}
+            </div>
+          </Card>
 
           <Card title="Lifecycle Timeline" className="bg-gray-50">
             <Timeline
