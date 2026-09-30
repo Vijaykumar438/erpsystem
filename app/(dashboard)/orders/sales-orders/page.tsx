@@ -192,51 +192,7 @@ export default function SalesOrdersPage() {
 
       const data = await response.json();
       if (data.success) {
-        // Check if sales order approval created material-order shortages
-        if (data.productionOrder?.materialOrders) {
-          const materialOrders = data.productionOrder.materialOrders;
-          const shortages = materialOrders.filter((mo: any) => mo.shortageFlag === true);
-          
-          if (shortages.length > 0) {
-            const shortageList = shortages.map((mo: any, index: number) => (
-              <div key={index} style={{ marginBottom: '8px', padding: '4px 0', borderBottom: index < shortages.length - 1 ? '1px solid #f0f0f0' : 'none' }}>
-                <div style={{ fontWeight: 500, color: '#262626' }}>{mo.materialCode}</div>
-                <div style={{ fontSize: '12px', color: '#8c8c8c', marginTop: '2px' }}>
-                  Material Order: {mo.materialOrderId}
-                </div>
-                <div style={{ fontSize: '12px', color: '#ff4d4f', marginTop: '2px' }}>
-                  Quantity Required: {mo.quantityRequired.toLocaleString()}
-                </div>
-              </div>
-            ));
-
-            notification.warning({
-              message: 'Material Shortages Detected in Production Order',
-              description: (
-                <div>
-                  <div style={{ marginBottom: '12px', color: '#262626' }}>
-                    Sales order approved successfully. Production order created with {materialOrders.length} material order(s), but {shortages.length} material(s) have shortages.
-                  </div>
-                  <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
-                    {shortageList}
-                  </div>
-                  <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
-                    Please check inventory levels and resolve shortages before starting production.
-                  </div>
-                </div>
-              ),
-              placement: 'topRight',
-              duration: 0, // Don't auto-close
-              style: {
-                width: 500,
-              },
-            });
-          } else {
-            message.success(`Sales order ${editingOrder ? 'updated' : 'created'} successfully. Production order created with ${materialOrders.length} material order(s).`);
-          }
-        } else {
-          message.success(`Sales order ${editingOrder ? 'updated' : 'created'} successfully`);
-        }
+        message.success(`Sales order ${editingOrder ? 'updated' : 'created'} successfully`);
         setModalOpen(false);
         fetchOrders();
       } else {
