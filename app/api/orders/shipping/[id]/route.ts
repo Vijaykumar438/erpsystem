@@ -35,6 +35,18 @@ async function syncShippingBottleTraceability(db: any, dbType: string, shippingR
   const productCode = String(shippingRecord?.product_code ?? shippingRecord?.productCode ?? 'UNKNOWN').trim() || 'UNKNOWN';
   const destination = shippingRecord?.destination || 'Pending';
   const shippingId = shippingRecord?.shipping_id ?? shippingRecord?.shippingId;
+  const salesOrderId = shippingRecord?.sales_order_id ?? shippingRecord?.salesOrderId;
+
+  let productionOrderId: string | null = null;
+  if (salesOrderId) {
+    const matchingProductionOrders: any = await db.query(
+      'SELECT production_order_id, product_code FROM production_orders WHERE sales_order_id = ? ORDER BY created_at DESC LIMIT 1',
+      [salesOrderId]
+    );
+    if (matchingProductionOrders && matchingProductionOrders.length > 0) {
+      productionOrderId = matchingProductionOrders[0].production_order_id;
+    }
+  }
 
   for (const bottleId of bottleIds) {
     if (!TRACEABILITY_ID_PATTERN.test(String(bottleId))) {
@@ -50,6 +62,7 @@ async function syncShippingBottleTraceability(db: any, dbType: string, shippingR
       await db.query(
         `UPDATE bottle_traceability
          SET product_code = ?,
+             production_order_id = ?,
              shipping_status = ?,
              shipping_schedule_id = ?,
              shipment_date = ?,
@@ -57,20 +70,21 @@ async function syncShippingBottleTraceability(db: any, dbType: string, shippingR
              current_location = ?,
              last_updated = ${timestampFunction}
          WHERE bottle_id = ?`,
-        [productCode, shippingStatus, shippingId, shipmentDate, shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : 'scheduled', destination, bottleId]
+        [productCode, productionOrderId || null, shippingStatus, shippingId, shipmentDate, shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : 'scheduled', destination, bottleId]
       );
       continue;
     }
 
     await db.query(
       `INSERT INTO bottle_traceability (
-        bottle_id, product_code, materials_used, production_date,
+        bottle_id, production_order_id, product_code, materials_used, production_date,
         quality_status, shipping_status, shipping_schedule_id,
         shipment_date, traceability_status, current_location,
         created_at, last_updated
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${timestampFunction}, ${timestampFunction})`,
       [
         bottleId,
+        productionOrderId || null,
         productCode,
         null,
         shipmentDate,

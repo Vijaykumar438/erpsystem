@@ -226,8 +226,8 @@ export default function ShippingPage() {
       return;
     }
 
-    if (shipment.status === 'in_transit' || shipment.status === 'delivered') {
-      message.warning('Cannot delete a shipment while it is in transit or delivered.');
+    if (shipment.status === 'in_transit') {
+      message.warning('Cannot delete a shipment while it is in transit.');
       return;
     }
 
