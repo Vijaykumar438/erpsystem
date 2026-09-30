@@ -3,7 +3,28 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware';
-import { initTenantDatabase } from '@/lib/db/tenant-db';
+import {
+  generateCustomerOrdersSchema,
+  generateSalesOrdersSchema,
+  generateProductionOrdersSchema,
+  generateInventorySchema,
+  generateBomSchema,
+  generateMaterialOrdersSchema,
+  generateQualityInspectionsSchema,
+  generateShippingSchedulesSchema,
+  generateOeeSchema,
+  generateSpcSchema,
+  generateBottleTraceabilitySchema,
+  generateMaintenanceSchema,
+  generateSopLibrarySchema,
+  generateAuditLogSchema,
+  generateDeliveryLocationsSchema,
+  generateOperationsSchema,
+  generateScadaDataSchema,
+  generateStationsSchema,
+  generateShiftsSchema,
+  generateOperationPlanningSettingsSchema,
+} from '@/lib/db/schema-generator';
 import { REQUIRED_TABLES_SCHEMA, COLUMN_TYPE_MAPPINGS } from '@/lib/utils/required-schema';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +42,34 @@ interface Operation {
   status: OperationStatus;
   error?: string;
   retryCount?: number;
+}
+
+function getCreateTableSql(tableName: string, dbType: string) {
+  const createMap: Record<string, (dbType: any) => string> = {
+    customer_orders: generateCustomerOrdersSchema,
+    sales_orders: generateSalesOrdersSchema,
+    production_orders: generateProductionOrdersSchema,
+    inventory: generateInventorySchema,
+    bom: generateBomSchema,
+    material_orders: generateMaterialOrdersSchema,
+    quality_inspections: generateQualityInspectionsSchema,
+    shipping_schedules: generateShippingSchedulesSchema,
+    oee: generateOeeSchema,
+    spc: generateSpcSchema,
+    bottle_traceability: generateBottleTraceabilitySchema,
+    maintenance: generateMaintenanceSchema,
+    sop_library: generateSopLibrarySchema,
+    audit_log: generateAuditLogSchema,
+    delivery_locations: generateDeliveryLocationsSchema,
+    operations: generateOperationsSchema,
+    scada_data: generateScadaDataSchema,
+    stations: generateStationsSchema,
+    shifts: generateShiftsSchema,
+    operation_planning_settings: generateOperationPlanningSettingsSchema,
+  };
+
+  const generator = createMap[tableName];
+  return generator ? generator(dbType as any) : null;
 }
 
 export async function POST(request: NextRequest) {
@@ -156,7 +205,7 @@ export async function POST(request: NextRequest) {
           id: `create_${tableName}`,
           type: 'create_table',
           table: tableName,
-          sql: dbType === 'mssql' ? `CREATE TABLE [${tableName}]` : `CREATE TABLE "${tableName}"`,
+          sql: getCreateTableSql(tableName, dbType) || (dbType === 'mssql' ? `CREATE TABLE [${tableName}]` : `CREATE TABLE "${tableName}"`),
           status: 'pending',
         });
       }
@@ -271,49 +320,37 @@ export async function POST(request: NextRequest) {
       .filter(op => op.type === 'create_table' && op.status === 'pending')
       .map(op => op.table);
 
-    // First, create all missing tables at once (initTenantDatabase handles this efficiently)
+    // First, create missing tables directly so small schema additions do not run the full init path.
     if (tablesToCreate.length > 0) {
-      try {
-        await initTenantDatabase(config);
-        
-        // Verify which tables were created (database-specific query)
-        let newTables: any[];
-        if (dbType === 'mssql') {
-          newTables = await db.query(
-            `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES 
-             WHERE TABLE_CATALOG = ? AND TABLE_TYPE = 'BASE TABLE'`,
-            [config.dbName]
-          );
-        } else {
-          newTables = await db.query(
-            `SELECT TABLE_NAME FROM information_schema.TABLES 
-             WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'`,
-            [config.dbName]
-          );
+      for (const tableName of tablesToCreate) {
+        const operation = operationsToExecute.find(op => op.id === `create_${tableName}`);
+        if (!operation) {
+          continue;
         }
-        const newTableNames = newTables.map((t: any) => t.TABLE_NAME.toLowerCase());
-        
-        for (const tableName of tablesToCreate) {
-          const operation = operationsToExecute.find(op => op.id === `create_${tableName}`);
-          if (operation) {
-            if (newTableNames.includes(tableName.toLowerCase())) {
-              operation.status = 'completed';
-              tablesCreated.push(tableName);
-            } else {
-              operation.status = 'failed';
-              operation.error = 'Table creation failed or table name mismatch';
-            }
-            executedOperations.push(operation);
+
+        try {
+          operation.status = 'in_progress';
+          executedOperations.push({ ...operation });
+
+          const createSql = getCreateTableSql(tableName, dbType) || operation.sql;
+          await db.execute(createSql);
+
+          operation.status = 'completed';
+          tablesCreated.push(tableName);
+          const existingOp = executedOperations.find(op => op.id === operation.id);
+          if (existingOp) {
+            existingOp.status = 'completed';
+            existingOp.error = undefined;
           }
-        }
-      } catch (error: any) {
-        // Mark all table creation operations as failed
-        for (const tableName of tablesToCreate) {
-          const operation = operationsToExecute.find(op => op.id === `create_${tableName}`);
-          if (operation) {
-            operation.status = 'failed';
-            operation.error = error.message || 'Failed to create table';
-            executedOperations.push(operation);
+        } catch (error: any) {
+          operation.status = 'failed';
+          operation.error = error.message || 'Failed to create table';
+          const existingOp = executedOperations.find(op => op.id === operation.id);
+          if (existingOp) {
+            existingOp.status = 'failed';
+            existingOp.error = operation.error;
+          } else {
+            executedOperations.push({ ...operation, status: 'failed' });
           }
         }
       }
