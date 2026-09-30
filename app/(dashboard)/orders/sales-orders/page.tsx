@@ -316,9 +316,9 @@ export default function SalesOrdersPage() {
 
     const statusTransitions: Record<string, string[]> = {
       pending: ['approved', 'cancelled'],
-      approved: ['in_production', 'cancelled'],
+      approved: ['cancelled'],
       in_production: ['completed', 'cancelled'],
-      released: ['in_production', 'cancelled'],
+      released: ['cancelled'],
     };
 
     return statusTransitions[currentStatus] || [];
@@ -678,7 +678,6 @@ export default function SalesOrdersPage() {
                 >
                   <Select.Option value="pending">Pending</Select.Option>
                   <Select.Option value="approved">Approved</Select.Option>
-                  <Select.Option value="in_production">In Production</Select.Option>
                   <Select.Option value="completed">Completed</Select.Option>
                   <Select.Option value="cancelled">Cancelled</Select.Option>
                 </Select>

@@ -373,7 +373,7 @@ export default function ProductionOrdersPage() {
 
     const statusTransitions: Record<string, string[]> = {
       draft: ['scheduled', 'cancelled'],
-      scheduled: ['in_progress', 'cancelled'],
+      scheduled: ['cancelled'],
       in_progress: ['quality_check', 'cancelled'],
       quality_check: ['completed', 'cancelled'],
     };
@@ -753,7 +753,6 @@ export default function ProductionOrdersPage() {
               <Select>
                 <Select.Option value="draft">Draft</Select.Option>
                 <Select.Option value="scheduled">Scheduled</Select.Option>
-                <Select.Option value="in_progress">In Progress</Select.Option>
                 <Select.Option value="quality_check">Quality Check</Select.Option>
                 <Select.Option value="completed">Completed</Select.Option>
                 <Select.Option value="cancelled">Cancelled</Select.Option>

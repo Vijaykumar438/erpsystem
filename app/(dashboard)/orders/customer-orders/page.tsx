@@ -446,8 +446,8 @@ export default function CustomerOrdersPage() {
 
     // Define valid status transitions
     const statusTransitions: Record<string, string[]> = {
-      draft: ['approved', 'in_production', 'cancelled'],
-      approved: ['in_production', 'cancelled'],
+      draft: ['approved', 'cancelled'],
+      approved: ['cancelled'],
       in_production: ['completed', 'cancelled'],
       cancelled: [], // Cancelled orders cannot be changed
     };
