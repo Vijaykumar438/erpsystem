@@ -766,17 +766,6 @@ export default function CustomerOrdersPage() {
           </Form.Item>
 
           <Form.Item
-            name="paymentTerms"
-            label="Payment Terms"
-            rules={[
-              { required: true, message: 'Payment terms are required' },
-              { max: 255, message: 'Payment terms must be max 255 characters' },
-            ]}
-          >
-            <TextArea rows={2} placeholder="e.g., Net 30 days" />
-          </Form.Item>
-
-          <Form.Item
             name="internalNotes"
             label="Internal Notes"
             rules={[{ max: 500, message: 'Notes must be max 500 characters' }]}
@@ -912,15 +901,6 @@ export default function CustomerOrdersPage() {
                   <label className="text-sm text-gray-500">Total Amount</label>
                   <p className="font-medium text-lg text-blue-600">₹{viewingOrder.total.toLocaleString()}</p>
                 </div>
-              </div>
-            </div>
-
-            {/* Payment Information */}
-            <div className="border-t pt-4">
-              <h3 className="text-lg font-semibold mb-4">Payment Information</h3>
-              <div>
-                <label className="text-sm text-gray-500">Payment Terms</label>
-                <p className="font-medium">{viewingOrder.paymentTerms}</p>
               </div>
             </div>
 

@@ -110,7 +110,6 @@ export async function POST(request: NextRequest) {
     const price = body.price !== undefined ? body.price : null;
     const tax = body.tax !== undefined ? body.tax : 0;
     const total = body.total !== undefined ? body.total : null;
-    const paymentTerms = body.paymentTerms !== undefined ? body.paymentTerms : null;
     const internalNotes = body.internalNotes !== undefined ? (body.internalNotes || null) : null;
     const createdBy = body.createdBy !== undefined ? body.createdBy : null;
 
@@ -132,7 +131,7 @@ export async function POST(request: NextRequest) {
         price,
         tax,
         total,
-        paymentTerms,
+        '',
         internalNotes,
         'draft',
         createdBy,

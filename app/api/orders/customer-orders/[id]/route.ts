@@ -133,7 +133,6 @@ export async function PUT(
     if (body.price !== undefined) { updates.push('price = ?'); values.push(body.price); }
     if (body.tax !== undefined) { updates.push('tax = ?'); values.push(body.tax); }
     if (body.total !== undefined) { updates.push('total = ?'); values.push(body.total); }
-    if (body.paymentTerms !== undefined) { updates.push('payment_terms = ?'); values.push(body.paymentTerms); }
     if (body.internalNotes !== undefined) { updates.push('internal_notes = ?'); values.push(body.internalNotes); }
     if (body.status !== undefined) { updates.push('status = ?'); values.push(body.status); }
     
