@@ -83,7 +83,7 @@ async function syncShippingBottleTraceability(db: any, dbType: DatabaseType, shi
         quality_status, shipping_status, shipping_schedule_id,
         shipment_date, traceability_status, current_location,
         created_at, last_updated
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${timestampFunction}, ${timestampFunction})`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${timestampFunction}, ${timestampFunction})`,
       [
         bottleId,
         productionOrderId || null,
