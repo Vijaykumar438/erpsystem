@@ -186,12 +186,15 @@ export default function Sidebar() {
 
     // Add admin-only menus
     if (role === 'tenant_admin' || role === 'super_admin') {
-      items.push(
-        {
+      const productionMenu = items.find((item: any) => item?.key === 'production') as any;
+      if (productionMenu?.children) {
+        productionMenu.children.push({
           key: '/settings/operation-planning',
-          icon: <SettingOutlined />,
           label: 'Operation Planning',
-        },
+        });
+      }
+
+      items.push(
         {
           key: '/user-management',
           icon: <TeamOutlined />,

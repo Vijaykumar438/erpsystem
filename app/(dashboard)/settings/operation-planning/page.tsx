@@ -1,13 +1,29 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Form, InputNumber, Popconfirm, Result, Space, Spin, message } from 'antd';
+import { Alert, Button, Card, Form, InputNumber, Popconfirm, Result, Select, Space, Spin, message } from 'antd';
 import { DeleteOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 
+const TABLE_OPTIONS = [
+  { value: 'shipping_schedules', label: 'Shipping Schedules' },
+  { value: 'quality_inspections', label: 'Quality Inspections' },
+  { value: 'oee', label: 'OEE Records' },
+  { value: 'bottle_traceability', label: 'Bottle Traceability' },
+  { value: 'operations', label: 'Operations' },
+  { value: 'material_orders', label: 'Material Orders' },
+  { value: 'production_orders', label: 'Production Orders' },
+  { value: 'sales_orders', label: 'Sales Orders' },
+  { value: 'customer_orders', label: 'Customer Orders' },
+  { value: 'maintenance', label: 'Maintenance' },
+  { value: 'scada_data', label: 'SCADA Data' },
+  { value: 'operation_planning_settings', label: 'Operation Planning Settings' },
+];
+
 export default function OperationPlanningSettingsPage() {
   const [form] = Form.useForm();
+  const [deleteForm] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
   const [hasSavedRecord, setHasSavedRecord] = useState(false);
@@ -92,6 +108,42 @@ export default function OperationPlanningSettingsPage() {
     }
   };
 
+  const handleDeleteSelectedTables = async () => {
+    if (!tenantId) {
+      message.error('Please select a tenant');
+      return;
+    }
+
+    const tables = deleteForm.getFieldValue('tables') || [];
+    if (!Array.isArray(tables) || tables.length === 0) {
+      message.error('Please select at least one table');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await api.post('/api/settings/operation-planning/clear-records', {
+        tenantId,
+        tables,
+      });
+      const data = await response.json();
+      if (data.success) {
+        message.success('Selected table records deleted successfully');
+        deleteForm.resetFields();
+        if (tables.includes('operation_planning_settings')) {
+          form.setFieldsValue({ baseBottleMinutes: 4, perBallSeconds: 1 });
+          setHasSavedRecord(false);
+        }
+      } else {
+        message.error(data.message || 'Failed to delete selected table records');
+      }
+    } catch {
+      message.error('Failed to delete selected table records');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (!isTenantAdmin && !isSuperAdmin) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -158,6 +210,44 @@ export default function OperationPlanningSettingsPage() {
                   </Button>
                 </Popconfirm>
               </Space>
+            </Form.Item>
+          </Form>
+        </Card>
+
+        <Card title="Delete Selected Table Records" className="mt-6">
+          <Alert
+            type="warning"
+            showIcon
+            className="mb-4"
+            message="Admin-only destructive action"
+            description="This deletes all records from the selected tables in the current tenant database. Child tables should be selected together with parent tables to avoid dependency errors."
+          />
+
+          <Form form={deleteForm} layout="vertical">
+            <Form.Item
+              name="tables"
+              label="Select Tables"
+              rules={[{ required: true, message: 'Please select at least one table' }]}
+            >
+              <Select
+                mode="multiple"
+                placeholder="Select tables whose records should be deleted"
+                options={TABLE_OPTIONS}
+              />
+            </Form.Item>
+
+            <Form.Item className="mb-0 mt-6">
+              <Popconfirm
+                title="Delete records from selected tables?"
+                description="This removes all rows from the selected tables for the current tenant."
+                onConfirm={handleDeleteSelectedTables}
+                okText="Yes, Delete Records"
+                cancelText="Cancel"
+              >
+                <Button danger icon={<DeleteOutlined />} loading={loading}>
+                  Delete Selected Records
+                </Button>
+              </Popconfirm>
             </Form.Item>
           </Form>
         </Card>
