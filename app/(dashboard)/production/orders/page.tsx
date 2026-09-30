@@ -125,6 +125,7 @@ export default function ProductionOrdersPage() {
   };
 
   const selectedSalesOrderId = Form.useWatch('salesOrderId', form);
+  const selectedProductCode = Form.useWatch('productCode', form);
 
   const getAllocatedProductionQty = (salesOrderId: string) => {
     return orders
@@ -631,6 +632,7 @@ export default function ProductionOrdersPage() {
                 value: p.productCode,
                 label: `${p.productName} (${p.productCode})`,
               }))}
+              disabled={!!selectedProductCode}
             />
           </Form.Item>
 

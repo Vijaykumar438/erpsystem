@@ -34,6 +34,7 @@ export default function SalesOrdersPage() {
   const { tenantId, isLoading: tenantLoading, session, isTenantAdmin, isSuperAdmin } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
   const canDeleteRecords = isTenantAdmin || isSuperAdmin;
+  const selectedProductCode = Form.useWatch('productCode', form);
 
   const showDeleteRestrictedNotification = () => {
     notification.warning({
@@ -559,6 +560,7 @@ export default function SalesOrdersPage() {
                 label: `${p.productName} (${p.productCode})`,
               }))}
               onChange={handleProductChange}
+              disabled={!!selectedProductCode}
             />
           </Form.Item>
 
@@ -566,7 +568,11 @@ export default function SalesOrdersPage() {
             name="productDescription"
             label="Product Description"
           >
-            <Input placeholder="Optional product description" />
+            <Input
+              placeholder="Optional product description"
+              readOnly={!!selectedProductCode}
+              className={selectedProductCode ? 'bg-gray-50' : ''}
+            />
           </Form.Item>
 
           <Space className="w-full" size="large">
