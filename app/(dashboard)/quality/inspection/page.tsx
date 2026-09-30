@@ -8,6 +8,7 @@ import {
   CheckCircleOutlined,
   WarningOutlined,
   CloseCircleOutlined,
+  DeleteOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { Quality, ProductionOrder, Product } from '@/lib/types';
@@ -26,8 +27,17 @@ export default function QualityInspectionPage() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
-  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { tenantId, isLoading: tenantLoading, session, isTenantAdmin, isSuperAdmin } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
+  const canDeleteRecords = isTenantAdmin || isSuperAdmin;
+
+  const showDeleteRestrictedNotification = () => {
+    notification.warning({
+      message: 'Delete Restricted',
+      description: 'Only Tenant Admin or Super Admin can delete records.',
+      placement: 'topRight',
+    });
+  };
 
   // Watch fields for auto-calculation
   const inspectedQty = Form.useWatch('inspectedQty', form) || 0;
@@ -308,6 +318,39 @@ export default function QualityInspectionPage() {
     }
   };
 
+  const handleDelete = (inspection: Quality) => {
+    if (!canDeleteRecords) {
+      showDeleteRestrictedNotification();
+      return;
+    }
+
+    Modal.confirm({
+      title: 'Delete Inspection',
+      content: `Are you sure you want to delete inspection ${inspection.qualityId}?`,
+      okText: 'Yes, Delete',
+      okType: 'danger',
+      onOk: async () => {
+        try {
+          if (!tenantId) {
+            message.error('Please select a tenant');
+            return;
+          }
+
+          const response = await api.delete(`/api/quality/inspections/${inspection.qualityId}?tenantId=${tenantId}`);
+          const data = await response.json();
+          if (data.success) {
+            message.success('Inspection deleted successfully');
+            fetchInspections();
+          } else {
+            message.error(data.message || 'Failed to delete inspection');
+          }
+        } catch (error) {
+          message.error('Failed to delete inspection');
+        }
+      },
+    });
+  };
+
   const getPassRateColor = (rate: number) => {
     if (rate >= 95) return 'success';
     if (rate >= 90) return 'success';
@@ -412,6 +455,20 @@ export default function QualityInspectionPage() {
         </Tag>
       ),
     },
+    {
+      title: 'Actions',
+      key: 'actions',
+      width: 100,
+      fixed: 'right',
+      render: (_, record) => (
+        <Button
+          type="text"
+          danger
+          icon={<DeleteOutlined />}
+          onClick={() => handleDelete(record)}
+        />
+      ),
+    },
   ];
 
   return (
@@ -475,7 +532,7 @@ export default function QualityInspectionPage() {
           dataSource={inspections}
           rowKey="qualityId"
           loading={loading}
-          scroll={{ x: 1200 }}
+          scroll={{ x: 1300 }}
           pagination={{
             showSizeChanger: true,
             showTotal: (total) => `Total ${total} inspections`,
