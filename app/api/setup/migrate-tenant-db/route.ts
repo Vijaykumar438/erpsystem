@@ -152,6 +152,16 @@ const CREATE_TABLE_STATEMENTS = {
       data_type VARCHAR(50)
     )
   `,
+  operation_planning_settings: `
+    CREATE TABLE IF NOT EXISTS operation_planning_settings (
+      id INT PRIMARY KEY IDENTITY(1,1),
+      base_bottle_minutes DECIMAL(10,2) NOT NULL DEFAULT 4,
+      per_ball_seconds DECIMAL(10,2) NOT NULL DEFAULT 1,
+      created_by VARCHAR(150),
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME
+    )
+  `,
   // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
   // This ensures real-time accuracy and eliminates cache invalidation complexity
 };

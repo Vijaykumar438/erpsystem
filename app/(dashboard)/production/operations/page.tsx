@@ -19,13 +19,21 @@ import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import OperationsTutorial from '@/components/tutorial/OperationsTutorial';
 import { SHIFT_OPTIONS } from '@/lib/utils/shifts';
-import { decimalMinutesToMMSS, isValidMMSS, mmssToDecimalMinutes } from '@/lib/utils/time-format';
+import { decimalMinutesToMMSS, mmssToDecimalMinutes } from '@/lib/utils/time-format';
 
 const { TextArea } = Input;
+
+const DEFAULT_BASE_BOTTLE_MINUTES = 4;
+const DEFAULT_PER_BALL_SECONDS = 1;
 
 export default function OperationsPage() {
   const [operations, setOperations] = useState<Operation[]>([]);
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
+  const [productBallCounts, setProductBallCounts] = useState<Record<string, number>>({});
+  const [planningSettings, setPlanningSettings] = useState({
+    baseBottleMinutes: DEFAULT_BASE_BOTTLE_MINUTES,
+    perBallSeconds: DEFAULT_PER_BALL_SECONDS,
+  });
   const [opCompleteDebugValue, setOpCompleteDebugValue] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -42,31 +50,51 @@ export default function OperationsPage() {
       placement: 'topRight',
     });
   };
-  const startTime = Form.useWatch('startTime', form);
-  const endTime = Form.useWatch('endTime', form);
+  const selectedProductionOrderId = Form.useWatch('productionOrderId', form);
   const plannedCycleTimeValue = Form.useWatch('plannedCycleTime', form);
   const actualCycleTimeValue = Form.useWatch('actualCycleTime', form);
 
-  const calculatePlannedCycleTime = (start?: dayjs.Dayjs | null, end?: dayjs.Dayjs | null) => {
-    if (!start || !end || !start.isValid() || !end.isValid()) {
+  const calculatePlannedCycleTime = (productionOrderId?: string | null) => {
+    if (!productionOrderId) {
       return undefined;
     }
 
-    const durationMinutes = end.diff(start, 'second') / 60;
-    if (durationMinutes < 0) {
+    const productionOrder = productionOrders.find((po) => po.productionOrderId === productionOrderId);
+    if (!productionOrder) {
       return undefined;
     }
 
-    return decimalMinutesToMMSS(durationMinutes);
+    const plannedQty = Number(productionOrder.plannedQty) || 0;
+    if (plannedQty <= 0) {
+      return undefined;
+    }
+
+    const ballsPerBottle = Number(productBallCounts[productionOrder.productCode]) || 0;
+    const totalMinutes = (plannedQty * planningSettings.baseBottleMinutes)
+      + ((plannedQty * ballsPerBottle * planningSettings.perBallSeconds) / 60);
+
+    return decimalMinutesToMMSS(totalMinutes);
   };
 
   useEffect(() => {
-    const plannedCycleTime = calculatePlannedCycleTime(startTime, endTime);
+    if (!modalOpen) {
+      return;
+    }
+
+    if (
+      editingOperation
+      && selectedProductionOrderId === editingOperation.productionOrderId
+      && form.getFieldValue('plannedCycleTime')
+    ) {
+      return;
+    }
+
+    const plannedCycleTime = calculatePlannedCycleTime(selectedProductionOrderId);
     if (plannedCycleTime !== form.getFieldValue('plannedCycleTime')) {
       form.setFieldValue('plannedCycleTime', plannedCycleTime);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startTime, endTime]);
+  }, [modalOpen, editingOperation, selectedProductionOrderId, productionOrders, productBallCounts, planningSettings]);
 
   useEffect(() => {
     const plannedMinutes = mmssToDecimalMinutes(plannedCycleTimeValue);
@@ -94,9 +122,51 @@ export default function OperationsPage() {
     if (!tenantLoading && tenantId) {
       fetchOperations();
       fetchProductionOrders();
+      fetchPlanningSettings();
+      fetchProductBallCounts();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId, tenantLoading, isTutorialMode]);
+
+  const fetchPlanningSettings = async () => {
+    if (!tenantId) return;
+    try {
+      const response = await api.get(`/api/settings/operation-planning?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        setPlanningSettings({
+          baseBottleMinutes: Number(data.data?.baseBottleMinutes ?? DEFAULT_BASE_BOTTLE_MINUTES),
+          perBallSeconds: Number(data.data?.perBallSeconds ?? DEFAULT_PER_BALL_SECONDS),
+        });
+      }
+    } catch {
+      setPlanningSettings({
+        baseBottleMinutes: DEFAULT_BASE_BOTTLE_MINUTES,
+        perBallSeconds: DEFAULT_PER_BALL_SECONDS,
+      });
+    }
+  };
+
+  const fetchProductBallCounts = async () => {
+    if (!tenantId) return;
+    try {
+      const response = await api.get(`/api/bom?tenantId=${tenantId}&includeInactive=false`);
+      const data = await response.json();
+      if (data.success) {
+        const counts = (data.data || []).reduce((acc: Record<string, number>, bom: any) => {
+          const productCode = bom.productCode;
+          const quantityPerUnit = Number(bom.quantityPerUnit) || 0;
+          if (productCode) {
+            acc[productCode] = (acc[productCode] || 0) + quantityPerUnit;
+          }
+          return acc;
+        }, {});
+        setProductBallCounts(counts);
+      }
+    } catch {
+      setProductBallCounts({});
+    }
+  };
 
   const fetchOperations = async () => {
     if (!tenantId) return;
@@ -418,7 +488,7 @@ export default function OperationsPage() {
 
   const getAvailableStatuses = (currentStatus?: string): string[] => {
     if (!currentStatus || currentStatus === 'pending') {
-      return ['in_progress', 'completed'];
+      return ['in_progress'];
     }
 
     if (currentStatus === 'completed') {
@@ -468,6 +538,7 @@ export default function OperationsPage() {
         label: 'Delete Operation',
         danger: true,
         onClick: () => handleDelete(operation),
+        disabled: operation.status === 'in_progress',
       }
     );
 
@@ -763,35 +834,18 @@ export default function OperationsPage() {
               name="startTime"
               label="Start Time"
               className="flex-1"
-              rules={[{ required: true, message: 'Start time is required' }]}
+              tooltip="Automatically set when the operation is moved to In Progress"
             >
-              <DatePicker showTime className="w-full" placeholder="Select start time" />
+              <DatePicker showTime className="w-full" placeholder="Set on In Progress" disabled />
             </Form.Item>
 
             <Form.Item
               name="endTime"
               label="End Time"
               className="flex-1"
-              dependencies={["startTime"]}
-              rules={[
-                { required: true, message: 'End time is required' },
-                ({ getFieldValue }) => ({
-                  validator(_, value) {
-                    const start = getFieldValue('startTime');
-                    if (!start || !value) {
-                      return Promise.resolve();
-                    }
-
-                    if (value.isSame(start) || value.isAfter(start)) {
-                      return Promise.resolve();
-                    }
-
-                    return Promise.reject(new Error('End time must be after start time'));
-                  },
-                }),
-              ]}
+              tooltip="Automatically set when the operation is marked Completed"
             >
-              <DatePicker showTime className="w-full" placeholder="Select end time" />
+              <DatePicker showTime className="w-full" placeholder="Set on Completed" disabled />
             </Form.Item>
           </Space>
 
@@ -800,7 +854,7 @@ export default function OperationsPage() {
               name="plannedCycleTime"
               label="Planned Cycle Time (MM:SS)"
               className="flex-1"
-              tooltip="Automatically calculated from start and end time"
+              tooltip="Automatically calculated from planned quantity, BOM balls per bottle, and global operation planning settings"
             >
               <Input 
                 className="w-full" 
@@ -813,26 +867,12 @@ export default function OperationsPage() {
               name="actualCycleTime"
               label="Actual Cycle Time (MM:SS)"
               className="flex-1"
-              tooltip="Automatically calculated when the operation is marked completed from start time to the system completion time"
-              rules={[
-                {
-                  validator: (_, value) => {
-                    if (!value) {
-                      return Promise.resolve();
-                    }
-
-                    if (isValidMMSS(value)) {
-                      return Promise.resolve();
-                    }
-
-                    return Promise.reject(new Error('Use MM:SS format, such as 01:30'));
-                  },
-                },
-              ]}
+              tooltip="Automatically calculated from In Progress timestamp to Completed timestamp"
             >
               <Input 
                 className="w-full" 
                 placeholder="MM:SS"
+                readOnly
               />
             </Form.Item>
           </Space>

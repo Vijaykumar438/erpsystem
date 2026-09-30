@@ -6,6 +6,9 @@ import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapOperationResponse } from '@/lib/utils/data-mapper';
 import { syncProductionOrderProducedQtyFromScada, syncProductionOrderQualityCountsFromScada, syncProductionOrderActualCycleTimeFromOperation, syncProductionOrderTactTimeFromOperation, upsertLiveOeeForProductionOrder } from '@/lib/utils/production-progress';
 
+const DEFAULT_BASE_BOTTLE_MINUTES = 4;
+const DEFAULT_PER_BALL_SECONDS = 1;
+
 function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
 }
@@ -69,6 +72,68 @@ function calculateCompletionMetrics(
     actualCycleTime,
     downtimeMinutes,
   };
+}
+
+async function getOperationPlanningSettings(db: any): Promise<{ baseBottleMinutes: number; perBallSeconds: number }> {
+  try {
+    const rows: any = await db.query(
+      'SELECT TOP 1 base_bottle_minutes, per_ball_seconds FROM operation_planning_settings ORDER BY id DESC'
+    );
+    const row = rows?.[0];
+    return {
+      baseBottleMinutes: row?.base_bottle_minutes != null ? Number(row.base_bottle_minutes) : DEFAULT_BASE_BOTTLE_MINUTES,
+      perBallSeconds: row?.per_ball_seconds != null ? Number(row.per_ball_seconds) : DEFAULT_PER_BALL_SECONDS,
+    };
+  } catch {
+    return {
+      baseBottleMinutes: DEFAULT_BASE_BOTTLE_MINUTES,
+      perBallSeconds: DEFAULT_PER_BALL_SECONDS,
+    };
+  }
+}
+
+async function calculateAutomaticPlannedCycleTime(
+  db: any,
+  dbType: string,
+  productionOrderId?: string | null
+) {
+  if (!productionOrderId) {
+    return null;
+  }
+
+  const productionOrders: any = await db.query(
+    'SELECT product_code, planned_qty FROM production_orders WHERE CAST(production_order_id AS NVARCHAR(50)) = ?',
+    [productionOrderId]
+  );
+
+  const productionOrder = productionOrders?.[0];
+  if (!productionOrder) {
+    return null;
+  }
+
+  const plannedQty = Number(productionOrder.planned_qty) || 0;
+  if (plannedQty <= 0) {
+    return null;
+  }
+
+  const dateFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+  const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+  const bomRows: any = await db.query(
+    `SELECT quantity_per_unit
+     FROM bom
+     WHERE product_code = ?
+       AND is_active = ${booleanValue}
+       AND (effective_date IS NULL OR effective_date <= ${dateFunction})
+       AND (expiry_date IS NULL OR expiry_date >= ${dateFunction})`,
+    [productionOrder.product_code]
+  );
+
+  const ballsPerBottle = (bomRows || []).reduce((sum: number, row: any) => sum + (Number(row.quantity_per_unit) || 0), 0);
+  const settings = await getOperationPlanningSettings(db);
+  const totalMinutes = (plannedQty * settings.baseBottleMinutes)
+    + ((plannedQty * ballsPerBottle * settings.perBallSeconds) / 60);
+
+  return Number(totalMinutes.toFixed(2));
 }
 
 async function getBlockingMaintenance(db: any) {
@@ -341,10 +406,19 @@ export async function PUT(
       ? (body.productionOrderId || null)
       : (current[0].production_order_id || null);
 
+    const autoStartTime = body.status === 'in_progress' && !current[0].start_time && body.startTime === undefined
+      ? formatSqlDateTime(new Date())
+      : undefined;
+    const resolvedPlannedCycleTime = body.plannedCycleTime !== undefined
+      ? (body.plannedCycleTime ?? null)
+      : (body.productionOrderId !== undefined
+        ? await calculateAutomaticPlannedCycleTime(db, dbType, targetProductionOrderId)
+        : undefined);
+
     const completionMetrics = body.status === 'completed'
       ? calculateCompletionMetrics(
-          body.startTime !== undefined ? body.startTime : current[0].start_time,
-          body.plannedCycleTime !== undefined ? body.plannedCycleTime : current[0].planned_cycle_time
+          body.startTime !== undefined ? body.startTime : (current[0].start_time || autoStartTime || formatSqlDateTime(new Date())),
+          resolvedPlannedCycleTime !== undefined ? resolvedPlannedCycleTime : current[0].planned_cycle_time
         )
       : null;
 
@@ -360,11 +434,14 @@ export async function PUT(
       if (body.startTime !== undefined) {
         completionUpdateFields.push('start_time = ?');
         completionUpdateValues.push(body.startTime || null);
+      } else if (!current[0].start_time) {
+        completionUpdateFields.push('start_time = ?');
+        completionUpdateValues.push(autoStartTime || formatSqlDateTime(new Date()));
       }
 
-      if (body.plannedCycleTime !== undefined) {
+      if (resolvedPlannedCycleTime !== undefined) {
         completionUpdateFields.push('planned_cycle_time = ?');
-        completionUpdateValues.push(body.plannedCycleTime ?? null);
+        completionUpdateValues.push(resolvedPlannedCycleTime ?? null);
       }
 
       if (completionMetrics.actualCycleTime !== null) {
@@ -405,14 +482,17 @@ export async function PUT(
       if (body.startTime !== undefined) {
         updateFields.push('start_time = ?');
         updateValues.push(body.startTime || null);
+      } else if (autoStartTime !== undefined) {
+        updateFields.push('start_time = ?');
+        updateValues.push(autoStartTime);
       }
       if (body.endTime !== undefined) {
         updateFields.push('end_time = ?');
         updateValues.push(body.endTime || null);
       }
-      if (body.plannedCycleTime !== undefined) {
+      if (resolvedPlannedCycleTime !== undefined) {
         updateFields.push('planned_cycle_time = ?');
-        updateValues.push(body.plannedCycleTime ?? null);
+        updateValues.push(resolvedPlannedCycleTime ?? null);
       }
       if (body.actualCycleTime !== undefined) {
         updateFields.push('actual_cycle_time = ?');

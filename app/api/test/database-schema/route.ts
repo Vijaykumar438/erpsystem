@@ -97,6 +97,9 @@ const REQUIRED_TABLES_SCHEMA = {
     'tag_name', 'production_order_id', 'station_id', 'tag_value',
     'timestamp', 'data_type'
   ],
+  operation_planning_settings: [
+    'id', 'base_bottle_minutes', 'per_ball_seconds', 'created_by', 'created_at', 'updated_at'
+  ],
   // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
   // This ensures real-time accuracy and eliminates cache invalidation complexity
 };

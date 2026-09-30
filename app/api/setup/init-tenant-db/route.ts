@@ -83,6 +83,7 @@ export async function POST(request: NextRequest) {
       'scada_data',
       'stations',
       'shifts',
+      'operation_planning_settings',
       // 'dashboard' - Removed: KPIs calculated on-the-fly, no caching table needed
     ];
 

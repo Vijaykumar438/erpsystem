@@ -156,6 +156,7 @@ export async function initTenantDatabase(config: TenantConfig) {
       generateScadaDataSchema,
       generateStationsSchema,
       generateShiftsSchema,
+      generateOperationPlanningSettingsSchema,
     } = await import('./schema-generator');
 
     // Create all tenant tables using database-specific schemas
@@ -178,8 +179,9 @@ export async function initTenantDatabase(config: TenantConfig) {
     await db.execute(generateScadaDataSchema(dbType));
     await db.execute(generateStationsSchema(dbType));
     await db.execute(generateShiftsSchema(dbType));
+    await db.execute(generateOperationPlanningSettingsSchema(dbType));
 
-    console.log(`✅ Tenant database schema initialized (${dbType.toUpperCase()}) - ALL 20 tables created`);
+    console.log(`✅ Tenant database schema initialized (${dbType.toUpperCase()}) - ALL 21 tables created`);
 
     // Seed the predefined raw materials automatically
     await seedRawMaterials(db, dbType);

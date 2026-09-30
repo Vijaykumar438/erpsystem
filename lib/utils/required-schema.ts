@@ -108,6 +108,9 @@ export const REQUIRED_TABLES_SCHEMA: Record<string, string[]> = {
   shifts: [
     'shift_id', 'shift_name', 'description', 'is_active', 'created_at'
   ],
+  operation_planning_settings: [
+    'id', 'base_bottle_minutes', 'per_ball_seconds', 'created_by', 'created_at', 'updated_at'
+  ],
   // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
   // This ensures real-time accuracy and eliminates cache invalidation complexity
 };
@@ -427,6 +430,14 @@ export const COLUMN_TYPE_MAPPINGS: Record<string, Record<string, string>> = {
     description: 'VARCHAR(255)',
     is_active: 'BOOLEAN',
     created_at: 'TIMESTAMP',
+  },
+  operation_planning_settings: {
+    id: 'INT',
+    base_bottle_minutes: 'DECIMAL(10,2)',
+    per_ball_seconds: 'DECIMAL(10,2)',
+    created_by: 'VARCHAR(150)',
+    created_at: 'TIMESTAMP',
+    updated_at: 'TIMESTAMP',
   },
   // Note: Dashboard table removed - KPIs are calculated on-the-fly from source tables
   // This ensures real-time accuracy and eliminates cache invalidation complexity

@@ -526,3 +526,19 @@ export function generateShiftsSchema(dbType: DatabaseType): string {
   `;
 }
 
+export function generateOperationPlanningSettingsSchema(dbType: DatabaseType): string {
+  return `
+    IF NOT EXISTS (SELECT * FROM sys.objects WHERE object_id = OBJECT_ID(N'[dbo].[operation_planning_settings]') AND type in (N'U'))
+    BEGIN
+    CREATE TABLE operation_planning_settings (
+      id INT IDENTITY(1,1) PRIMARY KEY,
+      base_bottle_minutes DECIMAL(10,2) NOT NULL DEFAULT 4,
+      per_ball_seconds DECIMAL(10,2) NOT NULL DEFAULT 1,
+      created_by NVARCHAR(150),
+      created_at DATETIME2 DEFAULT GETDATE(),
+      updated_at DATETIME2 NULL
+    )
+    END
+  `;
+}
+

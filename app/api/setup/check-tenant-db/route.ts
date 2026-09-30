@@ -25,6 +25,7 @@ const REQUIRED_TABLES = [
   'delivery_locations',
   'operations',
   'scada_data',
+  'operation_planning_settings',
   // 'dashboard' - Removed: KPIs calculated on-the-fly, no caching table needed
 ];
 

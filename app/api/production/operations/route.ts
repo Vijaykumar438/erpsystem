@@ -38,6 +38,9 @@ const SCADA_TAG_TO_COLUMN: Record<string, string> = {
 
 const STRING_TAGS = new Set(['S1_BTL_ID', 'S2_BTL_ID', 'S3_BTL_ID', 'S4_BTL_ID']);
 
+const DEFAULT_BASE_BOTTLE_MINUTES = 4;
+const DEFAULT_PER_BALL_SECONDS = 1;
+
 function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
 }
@@ -105,6 +108,68 @@ function calculateCompletionMetrics(
     actualCycleTime,
     downtimeMinutes,
   };
+}
+
+async function getOperationPlanningSettings(db: any): Promise<{ baseBottleMinutes: number; perBallSeconds: number }> {
+  try {
+    const rows: any = await db.query(
+      'SELECT TOP 1 base_bottle_minutes, per_ball_seconds FROM operation_planning_settings ORDER BY id DESC'
+    );
+    const row = rows?.[0];
+    return {
+      baseBottleMinutes: row?.base_bottle_minutes != null ? Number(row.base_bottle_minutes) : DEFAULT_BASE_BOTTLE_MINUTES,
+      perBallSeconds: row?.per_ball_seconds != null ? Number(row.per_ball_seconds) : DEFAULT_PER_BALL_SECONDS,
+    };
+  } catch {
+    return {
+      baseBottleMinutes: DEFAULT_BASE_BOTTLE_MINUTES,
+      perBallSeconds: DEFAULT_PER_BALL_SECONDS,
+    };
+  }
+}
+
+async function calculateAutomaticPlannedCycleTime(
+  db: any,
+  dbType: string,
+  productionOrderId?: string | null
+) {
+  if (!productionOrderId) {
+    return null;
+  }
+
+  const productionOrders: any = await db.query(
+    'SELECT product_code, planned_qty FROM production_orders WHERE production_order_id = ?',
+    [productionOrderId]
+  );
+
+  const productionOrder = productionOrders?.[0];
+  if (!productionOrder) {
+    return null;
+  }
+
+  const plannedQty = Number(productionOrder.planned_qty) || 0;
+  if (plannedQty <= 0) {
+    return null;
+  }
+
+  const dateFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+  const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+  const bomRows: any = await db.query(
+    `SELECT quantity_per_unit
+     FROM bom
+     WHERE product_code = ?
+       AND is_active = ${booleanValue}
+       AND (effective_date IS NULL OR effective_date <= ${dateFunction})
+       AND (expiry_date IS NULL OR expiry_date >= ${dateFunction})`,
+    [productionOrder.product_code]
+  );
+
+  const ballsPerBottle = (bomRows || []).reduce((sum: number, row: any) => sum + (Number(row.quantity_per_unit) || 0), 0);
+  const settings = await getOperationPlanningSettings(db);
+  const totalMinutes = (plannedQty * settings.baseBottleMinutes)
+    + ((plannedQty * ballsPerBottle * settings.perBallSeconds) / 60);
+
+  return Number(totalMinutes.toFixed(2));
 }
 
 async function getBlockingMaintenance(db: any) {
@@ -561,6 +626,7 @@ export async function POST(request: NextRequest) {
 
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
+  const dbType = detectDatabaseType(config.dbPort);
 
     if (body.status === 'in_progress') {
       const blockingMaintenance = await getBlockingMaintenance(db);
@@ -580,10 +646,13 @@ export async function POST(request: NextRequest) {
     // Convert undefined to null for SQL parameters
     const productionOrderId = body.productionOrderId !== undefined ? (body.productionOrderId || null) : null;
     const operatorName = body.operatorName !== undefined ? (body.operatorName || null) : null;
-    const startTime = body.startTime !== undefined ? (body.startTime || null) : null;
-    // Cycle times are in decimal minutes (converted from mm:ss format in frontend)
-    const plannedCycleTime = body.plannedCycleTime !== undefined ? (body.plannedCycleTime || null) : null;
     const status = body.status !== undefined ? (body.status || null) : null;
+    const startTime = body.startTime !== undefined
+      ? (body.startTime || null)
+      : ((status === 'in_progress' || status === 'completed') ? formatSqlDateTime(new Date()) : null);
+    const plannedCycleTime = body.plannedCycleTime !== undefined
+      ? (body.plannedCycleTime || null)
+      : await calculateAutomaticPlannedCycleTime(db, dbType, productionOrderId);
     const completionMetrics = status === 'completed'
       ? calculateCompletionMetrics(startTime, plannedCycleTime)
       : null;
