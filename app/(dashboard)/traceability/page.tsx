@@ -87,6 +87,10 @@ export default function TraceabilityPage() {
   const getTimelineItems = () => {
     if (!selectedBottle) return [];
 
+    const productionDate = selectedBottle.productionDate || selectedBottle.createdAt;
+    const inspectionDate = selectedBottle.lastUpdated || selectedBottle.createdAt;
+    const shipmentDate = selectedBottle.shipmentDate || selectedBottle.lastUpdated || selectedBottle.createdAt;
+
     const items = [
       {
         color: 'green',
@@ -95,13 +99,13 @@ export default function TraceabilityPage() {
           <div>
             <h4 className="font-semibold">✅ Production Start</h4>
             <p className="text-sm text-gray-600">
-              {dayjs(selectedBottle.createdAt).format('MMM DD, YYYY HH:mm A')}
+              {productionDate ? dayjs(productionDate).format('MMM DD, YYYY HH:mm A') : 'Not recorded'}
             </p>
             <p className="text-sm">
-              {selectedBottle.productionOrderId} | {selectedBottle.productionStation || 'Station 3'}
+              {selectedBottle.productionOrderId} | {selectedBottle.productionStation || 'Station not recorded'}
             </p>
             <p className="text-sm text-gray-500">
-              Operator: {selectedBottle.operatorName || 'Production Team'}
+              Operator: {selectedBottle.operatorName || 'Not recorded'}
               {selectedBottle.shiftId && ` | Shift: ${selectedBottle.shiftId}`}
             </p>
           </div>
@@ -118,9 +122,11 @@ export default function TraceabilityPage() {
             <h4 className="font-semibold">
               {selectedBottle.qualityStatus === 'passed' ? '✅' : '❌'} Quality Inspection
             </h4>
-            <p className="text-sm text-gray-600">Date: Nov 17, 2024 02:30 PM</p>
+            <p className="text-sm text-gray-600">
+              Date: {inspectionDate ? dayjs(inspectionDate).format('MMM DD, YYYY HH:mm A') : 'Not recorded'}
+            </p>
             <p className="text-sm">
-              {selectedBottle.qualityInspectionId || 'QC-XXX'} | Inspector: Quality Team
+              {selectedBottle.qualityInspectionId || 'Inspection ID not recorded'}
             </p>
             <p className="text-sm">
               Status: <Tag color={selectedBottle.qualityStatus === 'passed' ? 'green' : 'red'}>
@@ -140,14 +146,12 @@ export default function TraceabilityPage() {
           <div>
             <h4 className="font-semibold">✅ Shipped</h4>
             <p className="text-sm text-gray-600">
-              Date: {selectedBottle.shipmentDate 
-                ? dayjs(selectedBottle.shipmentDate).format('MMM DD, YYYY HH:mm')
-                : 'Nov 17, 2024 05:00 PM'}
+              Date: {shipmentDate ? dayjs(shipmentDate).format('MMM DD, YYYY HH:mm') : 'Not recorded'}
             </p>
             <p className="text-sm">
-              {selectedBottle.shippingScheduleId || 'SH-XXX'} | Vehicle: TN-01-AB-1234
+              {selectedBottle.shippingScheduleId || 'Shipping ID not recorded'}
             </p>
-            <p className="text-sm">Destination: {selectedBottle.currentLocation}</p>
+            <p className="text-sm">Destination: {selectedBottle.currentLocation || 'Not recorded'}</p>
           </div>
         ),
       });
@@ -160,8 +164,10 @@ export default function TraceabilityPage() {
         children: (
           <div>
             <h4 className="font-semibold">✅ Delivered</h4>
-            <p className="text-sm text-gray-600">Date: Nov 18, 2024 10:00 AM</p>
-            <p className="text-sm">Status: Delivered Successfully</p>
+            <p className="text-sm text-gray-600">
+              Date: {shipmentDate ? dayjs(shipmentDate).format('MMM DD, YYYY HH:mm') : 'Not recorded'}
+            </p>
+            <p className="text-sm">Status: Delivered successfully</p>
           </div>
         ),
       });
@@ -172,7 +178,7 @@ export default function TraceabilityPage() {
         children: (
           <div>
             <h4 className="font-semibold">⏳ Awaiting Shipment</h4>
-            <p className="text-sm text-gray-600">Ready for dispatch</p>
+            <p className="text-sm text-gray-600">Shipment has not been recorded yet.</p>
           </div>
         ),
       });
