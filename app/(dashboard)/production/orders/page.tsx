@@ -12,7 +12,6 @@ import {
   DeleteOutlined,
   PlayCircleOutlined,
   PauseCircleOutlined,
-  CloseCircleOutlined,
   CheckOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -468,47 +467,6 @@ export default function ProductionOrdersPage() {
         },
       });
     }
-    // Add Cancel Order option for draft, scheduled, or in_progress orders
-    if (order.status === 'draft' || order.status === 'scheduled' || order.status === 'in_progress') {
-      items.push({ type: 'divider' });
-      items.push({
-        key: 'cancel',
-        icon: <CloseCircleOutlined />,
-        label: 'Cancel Order',
-        danger: true,
-        onClick: () => {
-          Modal.confirm({
-            title: 'Cancel Production Order',
-            content: `Are you sure you want to cancel production order ${order.productionOrderId}? This action cannot be undone.`,
-            okText: 'Yes, Cancel',
-            okType: 'danger',
-            onOk: async () => {
-              try {
-                if (!tenantId) {
-                  message.error('Please select a tenant');
-                  return;
-                }
-
-                const response = await api.put(`/api/production/orders/${order.productionOrderId}?tenantId=${tenantId}`, { 
-                  status: 'cancelled',
-                  tenantId,
-                });
-                const data = await response.json();
-                if (data.success) {
-                  message.success('Production order cancelled');
-                  fetchOrders();
-                } else {
-                  message.error(data.message || 'Failed to cancel production order');
-                }
-              } catch (error) {
-                message.error('Failed to cancel production order');
-              }
-            },
-          });
-        },
-      });
-    }
-
     items.push({ type: 'divider' });
     items.push({
       key: 'delete',
