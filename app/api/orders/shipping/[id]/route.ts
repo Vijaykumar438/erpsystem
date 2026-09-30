@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse, requireRole } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
-import { detectDatabaseType } from '@/lib/db/db-types';
+import { detectDatabaseType, type DatabaseType } from '@/lib/db/db-types';
 import { mapShippingScheduleResponse } from '@/lib/utils/data-mapper';
+import { translateQuery } from '@/lib/db/query-translator';
 
 const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/i;
 
@@ -23,7 +24,7 @@ function normalizeTraceabilityIds(value: unknown): string[] {
   return [];
 }
 
-async function syncShippingBottleTraceability(db: any, dbType: string, shippingRecord: any) {
+async function syncShippingBottleTraceability(db: any, dbType: DatabaseType, shippingRecord: any) {
   const bottleIds = normalizeTraceabilityIds(shippingRecord?.bottle_ids_shipped ?? shippingRecord?.bottleIdsShipped);
   if (!bottleIds.length) {
     return;
@@ -39,10 +40,11 @@ async function syncShippingBottleTraceability(db: any, dbType: string, shippingR
 
   let productionOrderId: string | null = null;
   if (salesOrderId) {
-    const matchingProductionOrders: any = await db.query(
+    const latestProductionOrderQuery = translateQuery(
       'SELECT production_order_id, product_code FROM production_orders WHERE sales_order_id = ? ORDER BY created_at DESC LIMIT 1',
-      [salesOrderId]
+      dbType
     );
+    const matchingProductionOrders: any = await db.query(latestProductionOrderQuery, [salesOrderId]);
     if (matchingProductionOrders && matchingProductionOrders.length > 0) {
       productionOrderId = matchingProductionOrders[0].production_order_id;
     }
@@ -99,7 +101,7 @@ async function syncShippingBottleTraceability(db: any, dbType: string, shippingR
   }
 }
 
-async function syncDeliveredOrderStatuses(db: any, dbType: string, shippingId: string) {
+async function syncDeliveredOrderStatuses(db: any, dbType: DatabaseType, shippingId: string) {
   const shippingRows: any = await db.query(
     'SELECT sales_order_id, customer_order_id FROM shipping_schedules WHERE shipping_id = ?',
     [shippingId]
@@ -237,7 +239,7 @@ export async function PUT(
     }
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
-    const dbType = detectDatabaseType(config.dbPort);
+    const dbType: DatabaseType = detectDatabaseType(config.dbPort);
 
     // Get current shipment to check status change
     const current: any = await db.query(

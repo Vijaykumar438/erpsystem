@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
-import { detectDatabaseType } from '@/lib/db/db-types';
+import { detectDatabaseType, type DatabaseType } from '@/lib/db/db-types';
 import { mapShippingScheduleResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
+import { translateQuery } from '@/lib/db/query-translator';
 
 const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/i;
 
@@ -24,7 +25,7 @@ function normalizeTraceabilityIds(value: unknown): string[] {
   return [];
 }
 
-async function syncShippingBottleTraceability(db: any, dbType: string, shippingRecord: any) {
+async function syncShippingBottleTraceability(db: any, dbType: DatabaseType, shippingRecord: any) {
   const bottleIds = normalizeTraceabilityIds(shippingRecord?.bottle_ids_shipped ?? shippingRecord?.bottleIdsShipped);
   if (!bottleIds.length) {
     return;
@@ -40,10 +41,11 @@ async function syncShippingBottleTraceability(db: any, dbType: string, shippingR
 
   let productionOrderId: string | null = null;
   if (salesOrderId) {
-    const matchingProductionOrders: any = await db.query(
+    const latestProductionOrderQuery = translateQuery(
       'SELECT production_order_id, product_code FROM production_orders WHERE sales_order_id = ? ORDER BY created_at DESC LIMIT 1',
-      [salesOrderId]
+      dbType
     );
+    const matchingProductionOrders: any = await db.query(latestProductionOrderQuery, [salesOrderId]);
     if (matchingProductionOrders && matchingProductionOrders.length > 0) {
       productionOrderId = matchingProductionOrders[0].production_order_id;
     }
@@ -209,7 +211,7 @@ export async function POST(request: NextRequest) {
     }
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
-    const dbType = detectDatabaseType(config.dbPort);
+    const dbType: DatabaseType = detectDatabaseType(config.dbPort);
     const approvedValue = dbType === 'mssql' ? 1 : true;
 
     // Convert undefined to null for SQL parameters
