@@ -305,6 +305,25 @@ export async function DELETE(
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
 
+    const current: any = await db.query(
+      'SELECT status FROM shipping_schedules WHERE shipping_id = ?',
+      [params.id]
+    );
+
+    if (!current || current.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Shipment not found' },
+        { status: 404 }
+      );
+    }
+
+    if (current[0].status === 'in_transit') {
+      return NextResponse.json({
+        success: false,
+        message: 'Cannot delete a shipment while it is in transit.',
+      }, { status: 400 });
+    }
+
     await db.query(
       'DELETE FROM shipping_schedules WHERE shipping_id = ?',
       [params.id]

@@ -226,6 +226,11 @@ export default function ShippingPage() {
       return;
     }
 
+    if (shipment.status === 'in_transit' || shipment.status === 'delivered') {
+      message.warning('Cannot delete a shipment while it is in transit or delivered.');
+      return;
+    }
+
     Modal.confirm({
       title: 'Delete Shipment',
       content: `Are you sure you want to delete shipment ${shipment.shippingId}?`,
@@ -434,7 +439,7 @@ export default function ShippingPage() {
       label: 'Delete Shipment',
       danger: true,
       onClick: () => handleDelete(shipment),
-      disabled: !canDeleteRecords,
+      disabled: !canDeleteRecords || shipment.status === 'in_transit',
     });
 
     return items;
