@@ -184,7 +184,10 @@ export async function POST(request: NextRequest) {
     const rejectCount = body.rejectCount !== undefined ? (body.rejectCount || 0) : 0;
     const startDate = body.startDate !== undefined ? body.startDate : null;
     const endDate = body.endDate !== undefined ? body.endDate : null;
-    const tactTime = body.tactTime !== undefined ? (body.tactTime || null) : null;
+    const rawTactTime = body.tactTime !== undefined && body.tactTime !== null && body.tactTime !== ''
+      ? Number(body.tactTime)
+      : 0;
+    const tactTime = Number.isFinite(rawTactTime) ? rawTactTime : 0;
     const priority = body.priority !== undefined ? (body.priority || 'normal') : 'normal';
     const notes = body.notes !== undefined ? (body.notes || null) : null;
     const status = body.status !== undefined ? (body.status || 'draft') : 'draft';

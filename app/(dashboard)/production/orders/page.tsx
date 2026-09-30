@@ -245,6 +245,7 @@ export default function ProductionOrdersPage() {
       const orderData: any = {
         ...values,
         tenantId,
+        tactTime: values.tactTime ?? 0,
         startDate: values.dateRange[0].toISOString(),
         endDate: values.dateRange[1].toISOString(),
         createdBy: session?.user?.email,
