@@ -262,8 +262,14 @@ export default function OEEReportPage() {
           </Card>
         </Col>
         <Col span={12}>
-          <Card title="Downtime Analysis">
-            <ResponsiveContainer width="100%" height={300}>
+          <Card 
+            title="Downtime Analysis (Estimated / Speculative)"
+            extra={<span className="text-xs text-amber-600">Estimated split only</span>}
+          >
+            <div className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+              These percentages are a heuristic estimate of total downtime and are not actual reason-by-reason measurements.
+            </div>
+            <ResponsiveContainer width="100%" height={260}>
               <PieChart>
                 <Pie
                   data={downtimeData}

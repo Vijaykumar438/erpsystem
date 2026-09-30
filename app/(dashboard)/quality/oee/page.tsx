@@ -395,9 +395,16 @@ export default function OEEDashboardPage() {
       )}
 
       {/* Downtime Analysis */}
-      <Card title="Downtime Analysis" className="mb-6">
+      <Card 
+        title="Downtime Analysis (Estimated / Speculative)" 
+        className="mb-6"
+        extra={<span className="text-xs text-amber-600">Not measured by reason</span>}
+      >
         {downtimeData.length > 0 ? (
           <div className="space-y-3">
+            <div className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+              These values are an estimated split of total downtime and should be treated as speculative rather than actual reason-by-reason measurements.
+            </div>
             {downtimeData.map((item, index) => (
               <div key={index}>
                 <div className="flex justify-between mb-1">
