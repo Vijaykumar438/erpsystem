@@ -180,6 +180,7 @@ export default function ProductionOrdersPage() {
     setEditingOrder(null);
     form.resetFields();
     form.setFieldsValue({
+      tactTime: 10,
       priority: 'normal',
     });
     setModalOpen(true);
