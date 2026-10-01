@@ -58,53 +58,58 @@ export async function PUT(
 
     // Auto-deduct inventory when material is issued
     if (qtyDifference > 0 && (body.status === 'issued' || currentOrder.status !== 'issued')) {
-      try {
-        // Get current inventory to recalculate low_stock_flag
-        const inventoryData: any = await db.query(
-          'SELECT available_qty, reorder_level, max_stock_level FROM inventory WHERE material_code = ?',
-          [currentOrder.material_code]
+      // Get current inventory to recalculate low_stock_flag
+      const inventoryData: any = await db.query(
+        'SELECT available_qty, reorder_level, max_stock_level FROM inventory WHERE material_code = ?',
+        [currentOrder.material_code]
+      );
+
+      if (!inventoryData || inventoryData.length === 0) {
+        return NextResponse.json(
+          { success: false, message: `Inventory record not found for material ${currentOrder.material_code}. Cannot verify stock before issuing.` },
+          { status: 400 }
         );
-        
-        if (inventoryData && inventoryData.length > 0) {
-          const inv = inventoryData[0];
-          const newAvailableQty = inv.available_qty - qtyDifference;
-          const reorderLevel = inv.reorder_level || 0;
-          const maxStockLevel = inv.max_stock_level || null;
-          const lowStockFlag = newAvailableQty <= reorderLevel;
-          const shortageQty = newAvailableQty < reorderLevel ? (reorderLevel - newAvailableQty) : 0;
-          const suggestedOrderQty = maxStockLevel ? (maxStockLevel - newAvailableQty) : null;
-
-          // Handle boolean and timestamp for database type
-          const lowStockValue = dbType === 'mssql' ? (lowStockFlag ? 1 : 0) : lowStockFlag;
-          const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
-
-          await db.query(
-            `UPDATE inventory 
-             SET available_qty = ?, 
-                 low_stock_flag = ?,
-                 shortage_qty = ?,
-                 suggested_order_qty = ?,
-                 last_updated = ${timestampFunction},
-                 updated_by = ?
-             WHERE material_code = ?`,
-            [newAvailableQty, lowStockValue, shortageQty, suggestedOrderQty, user.email, currentOrder.material_code]
-          );
-        } else {
-          // Fallback: just deduct if inventory record doesn't exist
-          const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
-          await db.query(
-            `UPDATE inventory 
-             SET available_qty = available_qty - ?, 
-                 last_updated = ${timestampFunction},
-                 updated_by = ?
-             WHERE material_code = ?`,
-            [qtyDifference, user.email, currentOrder.material_code]
-          );
-        }
-      } catch (invError: any) {
-        console.error('Error deducting inventory:', invError);
-        // Continue even if inventory update fails
       }
+
+      const inv = inventoryData[0];
+      const currentAvailableQty = inv.available_qty || 0;
+
+      // Hard stop: never allow issuing more than what's actually in stock
+      if (qtyDifference > currentAvailableQty) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Insufficient stock for ${currentOrder.material_code}. Available: ${currentAvailableQty}, Requested: ${qtyDifference}.`,
+            error: 'INSUFFICIENT_STOCK',
+            availableQty: currentAvailableQty,
+            requestedQty: qtyDifference,
+          },
+          { status: 400 }
+        );
+      }
+
+      const newAvailableQty = currentAvailableQty - qtyDifference;
+      const reorderLevel = inv.reorder_level || 0;
+      const maxStockLevel = inv.max_stock_level || null;
+      const lowStockFlag = newAvailableQty <= reorderLevel;
+      const shortageQty = newAvailableQty < reorderLevel ? (reorderLevel - newAvailableQty) : 0;
+      const suggestedOrderQty = maxStockLevel ? (maxStockLevel - newAvailableQty) : null;
+
+      // Handle boolean and timestamp for database type
+      const lowStockValue = dbType === 'mssql' ? (lowStockFlag ? 1 : 0) : lowStockFlag;
+      const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+
+      await db.query(
+        `UPDATE inventory 
+         SET available_qty = ?, 
+             low_stock_flag = ?,
+             shortage_qty = ?,
+             suggested_order_qty = ?,
+             last_updated = ${timestampFunction},
+             updated_by = ?
+         WHERE material_code = ?`,
+        [newAvailableQty, lowStockValue, shortageQty, suggestedOrderQty, user.email, currentOrder.material_code]
+      );
     }
 
     // Check for shortage after update
