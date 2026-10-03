@@ -320,6 +320,7 @@ export default function ShippingPage() {
       planned: 'blue',
       in_transit: 'processing',
       delivered: 'success',
+      cancelled: 'error',
     };
     return colors[status] || 'default';
   };
@@ -363,12 +364,13 @@ export default function ShippingPage() {
   };
 
   const getAvailableStatuses = (currentStatus: string): string[] => {
-    if (currentStatus === 'delivered') {
+    if (currentStatus === 'delivered' || currentStatus === 'cancelled') {
       return [];
     }
 
     const statusTransitions: Record<string, string[]> = {
-      planned: ['in_transit'],
+      draft: ['planned', 'cancelled'],
+      planned: ['in_transit', 'cancelled'],
       in_transit: ['delivered'],
     };
 
@@ -545,6 +547,7 @@ export default function ShippingPage() {
         { text: 'Planned', value: 'planned' },
         { text: 'In Transit', value: 'in_transit' },
         { text: 'Delivered', value: 'delivered' },
+        { text: 'Cancelled', value: 'cancelled' },
       ],
       onFilter: (value, record) => record.status === value,
     },
@@ -776,6 +779,7 @@ export default function ShippingPage() {
                 <Select.Option value="planned">Planned</Select.Option>
                 <Select.Option value="in_transit">In Transit</Select.Option>
                 <Select.Option value="delivered">Delivered</Select.Option>
+                <Select.Option value="cancelled">Cancelled</Select.Option>
               </Select>
             </Form.Item>
           )}

@@ -73,7 +73,7 @@ async function syncShippingBottleTraceability(db: any, dbType: DatabaseType, shi
              current_location = ?,
              last_updated = ${timestampFunction}
          WHERE bottle_id = ?`,
-        [productCode, productionOrderId || null, shippingStatus, shippingId, shipmentDate, shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : 'scheduled', destination, bottleId]
+        [productCode, productionOrderId || null, shippingStatus, shippingId, shipmentDate, shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : shippingStatus === 'cancelled' ? 'cancelled' : 'scheduled', destination, bottleId]
       );
       continue;
     }
@@ -95,7 +95,7 @@ async function syncShippingBottleTraceability(db: any, dbType: DatabaseType, shi
         shippingStatus,
         shippingId,
         shipmentDate,
-        shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : 'scheduled',
+        shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : shippingStatus === 'cancelled' ? 'cancelled' : 'scheduled',
         destination,
       ]
     );

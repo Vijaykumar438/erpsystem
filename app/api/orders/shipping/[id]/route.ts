@@ -72,7 +72,7 @@ async function syncShippingBottleTraceability(db: any, dbType: DatabaseType, shi
              current_location = ?,
              last_updated = ${timestampFunction}
          WHERE bottle_id = ?`,
-        [productCode, productionOrderId || null, shippingStatus, shippingId, shipmentDate, shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : 'scheduled', destination, bottleId]
+        [productCode, productionOrderId || null, shippingStatus, shippingId, shipmentDate, shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : shippingStatus === 'cancelled' ? 'cancelled' : 'scheduled', destination, bottleId]
       );
       continue;
     }
@@ -94,7 +94,7 @@ async function syncShippingBottleTraceability(db: any, dbType: DatabaseType, shi
         shippingStatus,
         shippingId,
         shipmentDate,
-        shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : 'scheduled',
+        shippingStatus === 'delivered' ? 'delivered' : shippingStatus === 'in_transit' ? 'in_transit' : shippingStatus === 'cancelled' ? 'cancelled' : 'scheduled',
         destination,
       ]
     );
@@ -249,6 +249,20 @@ export async function PUT(
 
     const currentStatus = current[0]?.status;
     const newStatus = body.status;
+
+    if (newStatus === 'cancelled' && !['draft', 'planned'].includes(currentStatus)) {
+      return NextResponse.json({
+        success: false,
+        message: 'Only draft or planned shipments can be cancelled before dispatch.',
+      }, { status: 400 });
+    }
+
+    if (newStatus === 'in_transit' && currentStatus === 'cancelled') {
+      return NextResponse.json({
+        success: false,
+        message: 'Cancelled shipments cannot be moved back to in transit.',
+      }, { status: 400 });
+    }
     
     // Set dispatched_at when status changes to "in_transit"
     let dispatchedAt = body.dispatchedAt;

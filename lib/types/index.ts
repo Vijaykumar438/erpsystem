@@ -5,7 +5,7 @@ export type UserRole = 'super_admin' | 'tenant_admin' | 'operator' | 'viewer';
 export type Status = 'active' | 'inactive' | 'suspended';
 export type OrderStatus = 'draft' | 'approved' | 'in_production' | 'completed' | 'cancelled';
 export type ProductionStatus = 'draft' | 'scheduled' | 'in_progress' | 'quality_check' | 'completed' | 'cancelled';
-export type ShippingStatus = 'draft' | 'planned' | 'in_transit' | 'delivered';
+export type ShippingStatus = 'draft' | 'planned' | 'in_transit' | 'delivered' | 'cancelled';
 
 // Tenant
 export interface Tenant {
