@@ -737,11 +737,12 @@ export default function ShippingPage() {
                     ? value.map((item) => String(item).trim()).filter(Boolean)
                     : String(value).split(',').map((item) => item.trim()).filter(Boolean);
 
-                  if (ids.every((id) => /^Q([1-9]\d*)$/i.test(id))) {
+                  const normalizedIds = ids.map((id) => id.trim().toUpperCase());
+                  if (normalizedIds.every((id) => /^Q([1-9]\d*)$/.test(id))) {
                     return Promise.resolve();
                   }
 
-                  return Promise.reject(new Error('Use traceability IDs in Q1 to Qn format.'));
+                  return Promise.reject(new Error('Use traceability IDs in Q1 to Qn format with uppercase Q.'));
                 },
               },
             ]}

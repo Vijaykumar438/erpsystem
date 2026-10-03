@@ -4,7 +4,7 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { mapBottleTraceabilityResponse } from '@/lib/utils/data-mapper';
 
-const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/i;
+const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/;
 
 // Generate traceability IDs for a Production Order.
 // Format: Q1, Q2, Q3 ...

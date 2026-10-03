@@ -7,7 +7,7 @@ import { mapShippingScheduleResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { translateQuery } from '@/lib/db/query-translator';
 
-const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/i;
+const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/;
 
 function normalizeTraceabilityIds(value: unknown): string[] {
   if (!value) {
@@ -15,11 +15,11 @@ function normalizeTraceabilityIds(value: unknown): string[] {
   }
 
   if (Array.isArray(value)) {
-    return value.map((item) => String(item).trim()).filter(Boolean);
+    return value.map((item) => String(item).trim().toUpperCase()).filter(Boolean);
   }
 
   if (typeof value === 'string') {
-    return value.split(',').map((item) => item.trim()).filter(Boolean);
+    return value.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean);
   }
 
   return [];

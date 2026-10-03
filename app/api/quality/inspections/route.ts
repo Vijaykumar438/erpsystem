@@ -7,7 +7,7 @@ import { mapQualityInspectionResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { syncProductionOrderQualityCountsFromInspection, upsertLiveOeeForProductionOrder } from '@/lib/utils/production-progress';
 
-const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/i;
+const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/;
 
 function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
