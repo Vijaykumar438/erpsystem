@@ -178,6 +178,12 @@ export default function CustomerOrdersPage() {
       return;
     }
 
+    const isQuantityLocked = editingOrder && ['approved', 'in_production', 'completed'].includes(editingOrder.status);
+    if (isQuantityLocked && values.quantity !== editingOrder.quantity) {
+      message.error('Approved customer orders cannot change quantity. Please create a new order if the quantity needs to change.');
+      return;
+    }
+
     setLoading(true);
     try {
       const unitPrice = typeof values.price === 'number' ? values.price : 0;
@@ -711,11 +717,15 @@ export default function CustomerOrdersPage() {
           >
             <Select
               placeholder="Select product"
+              disabled={Boolean(editingOrder && ['approved', 'in_production', 'completed'].includes(editingOrder.status))}
               options={products.map((p) => ({
                 value: p.productCode,
                 label: `${p.productName} (${p.productCode})`,
               }))}
               onChange={(value) => {
+                if (Boolean(editingOrder && ['approved', 'in_production', 'completed'].includes(editingOrder.status))) {
+                  return;
+                }
                 const product = products.find((p) => p.productCode === value);
                 if (product && product.standardPrice) {
                   form.setFieldsValue({ price: product.standardPrice });
@@ -735,7 +745,12 @@ export default function CustomerOrdersPage() {
                 { type: 'number', min: 1, max: 100000, message: 'Quantity must be 1-100000' },
               ]}
             >
-              <InputNumber className="w-full" placeholder="Enter quantity" min={1} />
+              <InputNumber
+                className="w-full"
+                placeholder="Enter quantity"
+                min={1}
+                disabled={Boolean(editingOrder && ['approved', 'in_production', 'completed'].includes(editingOrder.status))}
+              />
             </Form.Item>
 
             <Form.Item

@@ -122,6 +122,28 @@ export async function PUT(
       );
     }
 
+    const currentStatus = String(current[0]?.status || '').toLowerCase();
+    const isOrderLocked = ['approved', 'in_production', 'completed'].includes(currentStatus);
+    const protectedFieldChanges: string[] = [];
+
+    if (isOrderLocked) {
+      if (body.productCode !== undefined && String(body.productCode) !== String(current[0]?.product_code)) {
+        protectedFieldChanges.push('product');
+      }
+      if (body.quantity !== undefined && Number(body.quantity) !== Number(current[0]?.quantity)) {
+        protectedFieldChanges.push('quantity');
+      }
+      if (body.price !== undefined && Number(body.price) !== Number(current[0]?.price)) {
+        protectedFieldChanges.push('price');
+      }
+      if (protectedFieldChanges.length > 0) {
+        return NextResponse.json({
+          success: false,
+          message: `Approved customer orders cannot change ${protectedFieldChanges.join(', ')}. Please create a new order if the quantity or product needs to change.`,
+        }, { status: 400 });
+      }
+    }
+
     // Build UPDATE query
     const updates: string[] = [];
     const values: any[] = [];
