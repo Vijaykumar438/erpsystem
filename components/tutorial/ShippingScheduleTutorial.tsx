@@ -28,7 +28,6 @@ export default function ShippingScheduleTutorial() {
         </div>
       </Card>
 
-      {/* Complete Manufacturing Workflow - PROMINENT */}
       <Card className="border-2 border-blue-300 shadow-lg">
         <div className="flex items-center justify-between mb-4">
           <Title level={3} className="!mb-0">
@@ -40,9 +39,24 @@ export default function ShippingScheduleTutorial() {
           </Tag>
         </div>
         <Paragraph>
-          Shipping Schedule is the <strong>final step</strong> in your manufacturing process - delivering finished products to customers. 
+          Shipping Schedule is the <strong>final step</strong> in your manufacturing process - delivering finished products to customers.
           This is where you schedule shipments, assign vehicles and drivers, and track delivery for complete order fulfillment.
         </Paragraph>
+
+        <Alert
+          type="info"
+          showIcon
+          className="mb-4"
+          message="Shipping and traceability rules"
+          description={
+            <ul className="list-disc pl-5 space-y-1 mt-2">
+              <li>Only one shipping record is allowed per sales order.</li>
+              <li>Each sales order uses a single traceability/shipping ID, in Q1 to Qn format.</li>
+              <li>Shipping is created only after inspection approval and production completion.</li>
+              <li>Duplicate shipping records for the same sales order are blocked.</li>
+            </ul>
+          }
+        />
 
         <div className="my-6 p-8 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border-2 border-blue-200">
           <Steps

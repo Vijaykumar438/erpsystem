@@ -30,7 +30,6 @@ export default function ProductionOrdersTutorial() {
         </div>
       </Card>
 
-      {/* Complete Manufacturing Workflow - PROMINENT */}
       <Card className="border-2 border-green-300 shadow-lg">
         <div className="flex items-center justify-between mb-4">
           <Title level={3} className="!mb-0">
@@ -42,9 +41,24 @@ export default function ProductionOrdersTutorial() {
           </Tag>
         </div>
         <Paragraph>
-          Production Orders schedule what you'll manufacture. They're created automatically when you release Sales Orders, 
+          Production Orders schedule what you'll manufacture. They're created automatically when you release Sales Orders,
           or you can create them manually. Production Orders trigger Material Orders automatically.
         </Paragraph>
+
+        <Alert
+          type="warning"
+          showIcon
+          className="mb-4"
+          message="Current operational rules"
+          description={
+            <ul className="list-disc pl-5 space-y-1 mt-2">
+              <li>Each production order is limited to 6 bottles maximum.</li>
+              <li>Materials must be issued completely before production can start.</li>
+              <li>Operations are also blocked until the linked material issue is complete.</li>
+              <li>Traceability IDs are created in Q-number format such as Q1, Q2, Q56.</li>
+            </ul>
+          }
+        />
 
         <div className="my-6 p-8 bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg border-2 border-green-200">
           <Steps

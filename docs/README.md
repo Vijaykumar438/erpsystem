@@ -65,6 +65,12 @@
 5. [Quality Inspections](./05-quality/inspections.md) → 
 6. [Shipping](./02-orders/shipping.md)
 
+### Current Operational Rules
+- Each sales order can have only one active shipping record and therefore one traceability/shipping ID.
+- A single production order cannot exceed 6 bottles.
+- Materials must be fully issued before production or operation start is allowed.
+- Traceability IDs are normalized to the Q-number format, e.g. `Q1`, `Q2`, `Q56`.
+
 ### Production Workflow
 1. [Production Orders](./03-production/production-orders.md) → 
 2. [Material Orders](./03-production/material-orders.md) → 

@@ -16,7 +16,15 @@
 
 ## Overview
 
-Shipping Schedules track product shipments from production to customer delivery, linking Sales Orders to physical shipments and Bottle IDs.
+Shipping Schedules track product shipments from production to customer delivery, linking Sales Orders to physical shipments and Bottle IDs. The operational rule is that a sales order is associated with exactly one active shipping record and therefore one traceability/shipping ID sequence.
+
+### Current Business Rules
+
+- One active shipping record per sales order.
+- One shipping ID / traceability ID is allowed for each sales order.
+- Shipping can be created only after inspection approval for the linked sales order.
+- Traceability IDs follow the Q-number schema, such as `Q1`, `Q2`, `Q56`.
+- Duplicate shipping creation for the same sales order is blocked even if the order still has remaining quantity.
 
 ### Shipping Lifecycle
 
@@ -78,6 +86,18 @@ stateDiagram-v2
 | `planned` | Shipment planned, not dispatched | None | None |
 | `in_transit` | Shipment dispatched | **Auto-set `dispatched_at` (JavaScript-generated timestamp)** | `dispatched_at` |
 | `delivered` | Shipment delivered | **Auto-set `delivered_at` (JavaScript-generated timestamp)** | `dispatched_at`, `delivered_at` |
+| `cancelled` | Shipment cancelled before dispatch | None | None |
+
+### Single Shipment Rule
+
+```mermaid
+flowchart LR
+    A[Select Sales Order] --> B{Shipping already exists for this sales order?}
+    B -->|Yes| C[Reject creation<br/>Only one active shipping record is allowed]
+    B -->|No| D[Proceed with shipping creation]
+    D --> E[Approved inspection required]
+    E --> F[Create shipping schedule and traceability link]
+```
 
 ---
 

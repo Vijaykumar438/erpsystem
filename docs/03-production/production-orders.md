@@ -18,7 +18,15 @@
 
 ## Overview
 
-Production Orders manage the manufacturing process, from scheduling to completion, with automatic material order generation and production blocking when materials are insufficient.
+Production Orders manage the manufacturing process, from scheduling to completion, with automatic material order generation and controlled production start gates. This workflow enforces the real operational rule that a production order must be planned in batches of no more than 6 bottles, and materials must be fully issued before the order can progress to production.
+
+### Current Business Rules
+
+- Maximum planned quantity per production order: 6 bottles.
+- A sales order may be split across multiple production orders only when the total quantity remains within the sales order limit and each individual production order remains at or below 6 bottles.
+- Production cannot start while any required material order is still pending or partially issued.
+- Operation start is also blocked until material issue is complete for the linked production order.
+- Once the production order is approved for shipping through quality inspection, the shipping record can be created for that sales order.
 
 ### Production Lifecycle
 
@@ -101,11 +109,22 @@ stateDiagram-v2
 | Status | Description | Can Edit | Production Blocking | Next Actions |
 |--------|-------------|----------|---------------------|--------------|
 | `draft` | Production order created | ✅ Yes | No | Schedule, Cancel |
-| `scheduled` | Production scheduled | ✅ Yes | No | Start Production, Cancel |
+| `scheduled` | Production scheduled | ✅ Yes | **Blocked if materials are not issued** | Start Production, Cancel |
 | `in_progress` | Production in progress | ✅ Yes | **Blocked if shortages** | Update production data, Complete |
 | `quality_check` | Awaiting quality inspection | ✅ Yes | No | Pass/Fail, Rework |
 | `completed` | Production completed | ❌ No | No | View only |
 | `cancelled` | Production cancelled | ❌ No | No | View only |
+
+### Production Order Quantity Limit
+
+```mermaid
+flowchart LR
+    A[Create Production Order] --> B{Planned Qty <= 6?}
+    B -->|No| C[Reject Request<br/>A single production order cannot exceed 6 bottles]
+    B -->|Yes| D[Allow Order Creation]
+    D --> E[Material orders generated from BOM]
+    E --> F[Production can start only after material issue completion]
+```
 
 ---
 
