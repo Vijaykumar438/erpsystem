@@ -131,6 +131,18 @@ async function hasApprovedInspectionForSalesOrder(db: any, salesOrderId: string,
   return Array.isArray(rows) && rows.length > 0;
 }
 
+async function hasExistingShippingForSalesOrder(db: any, salesOrderId: string) {
+  const rows: any = await db.query(
+    `SELECT shipping_id, status
+     FROM shipping_schedules
+     WHERE sales_order_id = ?
+       AND status <> 'cancelled'`,
+    [salesOrderId]
+  );
+
+  return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -219,14 +231,25 @@ export async function POST(request: NextRequest) {
     const salesOrderId = body.salesOrderId !== undefined ? body.salesOrderId : null;
     const customerOrderId = body.customerOrderId !== undefined ? (body.customerOrderId || null) : null;
     const productCode = body.productCode !== undefined ? (body.productCode || null) : null;
-    if (salesOrderId && !(await hasApprovedInspectionForSalesOrder(db, salesOrderId, approvedValue))) {
-      return NextResponse.json(
-        {
+
+    if (salesOrderId) {
+      const existingShipping = await hasExistingShippingForSalesOrder(db, salesOrderId);
+      if (existingShipping) {
+        return NextResponse.json({
           success: false,
-          message: 'Shipping can only be scheduled after inspection approval',
-        },
-        { status: 400 }
-      );
+          message: `A shipping record already exists for sales order ${salesOrderId}. Only one shipping ID / traceability ID is allowed per sales order.`,
+        }, { status: 400 });
+      }
+
+      if (!(await hasApprovedInspectionForSalesOrder(db, salesOrderId, approvedValue))) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Shipping can only be scheduled after inspection approval',
+          },
+          { status: 400 }
+        );
+      }
     }
     const productionDispatchDate = salesOrderId ? await getLatestProductionEndDate(db, salesOrderId, approvedValue) : null;
     if (salesOrderId && !productionDispatchDate) {

@@ -173,15 +173,22 @@ export default function ShippingPage() {
         .map((productionOrder) => productionOrder.salesOrderId)
     );
 
+    const usedSalesOrderIds = new Set(
+      shipments
+        .filter((shipment) => shipment.salesOrderId && shipment.status !== 'cancelled')
+        .map((shipment) => shipment.salesOrderId)
+    );
+
     const availableOrders = salesOrderCandidates.filter((salesOrder) =>
       salesOrder &&
       salesOrder.status &&
       approvedSalesOrderIds.has(salesOrder.salesOrderId) &&
-      salesOrder.status === 'in_production'
+      salesOrder.status === 'in_production' &&
+      !usedSalesOrderIds.has(salesOrder.salesOrderId)
     );
 
     setSalesOrders(availableOrders);
-  }, [salesOrderCandidates, productionOrders, qualityInspections]);
+  }, [salesOrderCandidates, productionOrders, qualityInspections, shipments]);
 
   useEffect(() => {
     if (!modalOpen || editingShipment) return;
