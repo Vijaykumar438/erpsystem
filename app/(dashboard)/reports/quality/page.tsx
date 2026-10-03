@@ -72,14 +72,18 @@ export default function QualityReportPage() {
     ? (inspections.reduce((sum, i) => sum + i.passRate, 0) / totalInspections).toFixed(1)
     : 0;
 
-  // Defect distribution - calculate from actual data
+  const selectedInspections = inspections.filter(
+    (insp) => selectedQCPoints.length === 0 || selectedQCPoints.includes(insp.qualityId)
+  );
+
+  // Defect distribution - calculate from the currently selected QC points
   const totalDefects = {
-    visual: inspections.reduce((sum, i) => sum + i.visualDefects, 0),
-    dimension: inspections.reduce((sum, i) => sum + i.dimensionIssues, 0),
-    weight: inspections.reduce((sum, i) => sum + i.weightDeviation, 0),
-    cap: inspections.reduce((sum, i) => sum + i.capDefects, 0),
-    label: inspections.reduce((sum, i) => sum + i.labelIssues, 0),
-    other: inspections.reduce((sum, i) => sum + i.otherDefects, 0),
+    visual: selectedInspections.reduce((sum, i) => sum + i.visualDefects, 0),
+    dimension: selectedInspections.reduce((sum, i) => sum + i.dimensionIssues, 0),
+    weight: selectedInspections.reduce((sum, i) => sum + i.weightDeviation, 0),
+    cap: selectedInspections.reduce((sum, i) => sum + i.capDefects, 0),
+    label: selectedInspections.reduce((sum, i) => sum + i.labelIssues, 0),
+    other: selectedInspections.reduce((sum, i) => sum + i.otherDefects, 0),
   };
 
   // Calculate total defects for percentage calculation
