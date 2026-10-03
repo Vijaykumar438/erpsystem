@@ -739,6 +739,7 @@ export default function QualityInspectionPage() {
           <Form.Item
             name="approvedForShipping"
             valuePropName="checked"
+            extra="Only mark this after all production operations for the order are completed."
           >
             <Checkbox>Approved for Shipping</Checkbox>
           </Form.Item>

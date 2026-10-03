@@ -208,6 +208,20 @@ export async function POST(request: NextRequest) {
     const status = body.status !== undefined ? (body.status || 'completed') : 'completed';
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
 
+    if (approvedForShipping && productionOrderId) {
+      const operationRows: any = await db.query(
+        'SELECT status FROM operations WHERE CAST(production_order_id AS NVARCHAR(50)) = ?',
+        [productionOrderId]
+      );
+
+      if (!operationRows || operationRows.length === 0 || !operationRows.every((row: any) => String(row.status || '').toLowerCase() === 'completed')) {
+        return NextResponse.json({
+          success: false,
+          message: 'Approved for shipping can only be marked after all production operations for this order are completed.',
+        }, { status: 400 });
+      }
+    }
+
     // Handle boolean for database type
     const approvedValue = dbType === 'mssql' ? (approvedForShipping ? 1 : 0) : approvedForShipping;
     const ballColorMatchValue = dbType === 'mssql' && ballColorMatch !== null 
