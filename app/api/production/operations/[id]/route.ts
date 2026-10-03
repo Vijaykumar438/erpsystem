@@ -136,6 +136,36 @@ async function calculateAutomaticPlannedCycleTime(
   return Number(totalMinutes.toFixed(2));
 }
 
+async function getProductionOrderMaterialIssueStatus(db: any, productionOrderId?: string | null) {
+  if (!productionOrderId) {
+    return { hasPendingMaterials: false, materialList: [] };
+  }
+
+  const materialOrders: any = await db.query(
+    `SELECT material_order_id, material_code, quantity_required, quantity_issued, status
+     FROM material_orders
+     WHERE production_order_id = ?`,
+    [productionOrderId]
+  );
+
+  const materialList = (materialOrders || []).filter((mo: any) => {
+    const quantityRequired = Number(mo.quantity_required || 0);
+    const quantityIssued = Number(mo.quantity_issued || 0);
+    return String(mo.status || '').toLowerCase() !== 'issued' || quantityIssued < quantityRequired;
+  });
+
+  return {
+    hasPendingMaterials: materialList.length > 0,
+    materialList: materialList.map((mo: any) => ({
+      materialOrderId: mo.material_order_id,
+      materialCode: mo.material_code,
+      quantityRequired: Number(mo.quantity_required || 0),
+      quantityIssued: Number(mo.quantity_issued || 0),
+      shortageQty: Math.max(Number(mo.quantity_required || 0) - Number(mo.quantity_issued || 0), 0),
+    })),
+  };
+}
+
 async function getBlockingMaintenance(db: any) {
   const maintenances: any = await db.query(
     `SELECT maintenance_id, equipment_name, status,
@@ -380,6 +410,11 @@ export async function PUT(
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
 
+    const current: any = await db.query(
+      'SELECT production_order_id, start_time, end_time, planned_cycle_time, status FROM operations WHERE CAST(operation_id AS NVARCHAR(50)) = ?',
+      [params.id]
+    );
+
     if (body.status === 'in_progress') {
       const blockingMaintenance = await getBlockingMaintenance(db);
       if (blockingMaintenance) {
@@ -388,12 +423,21 @@ export async function PUT(
           message: `Cannot set operation to in_progress during maintenance window ${blockingMaintenance.maintenance_id}${blockingMaintenance.equipment_name ? ` (${blockingMaintenance.equipment_name})` : ''}.`,
         }, { status: 400 });
       }
-    }
 
-    const current: any = await db.query(
-      'SELECT production_order_id, start_time, end_time, planned_cycle_time, status FROM operations WHERE CAST(operation_id AS NVARCHAR(50)) = ?',
-      [params.id]
-    );
+      const targetProductionOrderId = body.productionOrderId !== undefined
+        ? (body.productionOrderId || current[0].production_order_id || null)
+        : (current[0].production_order_id || null);
+
+      const materialIssueStatus = await getProductionOrderMaterialIssueStatus(db, targetProductionOrderId);
+      if (materialIssueStatus.hasPendingMaterials) {
+        return NextResponse.json({
+          success: false,
+          message: `Materials must be issued before starting operations for production order ${targetProductionOrderId}.`,
+          error: 'MATERIALS_NOT_ISSUED',
+          shortMaterials: materialIssueStatus.materialList,
+        }, { status: 400 });
+      }
+    }
 
     if (!current || current.length === 0) {
       return NextResponse.json(

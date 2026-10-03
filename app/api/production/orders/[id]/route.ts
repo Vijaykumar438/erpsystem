@@ -131,21 +131,51 @@ export async function PUT(
     const currentStatus = current[0]?.status;
     const newStatus = body.status;
 
-    // Production Blocking Logic: Check for material shortages before starting production
+    // Production Blocking Logic: materials must be issued before starting production
     if (newStatus === 'in_progress' && currentStatus !== 'in_progress') {
-      const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
       const materialOrders: any = await db.query(
+        `SELECT material_order_id, material_code, quantity_required, quantity_issued, status, shortage_flag
+         FROM material_orders
+         WHERE production_order_id = ?`,
+        [params.id]
+      );
+
+      const missingMaterialIssues = (materialOrders || []).filter((mo: any) => {
+        const quantityRequired = Number(mo.quantity_required || 0);
+        const quantityIssued = Number(mo.quantity_issued || 0);
+        return mo.status !== 'issued' || quantityIssued < quantityRequired;
+      });
+
+      if (missingMaterialIssues.length > 0) {
+        const shortMaterials = missingMaterialIssues.map((mo: any) => ({
+          materialCode: mo.material_code,
+          materialOrderId: mo.material_order_id,
+          quantityRequired: Number(mo.quantity_required || 0),
+          quantityIssued: Number(mo.quantity_issued || 0),
+          shortageQty: Math.max(Number(mo.quantity_required || 0) - Number(mo.quantity_issued || 0), 0),
+        }));
+
+        return NextResponse.json({
+          success: false,
+          message: 'Materials must be issued before production can start.',
+          error: 'PRODUCTION_BLOCKED',
+          shortMaterials,
+        }, { status: 400 });
+      }
+
+      const booleanValue = dbType === 'mssql' ? '1' : 'TRUE';
+      const shortageMaterialOrders: any = await db.query(
         `SELECT material_order_id, material_code, shortage_flag, quantity_required, quantity_issued
          FROM material_orders 
          WHERE production_order_id = ? AND shortage_flag = ${booleanValue}`,
         [params.id]
       );
 
-      if (materialOrders && materialOrders.length > 0) {
-        const shortMaterials = materialOrders.map((mo: any) => ({
+      if (shortageMaterialOrders && shortageMaterialOrders.length > 0) {
+        const shortMaterials = shortageMaterialOrders.map((mo: any) => ({
           materialCode: mo.material_code,
           materialOrderId: mo.material_order_id,
-          shortageQty: mo.quantity_required - (mo.quantity_issued || 0),
+          shortageQty: Math.max(Number(mo.quantity_required || 0) - Number(mo.quantity_issued || 0), 0),
         }));
 
         return NextResponse.json({

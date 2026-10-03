@@ -205,6 +205,34 @@ export default function OperationsPage() {
     }
   };
 
+  const checkMaterialIssueForProductionOrder = async (productionOrderId: string): Promise<boolean> => {
+    if (!productionOrderId || !tenantId) return false;
+
+    try {
+      const response = await api.get(`/api/production/material-orders?tenantId=${tenantId}`);
+      const data = await response.json();
+      const materialOrders = data.success ? (data.data || []) : [];
+      const pendingMaterials = materialOrders.filter((mo: any) => mo.productionOrderId === productionOrderId && (
+        String(mo.status || '').toLowerCase() !== 'issued'
+        || Number(mo.quantityIssued || 0) < Number(mo.quantityRequired || 0)
+      ));
+
+      if (pendingMaterials.length > 0) {
+        notification.warning({
+          message: 'Issue materials first',
+          description: `Production order ${productionOrderId} still has ${pendingMaterials.length} material item(s) pending issue. Please issue materials before starting operations.`,
+          placement: 'topRight',
+          duration: 6,
+        });
+        return true;
+      }
+    } catch {
+      // Ignore this check and let backend validation handle it.
+    }
+
+    return false;
+  };
+
   const handleAdd = () => {
     setEditingOperation(null);
     form.resetFields();
@@ -268,6 +296,14 @@ export default function OperationsPage() {
     if (!tenantId) {
       message.error('Please select a tenant');
       return;
+    }
+
+    if (values.status === 'in_progress' && values.productionOrderId) {
+      const hasPendingMaterials = await checkMaterialIssueForProductionOrder(values.productionOrderId);
+      if (hasPendingMaterials) {
+        message.error('Materials must be issued before starting operations for this production order.');
+        return;
+      }
     }
 
     setLoading(true);
@@ -824,6 +860,11 @@ export default function OperationsPage() {
                 label: `${po.productionOrderId} - ${po.productCode}`,
               }))}
               allowClear
+              onChange={(value) => {
+                if (value) {
+                  void checkMaterialIssueForProductionOrder(value);
+                }
+              }}
             />
           </Form.Item>
 

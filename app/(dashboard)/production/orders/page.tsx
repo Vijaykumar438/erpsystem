@@ -357,7 +357,28 @@ export default function ProductionOrdersPage() {
             message.success(`Production order status updated to ${newStatus.replace('_', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}`);
             fetchOrders();
           } else {
-            message.error(data.message || 'Failed to update production order status');
+            const materialList = Array.isArray(data.shortMaterials) && data.shortMaterials.length > 0
+              ? data.shortMaterials.map((item: any, index: number) => (
+                  <div key={index} style={{ marginBottom: '8px', padding: '4px 0', borderBottom: index < data.shortMaterials.length - 1 ? '1px solid #f0f0f0' : 'none' }}>
+                    <div style={{ fontWeight: 500, color: '#262626' }}>{item.materialCode}</div>
+                    <div style={{ fontSize: '12px', color: '#8c8c8c' }}>Order: {item.materialOrderId}</div>
+                    <div style={{ fontSize: '12px', color: '#ff4d4f' }}>Pending: {item.shortageQty.toLocaleString()} units</div>
+                  </div>
+                ))
+              : null;
+
+            notification.error({
+              message: 'Production blocked',
+              description: (
+                <div>
+                  <div style={{ marginBottom: '8px', color: '#262626' }}>{data.message || 'Failed to update production order status'}</div>
+                  {materialList && <div style={{ maxHeight: '220px', overflowY: 'auto' }}>{materialList}</div>}
+                </div>
+              ),
+              placement: 'topRight',
+              duration: 0,
+              style: { width: 500 },
+            });
           }
         } catch (error) {
           message.error('Failed to update production order status');
