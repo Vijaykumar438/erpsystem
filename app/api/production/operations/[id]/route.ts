@@ -391,7 +391,7 @@ export async function PUT(
     }
 
     const current: any = await db.query(
-      'SELECT production_order_id, start_time, end_time, planned_cycle_time FROM operations WHERE CAST(operation_id AS NVARCHAR(50)) = ?',
+      'SELECT production_order_id, start_time, end_time, planned_cycle_time, status FROM operations WHERE CAST(operation_id AS NVARCHAR(50)) = ?',
       [params.id]
     );
 
@@ -400,6 +400,15 @@ export async function PUT(
         { success: false, message: 'Operation not found' },
         { status: 404 }
       );
+    }
+
+    const currentStatus = String(current[0].status || '').toLowerCase();
+    const requestedStatus = body.status !== undefined ? String(body.status || '').toLowerCase() : null;
+    if (requestedStatus === 'cancelled' && !['scheduled', 'pending'].includes(currentStatus)) {
+      return NextResponse.json({
+        success: false,
+        message: 'Only scheduled or pending operations can be cancelled before they start.',
+      }, { status: 400 });
     }
 
     const targetProductionOrderId = body.productionOrderId !== undefined

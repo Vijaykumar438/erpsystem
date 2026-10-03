@@ -492,6 +492,10 @@ export default function OperationsPage() {
       return ['in_progress'];
     }
 
+    if (currentStatus === 'scheduled') {
+      return ['in_progress', 'cancelled'];
+    }
+
     if (currentStatus === 'completed') {
       return [];
     }
