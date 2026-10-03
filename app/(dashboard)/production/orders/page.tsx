@@ -133,6 +133,8 @@ export default function ProductionOrdersPage() {
       .reduce((sum, order) => sum + (order.plannedQty || 0), 0);
   };
 
+  const MAX_BOTTLES_PER_PRODUCTION_ORDER = 6;
+
   const getRemainingSalesOrderQty = (salesOrderId?: string) => {
     if (!salesOrderId) return 0;
 
@@ -666,15 +668,30 @@ export default function ProductionOrdersPage() {
               rules={[
                 { required: true, message: 'Planned quantity is required' },
                 { type: 'number', min: 1, message: 'Quantity must be at least 1' },
+                {
+                  validator: (_, value) => {
+                    if (value === undefined || value === null || value === '') {
+                      return Promise.resolve();
+                    }
+                    const maxAllowed = Math.min(
+                      MAX_BOTTLES_PER_PRODUCTION_ORDER,
+                      selectedSalesOrderId ? getRemainingSalesOrderQty(selectedSalesOrderId) : MAX_BOTTLES_PER_PRODUCTION_ORDER
+                    );
+                    if (Number(value) > maxAllowed) {
+                      return Promise.reject(new Error(`A single production order cannot exceed ${maxAllowed} bottles.`));
+                    }
+                    return Promise.resolve();
+                  },
+                },
               ]}
               className="flex-1"
-              extra={selectedSalesOrderId ? `Maximum allowed for this sales order: ${getRemainingSalesOrderQty(selectedSalesOrderId).toLocaleString()} units` : 'Select a sales order to auto-fill the quantity.'}
+              extra={selectedSalesOrderId ? `Maximum allowed for this sales order: ${Math.min(MAX_BOTTLES_PER_PRODUCTION_ORDER, getRemainingSalesOrderQty(selectedSalesOrderId)).toLocaleString()} bottles` : `Maximum per production order: ${MAX_BOTTLES_PER_PRODUCTION_ORDER} bottles.`}
             >
               <InputNumber
                 className="w-full"
                 placeholder="Enter quantity"
                 min={1}
-                max={selectedSalesOrderId ? getRemainingSalesOrderQty(selectedSalesOrderId) : undefined}
+                max={selectedSalesOrderId ? Math.min(MAX_BOTTLES_PER_PRODUCTION_ORDER, getRemainingSalesOrderQty(selectedSalesOrderId)) : MAX_BOTTLES_PER_PRODUCTION_ORDER}
                 disabled={!selectedSalesOrderId || !!editingOrder}
               />
             </Form.Item>

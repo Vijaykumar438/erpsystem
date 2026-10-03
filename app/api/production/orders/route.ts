@@ -15,6 +15,8 @@ async function getSalesOrderDetails(db: any, salesOrderId: string) {
   return salesOrders && salesOrders.length > 0 ? salesOrders[0] : null;
 }
 
+const MAX_BOTTLES_PER_PRODUCTION_ORDER = 6;
+
 async function getAllocatedProductionQty(db: any, salesOrderId: string) {
   const productionOrders: any = await db.query(
     "SELECT COALESCE(SUM(planned_qty), 0) AS allocated_qty FROM production_orders WHERE sales_order_id = ? AND status <> 'cancelled'",
@@ -167,6 +169,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         success: false,
         message: `Planned Quantity cannot exceed the remaining quantity for this sales order (${remainingQty}).`,
+      }, { status: 400 });
+    }
+
+    if (requestedPlannedQty > MAX_BOTTLES_PER_PRODUCTION_ORDER) {
+      return NextResponse.json({
+        success: false,
+        message: `A single production order cannot exceed ${MAX_BOTTLES_PER_PRODUCTION_ORDER} bottles.`,
       }, { status: 400 });
     }
 
