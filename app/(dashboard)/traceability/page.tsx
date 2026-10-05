@@ -390,51 +390,6 @@ export default function TraceabilityPage() {
             </div>
           </div>
 
-          <Descriptions bordered column={2} className="mb-6">
-            <Descriptions.Item label="Production Order">
-              {selectedBottle.productionOrderId}
-            </Descriptions.Item>
-            <Descriptions.Item label="Product Code">
-              {selectedBottle.productCode}
-            </Descriptions.Item>
-            <Descriptions.Item label="Production Date">
-              {selectedBottle.productionDate 
-                ? dayjs(selectedBottle.productionDate).format('MMM DD, YYYY')
-                : dayjs(selectedBottle.createdAt).format('MMM DD, YYYY HH:mm')}
-            </Descriptions.Item>
-            <Descriptions.Item label="Production Station">
-              {selectedBottle.productionStation || 'Station 3'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Shift ID">
-              {selectedBottle.shiftId ? <Tag>{selectedBottle.shiftId}</Tag> : '-'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Operator Name">
-              {selectedBottle.operatorName || '-'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Quality Status">
-              <Tag color={selectedBottle.qualityStatus === 'passed' ? 'green' : selectedBottle.qualityStatus === 'failed' ? 'red' : 'default'}>
-                {getQualityStatusIcon(selectedBottle.qualityStatus)}
-                {' '}{selectedBottle.qualityStatus.toUpperCase()}
-              </Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="Shipping Status">
-              <Tag color={selectedBottle.shippingStatus === 'delivered' ? 'green' : selectedBottle.shippingStatus === 'shipped' ? 'blue' : 'default'}>
-                {getShippingStatusIcon(selectedBottle.shippingStatus)}
-                {' '}{selectedBottle.shippingStatus.toUpperCase()}
-              </Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="Shipment Date">
-              {selectedBottle.shipmentDate 
-                ? dayjs(selectedBottle.shipmentDate).format('MMM DD, YYYY')
-                : '-'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Traceability Status">
-              {selectedBottle.traceabilityStatus ? (
-                <Tag color="blue">{selectedBottle.traceabilityStatus.toUpperCase()}</Tag>
-              ) : '-'}
-            </Descriptions.Item>
-          </Descriptions>
-
           {selectedBottle.materialsUsed && (
             <Card title="Materials Used" className="mb-6">
               <div className="space-y-2">
