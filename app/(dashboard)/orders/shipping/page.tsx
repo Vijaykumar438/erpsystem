@@ -21,6 +21,28 @@ import ShippingScheduleTutorial from '@/components/tutorial/ShippingScheduleTuto
 
 const { TextArea } = Input;
 
+const normalizeTraceabilityIds = (value: unknown): string[] => {
+  if (!value) {
+    return [];
+  }
+
+  if (Array.isArray(value)) {
+    return value
+      .flatMap((item) => (Array.isArray(item) ? item : [item]))
+      .map((item) => String(item).trim().toUpperCase())
+      .filter(Boolean);
+  }
+
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((item) => item.trim().toUpperCase())
+      .filter(Boolean);
+  }
+
+  return [String(value).trim().toUpperCase()].filter(Boolean);
+};
+
 export default function ShippingPage() {
   const [shipments, setShipments] = useState<ShippingSchedule[]>([]);
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([]);
@@ -274,14 +296,19 @@ export default function ShippingPage() {
     setLoading(true);
     try {
 
+      const normalizedBottleIds = normalizeTraceabilityIds(values.bottleIdsShipped);
+      if (normalizedBottleIds.length === 0) {
+        message.error('Traceability ID is required.');
+        setLoading(false);
+        return;
+      }
+
       const shipmentData = {
         ...values,
         tenantId,
         dispatchDate: values.dispatchDate.toISOString(),
         expectedDeliveryDate: values.expectedDeliveryDate ? values.expectedDeliveryDate.toISOString() : null,
-        bottleIdsShipped: Array.isArray(values.bottleIdsShipped) && values.bottleIdsShipped.length > 0
-          ? values.bottleIdsShipped.filter((id: any) => id && typeof id === 'string' && id.trim().length > 0).join(',') 
-          : (values.bottleIdsShipped && typeof values.bottleIdsShipped === 'string' && values.bottleIdsShipped.trim().length > 0 ? values.bottleIdsShipped.trim() : null),
+        bottleIdsShipped: normalizedBottleIds.join(','),
         createdBy: session?.user?.email,
       };
 
@@ -737,23 +764,19 @@ export default function ShippingPage() {
             label="Shipped IDs"
             tooltip="Enter traceability IDs (comma-separated) or select from traceability"
             rules={[
-              { required: true, message: 'Traceability ID is required' },
               {
                 validator: (_, value) => {
                   if (!value || (Array.isArray(value) && value.length === 0)) {
                     return Promise.reject(new Error('Traceability ID is required.'));
                   }
 
-                  const ids = Array.isArray(value)
-                    ? value.map((item) => String(item).trim()).filter(Boolean)
-                    : String(value).split(',').map((item) => item.trim()).filter(Boolean);
+                  const ids = normalizeTraceabilityIds(value);
 
                   if (ids.length === 0) {
                     return Promise.reject(new Error('Traceability ID is required.'));
                   }
 
-                  const normalizedIds = ids.map((id) => id.trim().toUpperCase());
-                  if (normalizedIds.every((id) => /^Q([1-9]\d*)$/.test(id))) {
+                  if (ids.every((id) => /^Q([1-9]\d*)$/.test(id))) {
                     return Promise.resolve();
                   }
 

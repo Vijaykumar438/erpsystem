@@ -15,14 +15,20 @@ function normalizeTraceabilityIds(value: unknown): string[] {
   }
 
   if (Array.isArray(value)) {
-    return value.map((item) => String(item).trim().toUpperCase()).filter(Boolean);
+    return value
+      .flatMap((item) => (Array.isArray(item) ? item : [item]))
+      .map((item) => String(item).trim().toUpperCase())
+      .filter(Boolean);
   }
 
   if (typeof value === 'string') {
-    return value.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean);
+    return value
+      .split(',')
+      .map((item) => item.trim().toUpperCase())
+      .filter(Boolean);
   }
 
-  return [];
+  return [String(value).trim().toUpperCase()].filter(Boolean);
 }
 
 async function syncShippingBottleTraceability(db: any, dbType: DatabaseType, shippingRecord: any) {
