@@ -528,19 +528,9 @@ export default function OperationsPage() {
       return ['in_progress'];
     }
 
-    if (currentStatus === 'scheduled') {
-      return ['in_progress', 'cancelled'];
-    }
-
-    if (currentStatus === 'completed') {
-      return [];
-    }
-
-    const statusTransitions: Record<string, string[]> = {
-      in_progress: ['completed'],
-    };
-
-    return statusTransitions[currentStatus] || [];
+    // Only allow live operational transitions in the UI.
+    // Completed and cancelled are not selectable actions here.
+    return [];
   };
 
   const getActionMenuItems = (operation: Operation): MenuProps['items'] => {
@@ -668,7 +658,6 @@ export default function OperationsPage() {
       filters: [
         { text: 'Pending', value: 'pending' },
         { text: 'In Progress', value: 'in_progress' },
-        { text: 'Completed', value: 'completed' },
       ],
       onFilter: (value, record) => record.status === value,
     },
@@ -942,7 +931,6 @@ export default function OperationsPage() {
               <Select>
                 <Select.Option value="pending">Pending</Select.Option>
                 <Select.Option value="in_progress">In Progress</Select.Option>
-                <Select.Option value="completed">Completed</Select.Option>
               </Select>
             </Form.Item>
           </Space>
