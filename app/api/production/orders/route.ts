@@ -39,6 +39,34 @@ async function getFailedProductionQty(db: any, salesOrderId: string) {
     : 0;
 }
 
+const PRODUCTION_ORDER_ID_PATTERN = /^PO-(\d+)$/;
+const DUPLICATE_KEY_ERROR_PATTERN = /duplicate key|primary key constraint/i;
+
+async function getNextProductionOrderId(db: any) {
+  const existingOrders: any = await db.query(
+    "SELECT production_order_id FROM production_orders WHERE production_order_id LIKE 'PO-%'"
+  );
+
+  const maxSequence = Array.isArray(existingOrders)
+    ? existingOrders.reduce((max: number, row: any) => {
+        const match = PRODUCTION_ORDER_ID_PATTERN.exec(String(row?.production_order_id || '').trim());
+        if (!match) {
+          return max;
+        }
+
+        const sequence = Number(match[1]);
+        return Number.isFinite(sequence) ? Math.max(max, sequence) : max;
+      }, 0)
+    : 0;
+
+  return `PO-${String(maxSequence + 1).padStart(3, '0')}`;
+}
+
+function isDuplicateKeyError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error || '');
+  return DUPLICATE_KEY_ERROR_PATTERN.test(message);
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -191,10 +219,10 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Generate production order ID if not provided
-    const existing: any = await db.query('SELECT COUNT(*) as count FROM production_orders');
-    const count = existing[0]?.count || 0;
-    const productionOrderId = body.productionOrderId || `PO-${String(count + 1).padStart(3, '0')}`;
+    const requestedProductionOrderId = typeof body.productionOrderId === 'string' && body.productionOrderId.trim().length > 0
+      ? body.productionOrderId.trim()
+      : null;
+    let productionOrderId = requestedProductionOrderId || await getNextProductionOrderId(db);
 
     // Convert undefined to null for SQL parameters
     const salesOrderId = body.salesOrderId !== undefined ? body.salesOrderId : null;
@@ -216,31 +244,68 @@ export async function POST(request: NextRequest) {
     const operatorName = body.operatorName !== undefined ? (body.operatorName || null) : null;
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
 
-    await db.query(
-      `INSERT INTO production_orders (
-        production_order_id, sales_order_id, product_code, planned_qty, produced_qty,
-        good_count, reject_count, start_date, end_date, tact_time,
-        priority, notes, status, shift_id, operator_name, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        productionOrderId,
-        salesOrderId,
-        productCode,
-        plannedQty,
-        producedQty,
-        goodCount,
-        rejectCount,
-        startDate,
-        endDate,
-        tactTime,
-        priority,
-        notes,
-        status,
-        shiftId,
-        operatorName,
-        createdBy,
-      ]
-    );
+    const insertValues = [
+      salesOrderId,
+      productCode,
+      plannedQty,
+      producedQty,
+      goodCount,
+      rejectCount,
+      startDate,
+      endDate,
+      tactTime,
+      priority,
+      notes,
+      status,
+      shiftId,
+      operatorName,
+      createdBy,
+    ];
+
+    const maxInsertAttempts = requestedProductionOrderId ? 1 : 5;
+    let inserted = false;
+
+    for (let attempt = 0; attempt < maxInsertAttempts; attempt += 1) {
+      try {
+        await db.query(
+          `INSERT INTO production_orders (
+            production_order_id, sales_order_id, product_code, planned_qty, produced_qty,
+            good_count, reject_count, start_date, end_date, tact_time,
+            priority, notes, status, shift_id, operator_name, created_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [productionOrderId, ...insertValues]
+        );
+        inserted = true;
+        break;
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) {
+          throw error;
+        }
+
+        if (requestedProductionOrderId) {
+          return NextResponse.json({
+            success: false,
+            message: `Production Order ID ${requestedProductionOrderId} already exists.`,
+          }, { status: 409 });
+        }
+
+        if (attempt === maxInsertAttempts - 1) {
+          return NextResponse.json({
+            success: false,
+            message: 'Failed to generate a unique Production Order ID. Please try again.',
+          }, { status: 409 });
+        }
+
+        productionOrderId = await getNextProductionOrderId(db);
+      }
+    }
+
+    if (!inserted) {
+      return NextResponse.json({
+        success: false,
+        message: 'Failed to create production order.',
+      }, { status: 500 });
+    }
 
     const newOrder: any = await db.query(
       'SELECT * FROM production_orders WHERE production_order_id = ?',
