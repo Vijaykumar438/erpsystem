@@ -6,6 +6,34 @@ import { mapCustomerOrderResponse } from '@/lib/utils/data-mapper';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
 
+const CUSTOMER_ORDER_ID_PATTERN = /^CO-(\d+)$/;
+const DUPLICATE_KEY_ERROR_PATTERN = /duplicate key|primary key constraint/i;
+
+async function getNextCustomerOrderId(db: any) {
+  const existingOrders: any = await db.query(
+    "SELECT customer_order_id FROM customer_orders WHERE customer_order_id LIKE 'CO-%'"
+  );
+
+  const maxSequence = Array.isArray(existingOrders)
+    ? existingOrders.reduce((max: number, row: any) => {
+        const match = CUSTOMER_ORDER_ID_PATTERN.exec(String(row?.customer_order_id || '').trim());
+        if (!match) {
+          return max;
+        }
+
+        const sequence = Number(match[1]);
+        return Number.isFinite(sequence) ? Math.max(max, sequence) : max;
+      }, 0)
+    : 0;
+
+  return `CO-${String(maxSequence + 1).padStart(3, '0')}`;
+}
+
+function isDuplicateKeyError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error || '');
+  return DUPLICATE_KEY_ERROR_PATTERN.test(message);
+}
+
 export async function GET(request: NextRequest) {
   try {
     // Verify authentication
@@ -95,10 +123,7 @@ export async function POST(request: NextRequest) {
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
 
-    // Get existing count for ID generation
-    const existing: any = await db.query('SELECT COUNT(*) as count FROM customer_orders');
-    const count = existing[0]?.count || 0;
-    const orderId = `CO-${String(count + 1).padStart(3, '0')}`;
+    let orderId = await getNextCustomerOrderId(db);
 
     // Convert undefined to null for SQL parameters
     const customerName = body.customerName !== undefined ? body.customerName : null;
@@ -113,30 +138,57 @@ export async function POST(request: NextRequest) {
     const internalNotes = body.internalNotes !== undefined ? (body.internalNotes || null) : null;
     const createdBy = body.createdBy !== undefined ? body.createdBy : null;
 
-    // Insert into tenant's database
-    await db.query(
-      `INSERT INTO customer_orders (
-        customer_order_id, customer_name, order_date, delivery_date,
-        delivery_location, product_code, quantity, price, tax, total,
-        payment_terms, internal_notes, status, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        orderId,
-        customerName,
-        orderDate,
-        deliveryDate,
-        deliveryLocation,
-        productCode,
-        quantity,
-        price,
-        tax,
-        total,
-        '',
-        internalNotes,
-        'draft',
-        createdBy,
-      ]
-    );
+    const insertValues = [
+      customerName,
+      orderDate,
+      deliveryDate,
+      deliveryLocation,
+      productCode,
+      quantity,
+      price,
+      tax,
+      total,
+      '',
+      internalNotes,
+      'draft',
+      createdBy,
+    ];
+
+    let inserted = false;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        await db.query(
+          `INSERT INTO customer_orders (
+            customer_order_id, customer_name, order_date, delivery_date,
+            delivery_location, product_code, quantity, price, tax, total,
+            payment_terms, internal_notes, status, created_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [orderId, ...insertValues]
+        );
+        inserted = true;
+        break;
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) {
+          throw error;
+        }
+
+        if (attempt === 4) {
+          return NextResponse.json({
+            success: false,
+            message: 'Failed to generate a unique Customer Order ID. Please try again.',
+          }, { status: 409 });
+        }
+
+        orderId = await getNextCustomerOrderId(db);
+      }
+    }
+
+    if (!inserted) {
+      return NextResponse.json({
+        success: false,
+        message: 'Failed to create customer order.',
+      }, { status: 500 });
+    }
 
     // Fetch the created order
     const newOrder: any = await db.query(

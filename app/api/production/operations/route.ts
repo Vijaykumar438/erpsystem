@@ -41,6 +41,8 @@ const STRING_TAGS = new Set(['S1_BTL_ID', 'S2_BTL_ID', 'S3_BTL_ID', 'S4_BTL_ID']
 
 const DEFAULT_BASE_BOTTLE_MINUTES = 4;
 const DEFAULT_PER_BALL_SECONDS = 1;
+const OPERATION_ID_PATTERN = /^OP-(\d+)$/;
+const DUPLICATE_KEY_ERROR_PATTERN = /duplicate key|primary key constraint/i;
 
 function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
@@ -87,6 +89,31 @@ function calculateActualCycleTimeMinutes(startTime?: string | null, endTime?: st
 
 function normalizeStatus(value?: string | null) {
   return String(value || '').trim().toLowerCase();
+}
+
+async function getNextOperationId(db: any) {
+  const existingOperations: any = await db.query(
+    "SELECT operation_id FROM operations WHERE operation_id LIKE 'OP-%'"
+  );
+
+  const maxSequence = Array.isArray(existingOperations)
+    ? existingOperations.reduce((max: number, row: any) => {
+        const match = OPERATION_ID_PATTERN.exec(String(row?.operation_id || '').trim());
+        if (!match) {
+          return max;
+        }
+
+        const sequence = Number(match[1]);
+        return Number.isFinite(sequence) ? Math.max(max, sequence) : max;
+      }, 0)
+    : 0;
+
+  return `OP-${String(maxSequence + 1).padStart(3, '0')}`;
+}
+
+function isDuplicateKeyError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error || '');
+  return DUPLICATE_KEY_ERROR_PATTERN.test(message);
 }
 
 function calculateCompletionMetrics(
@@ -729,10 +756,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Generate operation ID if not provided
-    const existing: any = await db.query('SELECT COUNT(*) as count FROM operations');
-    const count = existing[0]?.count || 0;
-    const operationId = body.operationId || `OP-${String(count + 1).padStart(3, '0')}`;
+    const requestedOperationId = typeof body.operationId === 'string' && body.operationId.trim().length > 0
+      ? body.operationId.trim()
+      : null;
+    let operationId = requestedOperationId || await getNextOperationId(db);
 
     // Convert undefined to null for SQL parameters
     const productionOrderId = body.productionOrderId !== undefined ? (body.productionOrderId || null) : null;
@@ -751,24 +778,61 @@ export async function POST(request: NextRequest) {
     const actualCycleTime = completionMetrics ? completionMetrics.actualCycleTime : (body.actualCycleTime !== undefined ? (body.actualCycleTime || null) : null);
     const downtimeMinutes = completionMetrics ? completionMetrics.downtimeMinutes : (body.downtimeMinutes !== undefined ? (body.downtimeMinutes || null) : null);
 
-    await db.query(
-      `INSERT INTO operations (
-        operation_id, production_order_id, operator_name,
-        start_time, end_time, planned_cycle_time, actual_cycle_time,
-        status, downtime_minutes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        operationId,
-        productionOrderId,
-        operatorName,
-        startTime,
-        endTime,
-        plannedCycleTime,
-        actualCycleTime,
-        status,
-        downtimeMinutes,
-      ]
-    );
+    const insertValues = [
+      productionOrderId,
+      operatorName,
+      startTime,
+      endTime,
+      plannedCycleTime,
+      actualCycleTime,
+      status,
+      downtimeMinutes,
+    ];
+
+    let inserted = false;
+    const maxInsertAttempts = requestedOperationId ? 1 : 5;
+
+    for (let attempt = 0; attempt < maxInsertAttempts; attempt += 1) {
+      try {
+        await db.query(
+          `INSERT INTO operations (
+            operation_id, production_order_id, operator_name,
+            start_time, end_time, planned_cycle_time, actual_cycle_time,
+            status, downtime_minutes
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [operationId, ...insertValues]
+        );
+        inserted = true;
+        break;
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) {
+          throw error;
+        }
+
+        if (requestedOperationId) {
+          return NextResponse.json({
+            success: false,
+            message: `Operation ID ${requestedOperationId} already exists.`,
+          }, { status: 409 });
+        }
+
+        if (attempt === maxInsertAttempts - 1) {
+          return NextResponse.json({
+            success: false,
+            message: 'Failed to generate a unique Operation ID. Please try again.',
+          }, { status: 409 });
+        }
+
+        operationId = await getNextOperationId(db);
+      }
+    }
+
+    if (!inserted) {
+      return NextResponse.json({
+        success: false,
+        message: 'Failed to create operation.',
+      }, { status: 500 });
+    }
 
     const newOperation: any = await db.query(
       'SELECT * FROM operations WHERE operation_id = ?',

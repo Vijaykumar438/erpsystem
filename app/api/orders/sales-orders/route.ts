@@ -19,6 +19,34 @@ async function getCustomerOrderQuantity(db: any, customerOrderId: string) {
   return customerOrders[0].quantity;
 }
 
+const SALES_ORDER_ID_PATTERN = /^SO-(\d+)$/;
+const DUPLICATE_KEY_ERROR_PATTERN = /duplicate key|primary key constraint/i;
+
+async function getNextSalesOrderId(db: any) {
+  const existingOrders: any = await db.query(
+    "SELECT sales_order_id FROM sales_orders WHERE sales_order_id LIKE 'SO-%'"
+  );
+
+  const maxSequence = Array.isArray(existingOrders)
+    ? existingOrders.reduce((max: number, row: any) => {
+        const match = SALES_ORDER_ID_PATTERN.exec(String(row?.sales_order_id || '').trim());
+        if (!match) {
+          return max;
+        }
+
+        const sequence = Number(match[1]);
+        return Number.isFinite(sequence) ? Math.max(max, sequence) : max;
+      }, 0)
+    : 0;
+
+  return `SO-${String(maxSequence + 1).padStart(3, '0')}`;
+}
+
+function isDuplicateKeyError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error || '');
+  return DUPLICATE_KEY_ERROR_PATTERN.test(message);
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -116,10 +144,10 @@ export async function POST(request: NextRequest) {
         }, { status: 404 });
       }
 
-    // Generate sales order ID if not provided
-    const existing: any = await db.query('SELECT COUNT(*) as count FROM sales_orders');
-    const count = existing[0]?.count || 0;
-    const salesOrderId = body.salesOrderId || `SO-${String(count + 1).padStart(3, '0')}`;
+    const requestedSalesOrderId = typeof body.salesOrderId === 'string' && body.salesOrderId.trim().length > 0
+      ? body.salesOrderId.trim()
+      : null;
+    let salesOrderId = requestedSalesOrderId || await getNextSalesOrderId(db);
 
     // Convert undefined to null for SQL parameters
     const customerOrderId = body.customerOrderId !== undefined ? body.customerOrderId : null;
@@ -136,29 +164,66 @@ export async function POST(request: NextRequest) {
     const approvalDate = body.approvalDate !== undefined ? (body.approvalDate || null) : null;
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
 
-    await db.query(
-      `INSERT INTO sales_orders (
-        sales_order_id, customer_order_id, product_code, product_description, quantity,
-        manufacturing_plant, due_date, transport_mode, priority,
-        production_notes, status, approved_by, approval_date, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        salesOrderId,
-        customerOrderId,
-        productCode,
-        productDescription,
-        quantity,
-        manufacturingPlant,
-        dueDate,
-        transportMode,
-        priority,
-        productionNotes,
-        status,
-        approvedBy,
-        approvalDate,
-        createdBy,
-      ]
-    );
+    const insertValues = [
+      customerOrderId,
+      productCode,
+      productDescription,
+      quantity,
+      manufacturingPlant,
+      dueDate,
+      transportMode,
+      priority,
+      productionNotes,
+      status,
+      approvedBy,
+      approvalDate,
+      createdBy,
+    ];
+
+    let inserted = false;
+    const maxInsertAttempts = requestedSalesOrderId ? 1 : 5;
+
+    for (let attempt = 0; attempt < maxInsertAttempts; attempt += 1) {
+      try {
+        await db.query(
+          `INSERT INTO sales_orders (
+            sales_order_id, customer_order_id, product_code, product_description, quantity,
+            manufacturing_plant, due_date, transport_mode, priority,
+            production_notes, status, approved_by, approval_date, created_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [salesOrderId, ...insertValues]
+        );
+        inserted = true;
+        break;
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) {
+          throw error;
+        }
+
+        if (requestedSalesOrderId) {
+          return NextResponse.json({
+            success: false,
+            message: `Sales Order ID ${requestedSalesOrderId} already exists.`,
+          }, { status: 409 });
+        }
+
+        if (attempt === maxInsertAttempts - 1) {
+          return NextResponse.json({
+            success: false,
+            message: 'Failed to generate a unique Sales Order ID. Please try again.',
+          }, { status: 409 });
+        }
+
+        salesOrderId = await getNextSalesOrderId(db);
+      }
+    }
+
+    if (!inserted) {
+      return NextResponse.json({
+        success: false,
+        message: 'Failed to create sales order.',
+      }, { status: 500 });
+    }
 
     // Translate LIMIT for SQL Server
     const { translateQuery } = await import('@/lib/db/query-translator');

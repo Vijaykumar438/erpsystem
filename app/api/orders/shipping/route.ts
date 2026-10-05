@@ -8,6 +8,8 @@ import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/
 import { translateQuery } from '@/lib/db/query-translator';
 
 const TRACEABILITY_ID_PATTERN = /^Q([1-9]\d*)$/;
+const SHIPPING_ID_PATTERN = /^SHIP-(\d+)$/;
+const DUPLICATE_KEY_ERROR_PATTERN = /duplicate key|primary key constraint/i;
 
 function normalizeTraceabilityIds(value: unknown): string[] {
   if (!value) {
@@ -29,6 +31,31 @@ function normalizeTraceabilityIds(value: unknown): string[] {
   }
 
   return [String(value).trim().toUpperCase()].filter(Boolean);
+}
+
+async function getNextShippingId(db: any) {
+  const existingShipments: any = await db.query(
+    "SELECT shipping_id FROM shipping_schedules WHERE shipping_id LIKE 'SHIP-%'"
+  );
+
+  const maxSequence = Array.isArray(existingShipments)
+    ? existingShipments.reduce((max: number, row: any) => {
+        const match = SHIPPING_ID_PATTERN.exec(String(row?.shipping_id || '').trim());
+        if (!match) {
+          return max;
+        }
+
+        const sequence = Number(match[1]);
+        return Number.isFinite(sequence) ? Math.max(max, sequence) : max;
+      }, 0)
+    : 0;
+
+  return `SHIP-${maxSequence + 1}`;
+}
+
+function isDuplicateKeyError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error || '');
+  return DUPLICATE_KEY_ERROR_PATTERN.test(message);
 }
 
 async function syncShippingBottleTraceability(db: any, dbType: DatabaseType, shippingRecord: any) {
@@ -233,7 +260,10 @@ export async function POST(request: NextRequest) {
     const approvedValue = dbType === 'mssql' ? 1 : true;
 
     // Convert undefined to null for SQL parameters
-    const shippingId = body.shippingId !== undefined ? body.shippingId : `SHIP-${Date.now()}`;
+    const requestedShippingId = typeof body.shippingId === 'string' && body.shippingId.trim().length > 0
+      ? body.shippingId.trim()
+      : null;
+    let shippingId = requestedShippingId || await getNextShippingId(db);
     const salesOrderId = body.salesOrderId !== undefined ? body.salesOrderId : null;
     const customerOrderId = body.customerOrderId !== undefined ? (body.customerOrderId || null) : null;
     const productCode = body.productCode !== undefined ? (body.productCode || null) : null;
@@ -295,32 +325,69 @@ export async function POST(request: NextRequest) {
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
     const dispatchedAt = body.dispatchNow ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null;
 
-    await db.query(
-      `INSERT INTO shipping_schedules (
-        shipping_id, sales_order_id, customer_order_id, product_code,
-        dispatch_date, expected_delivery_date, vehicle_number, driver_name,
-        driver_contact, quantity, destination, bottle_ids_shipped,
-        shipping_notes, status, created_by, dispatched_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        shippingId,
-        salesOrderId,
-        customerOrderId,
-        productCode,
-        dispatchDate,
-        expectedDeliveryDate,
-        vehicleNumber,
-        driverName,
-        driverContact,
-        quantity,
-        destination,
-        bottleIdsShipped,
-        shippingNotes,
-        status,
-        createdBy,
-        dispatchedAt,
-      ]
-    );
+    const insertValues = [
+      salesOrderId,
+      customerOrderId,
+      productCode,
+      dispatchDate,
+      expectedDeliveryDate,
+      vehicleNumber,
+      driverName,
+      driverContact,
+      quantity,
+      destination,
+      bottleIdsShipped,
+      shippingNotes,
+      status,
+      createdBy,
+      dispatchedAt,
+    ];
+
+    let inserted = false;
+    const maxInsertAttempts = requestedShippingId ? 1 : 5;
+
+    for (let attempt = 0; attempt < maxInsertAttempts; attempt += 1) {
+      try {
+        await db.query(
+          `INSERT INTO shipping_schedules (
+            shipping_id, sales_order_id, customer_order_id, product_code,
+            dispatch_date, expected_delivery_date, vehicle_number, driver_name,
+            driver_contact, quantity, destination, bottle_ids_shipped,
+            shipping_notes, status, created_by, dispatched_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [shippingId, ...insertValues]
+        );
+        inserted = true;
+        break;
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) {
+          throw error;
+        }
+
+        if (requestedShippingId) {
+          return NextResponse.json({
+            success: false,
+            message: `Shipping ID ${requestedShippingId} already exists.`,
+          }, { status: 409 });
+        }
+
+        if (attempt === maxInsertAttempts - 1) {
+          return NextResponse.json({
+            success: false,
+            message: 'Failed to generate a unique Shipping ID. Please try again.',
+          }, { status: 409 });
+        }
+
+        shippingId = await getNextShippingId(db);
+      }
+    }
+
+    if (!inserted) {
+      return NextResponse.json({
+        success: false,
+        message: 'Failed to create shipping schedule.',
+      }, { status: 500 });
+    }
 
     // Translate LIMIT for SQL Server
     const { translateQuery } = await import('@/lib/db/query-translator');
