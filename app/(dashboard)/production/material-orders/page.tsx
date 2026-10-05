@@ -8,6 +8,7 @@ import {
   ThunderboltOutlined,
   CheckCircleOutlined,
   WarningOutlined,
+  DeleteOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { MaterialOrder, ProductionOrder, BOM, Inventory } from '@/lib/types';
@@ -24,8 +25,17 @@ export default function MaterialOrdersPage() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
-  const { tenantId, isLoading: tenantLoading, session } = useTenantId();
+  const { tenantId, isLoading: tenantLoading, session, isTenantAdmin, isSuperAdmin } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
+  const canDeleteRecords = isTenantAdmin || isSuperAdmin;
+
+  const showDeleteRestrictedNotification = () => {
+    notification.warning({
+      message: 'Delete Restricted',
+      description: 'Only Tenant Admin or Super Admin can delete records.',
+      placement: 'topRight',
+    });
+  };
 
   useEffect(() => {
     // Don't fetch data if tutorial mode is enabled
@@ -221,6 +231,42 @@ export default function MaterialOrdersPage() {
     }
   };
 
+  const handleDelete = (order: MaterialOrder) => {
+    if (!canDeleteRecords) {
+      showDeleteRestrictedNotification();
+      return;
+    }
+
+    Modal.confirm({
+      title: 'Delete Material Order',
+      content: (order.quantityIssued || 0) > 0
+        ? `Are you sure you want to delete material order ${order.materialOrderId}? The issued quantity will be added back to inventory.`
+        : `Are you sure you want to delete material order ${order.materialOrderId}?`,
+      okText: 'Yes, Delete',
+      okType: 'danger',
+      onOk: async () => {
+        try {
+          if (!tenantId) {
+            message.error('Please select a tenant');
+            return;
+          }
+
+          const response = await api.delete(`/api/production/material-orders/${order.materialOrderId}?tenantId=${tenantId}`);
+          const data = await response.json();
+
+          if (data.success) {
+            message.success('Material order deleted successfully');
+            fetchOrders();
+          } else {
+            message.error(data.message || 'Failed to delete material order');
+          }
+        } catch (error) {
+          message.error('Failed to delete material order');
+        }
+      },
+    });
+  };
+
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
       draft: 'default',
@@ -326,14 +372,26 @@ export default function MaterialOrdersPage() {
       title: 'Actions',
       key: 'actions',
       render: (_, record) => (
-        <Button
-          size="small"
-          type="primary"
-          onClick={() => handleIssue(record)}
-          disabled={record.status === 'issued'}
-        >
-          Issue Material
-        </Button>
+        <Space>
+          <Button
+            size="small"
+            type="primary"
+            onClick={() => handleIssue(record)}
+            disabled={record.status === 'issued'}
+          >
+            Issue Material
+          </Button>
+          {canDeleteRecords && (
+            <Button
+              size="small"
+              danger
+              icon={<DeleteOutlined />}
+              onClick={() => handleDelete(record)}
+            >
+              Delete
+            </Button>
+          )}
+        </Space>
       ),
     },
   ];

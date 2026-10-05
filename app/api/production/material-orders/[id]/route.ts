@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse } from '@/lib/utils/auth-middleware';
+import { authenticate, unauthorizedResponse, canAccessTenant, forbiddenResponse, requireRole } from '@/lib/utils/auth-middleware';
 import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
@@ -172,6 +172,116 @@ export async function PUT(
     console.error('Update material order error:', error);
     return NextResponse.json(
       { success: false, message: error.message || 'Failed to update material order' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const user = authenticate(request);
+    if (!user) {
+      return unauthorizedResponse();
+    }
+
+    const tenantId = user.tenantId || request.nextUrl.searchParams.get('tenantId');
+    if (!tenantId) {
+      return NextResponse.json({
+        success: false,
+        message: 'Tenant ID is required',
+      }, { status: 400 });
+    }
+
+    if (!canAccessTenant(user, tenantId)) {
+      return forbiddenResponse('Cannot access another tenant\'s data');
+    }
+
+    if (!requireRole(user, ['tenant_admin', 'super_admin'])) {
+      return forbiddenResponse('Only tenant admins or super admins can delete material orders');
+    }
+
+    if (!process.env.POSTGRES_URL) {
+      return NextResponse.json({
+        success: false,
+        message: 'Database not configured',
+      }, { status: 500 });
+    }
+
+    const config = await getTenantDbConfig(tenantId);
+    const db = await getTenantDb(config);
+    const dbType = detectDatabaseType(config.dbPort);
+
+    const current: any = await db.query(
+      'SELECT material_order_id, material_code, quantity_issued, status FROM material_orders WHERE material_order_id = ?',
+      [params.id]
+    );
+
+    if (!current || current.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Material order not found' },
+        { status: 404 }
+      );
+    }
+
+    const currentOrder = current[0];
+    const issuedQty = Number(currentOrder.quantity_issued || 0);
+
+    if (issuedQty > 0) {
+      const inventoryData: any = await db.query(
+        'SELECT available_qty, reorder_level, max_stock_level FROM inventory WHERE material_code = ?',
+        [currentOrder.material_code]
+      );
+
+      if (!inventoryData || inventoryData.length === 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Inventory record not found for material ${currentOrder.material_code}. Cannot restore stock before deleting this material order.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const inventory = inventoryData[0];
+      const currentAvailableQty = Number(inventory.available_qty || 0);
+      const reorderLevel = Number(inventory.reorder_level || 0);
+      const maxStockLevel = inventory.max_stock_level != null ? Number(inventory.max_stock_level) : null;
+      const restoredAvailableQty = currentAvailableQty + issuedQty;
+      const lowStockFlag = restoredAvailableQty <= reorderLevel;
+      const shortageQty = restoredAvailableQty < reorderLevel ? (reorderLevel - restoredAvailableQty) : 0;
+      const suggestedOrderQty = maxStockLevel != null ? Math.max(maxStockLevel - restoredAvailableQty, 0) : null;
+      const lowStockValue = dbType === 'mssql' ? (lowStockFlag ? 1 : 0) : lowStockFlag;
+      const timestampFunction = dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
+
+      await db.query(
+        `UPDATE inventory
+         SET available_qty = ?,
+             low_stock_flag = ?,
+             shortage_qty = ?,
+             suggested_order_qty = ?,
+             last_updated = ${timestampFunction},
+             updated_by = ?
+         WHERE material_code = ?`,
+        [restoredAvailableQty, lowStockValue, shortageQty, suggestedOrderQty, user.email, currentOrder.material_code]
+      );
+    }
+
+    await db.query(
+      'DELETE FROM material_orders WHERE material_order_id = ?',
+      [params.id]
+    );
+
+    return NextResponse.json({
+      success: true,
+      message: 'Material order deleted successfully',
+    });
+  } catch (error: any) {
+    console.error('Delete material order error:', error);
+    return NextResponse.json(
+      { success: false, message: error.message || 'Failed to delete material order' },
       { status: 500 }
     );
   }
