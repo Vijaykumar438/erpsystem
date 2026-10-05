@@ -180,8 +180,9 @@ export async function syncProductionOrderProducedQtyFromScada(
     return null;
   }
 
-  const ballsPerProduct = await getBallsPerProduct(db, dbType, productCode);
-  const producedQty = Math.max(0, Math.floor(scadaCount / ballsPerProduct));
+  // S6_BTL_PROCESSED_CNT is already the actual processed quantity from the SCADA tag.
+  // Do not divide by balls-per-product here; that conversion incorrectly turns a bottle count into a lower, misleading value.
+  const producedQty = Math.max(0, Math.floor(scadaCount));
   const clampedProducedQty = plannedQty > 0 ? Math.min(plannedQty, producedQty) : producedQty;
 
   await db.query(
