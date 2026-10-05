@@ -500,7 +500,7 @@ The system uses a **multi-tenant architecture** with two separate databases:
 
 | Column Name | Data Type | Constraints | Default | Description |
 |------------|-----------|------------|---------|-------------|
-| bottle_id | NVARCHAR(50) | PRIMARY KEY | - | Unique bottle identifier (BOT-YYYYMMDD-SEQ format) |
+| bottle_id | NVARCHAR(50) | PRIMARY KEY | - | Unique traceability identifier in Q-number format (e.g., Q1, Q2) |
 | production_order_id | NVARCHAR(50) | NULL | - | Reference to production order |
 | product_code | NVARCHAR(50) | NOT NULL | - | Product code |
 | materials_used | NVARCHAR(MAX) | NULL | - | Materials used (JSON string of Material Order IDs) |
@@ -522,7 +522,7 @@ The system uses a **multi-tenant architecture** with two separate databases:
 - Quality status: 'pending', 'passed', 'failed'
 - Shipping status: 'pending', 'shipped', 'delivered'
 - Traceability status: 'in_production', 'inspected', 'shipped'
-- Bottle ID format: `BOT-YYYYMMDD-SEQ` (e.g., BOT-20240115-001)
+- Traceability ID format: `Qn` (e.g., Q1, Q2, Q56)
 
 ---
 

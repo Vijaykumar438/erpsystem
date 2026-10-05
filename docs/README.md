@@ -30,7 +30,7 @@
 - **[05.2 - OEE](./05-quality/oee.md)** - Overall Equipment Effectiveness calculation and monitoring
 
 ### 🔍 Traceability
-- **[06 - Traceability](./06-traceability.md)** - Bottle ID generation, traceability tracking, end-to-end product tracking
+- **[06 - Traceability](./06-traceability.md)** - Q-number traceability tracking, reverse hierarchy, upstream order linkage
 
 ### 🔧 Maintenance
 - **[07 - Maintenance](./07-maintenance.md)** - Preventive maintenance scheduling, maintenance tracking
@@ -75,9 +75,10 @@
 1. [Production Orders](./03-production/production-orders.md) → 
 2. [Material Orders](./03-production/material-orders.md) → 
 3. [Inventory Deduction](./04-inventory/inventory-management.md) → 
-4. [Bottle ID Generation](./06-traceability.md) → 
+4. [Traceability IDs](./06-traceability.md) → 
 5. [Quality Inspection](./05-quality/inspections.md) → 
-6. [OEE Calculation](./05-quality/oee.md)
+6. [Shipping](./02-orders/shipping.md) → 
+7. [OEE Calculation](./05-quality/oee.md)
 
 ### Inventory Management
 1. [Inventory Management](./04-inventory/inventory-management.md) → 

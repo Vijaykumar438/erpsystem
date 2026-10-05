@@ -71,10 +71,10 @@ A table showing all your shipments with these columns:
 - Shows "-" if not set
 - Estimated delivery time
 
-**Bottles Shipped**: Which specific bottles/items were shipped
-- Shows first 2 bottle IDs as blue tags
-- Shows "+X more" if more than 2 bottles
-- Example: "BOT-001", "BOT-002", "+3 more"
+**Traceability IDs Shipped**: Which specific Q-number IDs were shipped
+- Shows first 2 IDs as blue tags
+- Shows "+X more" if more than 2 IDs
+- Example: "Q1", "Q2", "+3 more"
 - Used for traceability
 
 **Status**: Current shipment status
@@ -175,15 +175,15 @@ A table showing all your shipments with these columns:
 
 **Step 7: Add Traceability (Optional)**
 
-**Bottle IDs Shipped** (optional):
-- Enter or select bottle IDs that are being shipped
+**Traceability IDs Shipped** (required):
+- Enter or select Q-number IDs that are being shipped
 - Used for full traceability
 - You can:
-  - Type bottle IDs manually (comma-separated)
-  - Select from existing bottle IDs (if available)
-- Example: "BOT-20241108-001, BOT-20241108-002, BOT-20241108-003"
-- **If no bottle IDs available**: Message says "Generate bottle IDs during production"
-- Bottle IDs are created during production process
+  - Type IDs manually (comma-separated)
+  - Select from existing Q-number values (if available)
+- Example: "Q1, Q2, Q3"
+- **If no traceability IDs available**: The form will require a valid Q-number value
+- IDs are validated as uppercase Q values like Q1, Q2, Q56
 
 **Step 8: Add Notes (Optional)**
 

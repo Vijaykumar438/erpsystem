@@ -1,6 +1,6 @@
 # Production Orders
 
-> **Production order lifecycle with material shortage blocking and bottle ID generation**
+> **Production order lifecycle with material shortage blocking and Q-number traceability generation**
 
 ## 📋 Table of Contents
 
@@ -8,7 +8,7 @@
 2. [Status Transitions](#status-transitions)
 3. [Production Blocking Logic](#production-blocking-logic)
 4. [Material Order Auto-Generation](#material-order-auto-generation)
-5. [Bottle ID Generation](#bottle-id-generation)
+5. [Traceability ID Generation](#traceability-id-generation)
 6. [Data Model](#data-model)
 7. [API Endpoints](#api-endpoints)
 8. [Flow Diagrams](#flow-diagrams)
@@ -50,7 +50,7 @@ flowchart TD
     CHECK_AGAIN -->|No| IN_PROGRESS[Status: in_progress]
     
     IN_PROGRESS --> PRODUCE[Produce Goods<br/>Update produced_qty, good_count, reject_count]
-    PRODUCE --> GEN_BOTTLES[Generate Bottle IDs<br/>BOT-YYYYMMDD-SEQ]
+    PRODUCE --> GEN_BOTTLES[Generate Traceability IDs<br/>Q1, Q2, Qn]
     GEN_BOTTLES --> QUALITY[Quality Check<br/>Status: quality_check]
     
     QUALITY --> QUALITY_RESULT{Inspection Result?}
@@ -233,9 +233,9 @@ MO-{productionOrderId}-{materialCode}
 
 ---
 
-## Bottle ID Generation
+## Traceability ID Generation
 
-Bottle IDs are generated using the format: `BOT-YYYYMMDD-SEQ`
+Traceability IDs are generated using the Q-number format: `Q1`, `Q2`, `Q3`, ... and are validated as uppercase values with no leading zeros.
 
 ### Generation Flow
 
@@ -257,38 +257,37 @@ sequenceDiagram
     
     BOTTLE_API->>BOTTLE_API: Get today's date<br/>dateStr = YYYYMMDD<br/>&#40;e.g., 20250117&#41;
     
-    BOTTLE_API->>Tenant_DB: SELECT COUNT(*) as count<br/>FROM bottle_traceability<br/>WHERE bottle_id LIKE 'BOT-{dateStr}-%'
-    Tenant_DB-->>BOTTLE_API: Existing count = 5
+    BOTTLE_API->>Tenant_DB: SELECT MAX(CAST(REPLACE(bottle_id, 'Q', '') AS INT)) as max_seq<br/>FROM bottle_traceability<br/>WHERE bottle_id LIKE 'Q%'
+    Tenant_DB-->>BOTTLE_API: Existing max sequence = 5
     
-    BOTTLE_API->>BOTTLE_API: startSeq = count + 1 = 6
+    BOTTLE_API->>BOTTLE_API: startSeq = max_seq + 1 = 6
     
     loop For each quantity
-        BOTTLE_API->>BOTTLE_API: seq = padStart(startSeq + i, 4, '0')<br/>= '0006', '0007', ...
-        BOTTLE_API->>BOTTLE_API: bottleId = 'BOT-' + dateStr + '-' + seq<br/>= 'BOT-20250117-0006'
+        BOTTLE_API->>BOTTLE_API: bottleId = 'Q' + (startSeq + i)<br/>= 'Q6', 'Q7', ...
         
         BOTTLE_API->>Tenant_DB: INSERT INTO bottle_traceability<br/>(bottle_id, production_order_id,<br/>product_code, materials_used,<br/>production_date, shift_id, operator_name,<br/>quality_status, shipping_status,<br/>traceability_status)<br/>VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', 'in_production')
         
-        Tenant_DB-->>BOTTLE_API: Bottle Created
+        Tenant_DB-->>BOTTLE_API: Traceability Record Created
     end
     
-    BOTTLE_API-->>User: {<br/>  success: true,<br/>  message: "Generated {quantity} BottleIDs successfully",<br/>  data: [...bottles],<br/>  bottleIds: [...]<br/>}
+    BOTTLE_API-->>User: {<br/>  success: true,<br/>  message: "Generated {quantity} traceability IDs successfully",<br/>  data: [...bottles],<br/>  bottleIds: [...]<br/>}
 ```
 
-### Bottle ID Format
+### Traceability ID Format
 
 ```
-BOT-YYYYMMDD-SEQ
+Qn
 ```
 
 **Examples:**
-- `BOT-20250117-0001`
-- `BOT-20250117-0002`
-- `BOT-20250118-0001`
+- `Q1`
+- `Q2`
+- `Q56`
 
 **Components:**
-- **BOT:** Prefix
-- **YYYYMMDD:** Date (8 digits, no separators)
-- **SEQ:** Sequence number (4 digits, zero-padded)
+- **Q:** Required uppercase prefix
+- **n:** Sequential positive integer (1, 2, 3, ...)
+- No leading zero values are allowed
 
 ---
 

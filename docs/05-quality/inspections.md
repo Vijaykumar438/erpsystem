@@ -271,7 +271,7 @@ Content-Type: application/json
 {
   "tenantId": "TNT-001",
   "productionOrderId": "PO-001",
-  "bottleId": "BOT-20250117-0001",
+  "bottleId": "Q1",
   "inspectionDate": "2025-01-17T10:00:00Z",
   "inspector": "Quality Inspector 1",
   "inspectedQty": 100,

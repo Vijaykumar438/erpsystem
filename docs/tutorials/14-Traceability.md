@@ -41,9 +41,9 @@
 
 **Search Box**:
 - Large search input
-- Placeholder: "Enter ID (e.g., BOT-20241108-001)"
+- Placeholder: "Enter ID (e.g., Q1)"
 - Search button with search icon
-- Enter Bottle ID and click Search
+- Enter the traceability ID and click Search
 
 **Example IDs**:
 - Shows up to 4 example Bottle IDs
@@ -51,69 +51,30 @@
 - Click to search that ID
 - Helps you see available IDs
 
-### 2.2 Traceability Details (When Bottle Found)
+### 2.2 Reverse Hierarchy View
 
-**Header Section**:
-- **Bottle ID**: Large, bold display
-- **Product Code**: Product identifier
-- **Current Status Tag**: Large blue tag showing current location/status
-  - Example: "Warehouse", "In Transit", "Delivered"
+When a traceability ID is selected, the page focuses on the upstream chain rather than repeating a production summary table.
 
-**Detailed Information** (Descriptions table):
+**Primary View**:
+- **Customer Order**: linked order that initiated the demand
+- **Sales Order**: order fulfillment record
+- **Production Order**: manufacturing record behind the item
+- **Inspection**: quality result and inspection detail
+- **Shipping**: dispatch record and destination
 
-**Production Information**:
-- **Production Order**: Production Order ID
-- **Product Code**: Product identifier
-- **Production Date**: When bottle was produced
-- **Production Station**: Which station produced it
-- **Shift ID**: Shift identifier (if available)
-- **Operator Name**: Who produced it (if available)
-
-**Quality Information**:
-- **Quality Status**: 
-  - **"PASSED"** (green, checkmark): Passed quality inspection
-  - **"FAILED"** (red, clock icon): Failed quality inspection
-  - **"PENDING"** (gray): Not yet inspected
-- **Quality Inspection ID**: QC ID (if inspected)
-
-**Shipping Information**:
-- **Shipping Status**:
-  - **"DELIVERED"** (green, checkmark): Delivered to customer
-  - **"SHIPPED"** (blue, car icon): In transit
-  - **"PENDING"** (gray): Not yet shipped
-- **Shipment Date**: When shipped (if shipped)
-- **Shipping Schedule ID**: Shipping ID (if shipped)
-
-**Traceability Status**:
-- Current traceability status (if available)
+This reverse hierarchy makes it easy to answer: where did this item come from and what path did it follow before dispatch?
 
 **Materials Used** (if available):
-- Card showing materials used in production
-- Material Order IDs as clickable tags
-- Link to view Material Orders details
+- Card showing associated material records used in production
+- Material IDs are displayed as tags when present
 
 **Lifecycle Timeline**:
-- Visual timeline showing bottle's journey
-- **Production Start** (green, tool icon):
-  - Date and time
-  - Production Order ID
-  - Production Station
-  - Operator and Shift
-- **Quality Inspection** (green/red, shield icon):
-  - Date
-  - QC ID
-  - Inspector
-  - Status (Passed/Failed)
-- **Shipped** (green, car icon):
-  - Date
-  - Shipping Schedule ID
-  - Vehicle
-  - Destination
-- **Delivered** (green, checkmark):
-  - Date
-  - Delivery confirmation
-- **Awaiting Shipment** (gray, clock icon):
-  - If not yet shipped
+- Visual timeline showing the item journey
+- **Production Start**: date/time, order linkage, and operator/shift information
+- **Quality Inspection**: inspection outcome and result details
+- **Shipped**: shipping schedule and route details
+- **Delivered**: final completion state
+- **Awaiting Shipment**: shown when the item is still pending dispatch
 
 ### 2.3 Empty State (When No Bottle Selected)
 
@@ -131,9 +92,9 @@
 
 ### Step-by-Step Process
 
-**Step 1: Enter Bottle ID**
-- Type Bottle ID in search box
-- Format: "BOT-20241108-001" (example)
+**Step 1: Enter Traceability ID**
+- Type the Q-number in the search box
+- Format: "Q1" or "Q12" (example)
 - Can use example IDs shown below search box
 
 **Step 2: Click Search**

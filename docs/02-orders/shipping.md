@@ -16,7 +16,7 @@
 
 ## Overview
 
-Shipping Schedules track product shipments from production to customer delivery, linking Sales Orders to physical shipments and Bottle IDs. The operational rule is that a sales order is associated with exactly one active shipping record and therefore one traceability/shipping ID sequence.
+Shipping Schedules track product shipments from production to customer delivery, linking Sales Orders to physical shipments and Q-number traceability IDs. The operational rule is that a sales order is associated with exactly one active shipping record and therefore one traceability/shipping ID sequence.
 
 ### Current Business Rules
 
@@ -168,7 +168,7 @@ sequenceDiagram
 | driver_contact | NVARCHAR(20) | NULL | - | Driver contact |
 | quantity | INT | NOT NULL | - | Shipping quantity |
 | destination | NVARCHAR(200) | NOT NULL | - | Destination address |
-| bottle_ids_shipped | NVARCHAR(MAX) | NULL | - | List of bottle IDs shipped (JSON string or comma-separated) |
+| bottle_ids_shipped | NVARCHAR(MAX) | NULL | - | List of Q-number traceability IDs shipped (comma-separated) |
 | shipping_notes | NVARCHAR(MAX) | NULL | - | Shipping notes |
 | status | NVARCHAR(50) | NOT NULL | 'planned' | Shipping status |
 | created_by | NVARCHAR(150) | NOT NULL | - | Creator user identifier |
@@ -237,7 +237,7 @@ Content-Type: application/json
   "driverContact": "+91-1234567890",
   "quantity": 1000,
   "destination": "123 Main St, City",
-  "bottleIdsShipped": "[\"BOT-20250117-0001\", \"BOT-20250117-0002\"]",
+  "bottleIdsShipped": "Q1,Q2,Q3",
   "shippingNotes": "Handle with care",
   "createdBy": "user@example.com"
 }

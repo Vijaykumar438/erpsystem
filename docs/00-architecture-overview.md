@@ -467,7 +467,7 @@ flowchart TD
     CHECK_SHORTAGE -->|Yes| BLOCK_PRODUCTION
     CHECK_SHORTAGE -->|No| PO_IN_PROGRESS[Production Order<br/>Status: in_progress]
     
-    PO_IN_PROGRESS --> GEN_BOTTLES[Generate Bottle IDs<br/>BOT-YYYYMMDD-SEQ]
+    PO_IN_PROGRESS --> GEN_BOTTLES[Generate Traceability IDs<br/>Q1, Q2, Qn]
     GEN_BOTTLES --> BT_CREATE[Create Traceability Records<br/>quality_status: pending<br/>shipping_status: pending]
     
     BT_CREATE --> QUALITY_INSP[Quality Inspection]
@@ -554,7 +554,7 @@ flowchart TD
     DEDUCT_INV --> PRODUCE[Produce Goods]
     PRODUCE --> UPDATE_PO[Update Production Order<br/>produced_qty, good_count, reject_count]
     
-    UPDATE_PO --> GEN_BOTTLES[Generate Bottle IDs<br/>BOT-YYYYMMDD-SEQ]
+    UPDATE_PO --> GEN_BOTTLES[Generate Traceability IDs<br/>Q1, Q2, Qn]
     GEN_BOTTLES --> CREATE_TRACE[Create Traceability Records]
     
     CREATE_TRACE --> QUALITY_CHECK[Quality Inspection<br/>Status: quality_check]

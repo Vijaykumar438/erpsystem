@@ -626,6 +626,21 @@ export default function OperationsPage() {
       render: (time) => time ? dayjs(time).format('MMM DD, YYYY HH:mm') : '-',
     },
     {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (status) => (
+        <Tag color={getStatusColor(status)}>
+          {status?.toUpperCase() || 'PENDING'}
+        </Tag>
+      ),
+      filters: [
+        { text: 'Pending', value: 'pending' },
+        { text: 'In Progress', value: 'in_progress' },
+      ],
+      onFilter: (value, record) => record.status === value,
+    },
+    {
       title: 'Planned Cycle Time',
       dataIndex: 'plannedCycleTime',
       key: 'plannedCycleTime',
@@ -652,21 +667,6 @@ export default function OperationsPage() {
       key: 'downtimeMinutes',
       render: (minutes) => minutes != null ? `${minutes} min` : '-',
     },
-    {
-      title: 'Status',
-      dataIndex: 'status',
-      key: 'status',
-      render: (status) => (
-        <Tag color={getStatusColor(status)}>
-          {status?.toUpperCase() || 'PENDING'}
-        </Tag>
-      ),
-      filters: [
-        { text: 'Pending', value: 'pending' },
-        { text: 'In Progress', value: 'in_progress' },
-      ],
-      onFilter: (value, record) => record.status === value,
-    },
     // SCADA tag columns
     {
       title: 'S1_BTL_OUT',
@@ -681,7 +681,7 @@ export default function OperationsPage() {
     {
       title: 'S3_CAPS_CONSUMED',
       key: 's3CapsConsumed',
-      width: 170,
+      width: 180,
       render: (_, record) => {
         const live = record.status === 'in_progress' && record.scadaLive;
         const val = live ? record.scadaLive?.S3_CAPS_CONSUMED : record.s3CapsConsumed;
