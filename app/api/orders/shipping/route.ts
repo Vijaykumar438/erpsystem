@@ -270,6 +270,14 @@ export async function POST(request: NextRequest) {
     const destination = body.destination !== undefined ? body.destination : null;
     const bottleIdsShipped = body.bottleIdsShipped !== undefined ? (body.bottleIdsShipped || null) : null;
     const normalizedBottleIds = normalizeTraceabilityIds(bottleIdsShipped);
+
+    if (!bottleIdsShipped || normalizedBottleIds.length === 0) {
+      return NextResponse.json({
+        success: false,
+        message: 'Traceability ID is required.',
+      }, { status: 400 });
+    }
+
     if (normalizedBottleIds.some((id) => !TRACEABILITY_ID_PATTERN.test(id))) {
       return NextResponse.json({
         success: false,

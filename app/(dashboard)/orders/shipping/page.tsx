@@ -737,15 +737,20 @@ export default function ShippingPage() {
             label="Shipped IDs"
             tooltip="Enter traceability IDs (comma-separated) or select from traceability"
             rules={[
+              { required: true, message: 'Traceability ID is required' },
               {
                 validator: (_, value) => {
                   if (!value || (Array.isArray(value) && value.length === 0)) {
-                    return Promise.resolve();
+                    return Promise.reject(new Error('Traceability ID is required.'));
                   }
 
                   const ids = Array.isArray(value)
                     ? value.map((item) => String(item).trim()).filter(Boolean)
                     : String(value).split(',').map((item) => item.trim()).filter(Boolean);
+
+                  if (ids.length === 0) {
+                    return Promise.reject(new Error('Traceability ID is required.'));
+                  }
 
                   const normalizedIds = ids.map((id) => id.trim().toUpperCase());
                   if (normalizedIds.every((id) => /^Q([1-9]\d*)$/.test(id))) {
