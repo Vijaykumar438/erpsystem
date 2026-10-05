@@ -276,11 +276,15 @@ export async function PUT(
       deliveredAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
     }
 
-    const effectiveBottleIds = body.bottleIdsShipped !== undefined
+    const rawEffectiveBottleIds = body.bottleIdsShipped !== undefined
       ? body.bottleIdsShipped
-      : current[0]?.bottle_ids_shipped;
+      : body.bottle_ids_shipped !== undefined
+        ? body.bottle_ids_shipped
+        : current[0]?.bottle_ids_shipped ?? current[0]?.bottleIdsShipped;
 
-    if (!effectiveBottleIds || normalizeTraceabilityIds(effectiveBottleIds).length === 0) {
+    const effectiveBottleIds = normalizeTraceabilityIds(rawEffectiveBottleIds);
+
+    if (body.status === undefined && effectiveBottleIds.length === 0) {
       return NextResponse.json({
         success: false,
         message: 'Traceability ID is required.',
@@ -311,8 +315,9 @@ export async function PUT(
       updateFields.push('expected_delivery_date = ?');
       updateValues.push(body.expectedDeliveryDate || null);
     }
-    if (body.bottleIdsShipped !== undefined) {
-      const normalizedBottleIds = normalizeTraceabilityIds(body.bottleIdsShipped);
+    if (body.bottleIdsShipped !== undefined || body.bottle_ids_shipped !== undefined) {
+      const rawBottleIds = body.bottleIdsShipped !== undefined ? body.bottleIdsShipped : body.bottle_ids_shipped;
+      const normalizedBottleIds = normalizeTraceabilityIds(rawBottleIds);
       if (normalizedBottleIds.length === 0) {
         return NextResponse.json({
           success: false,
@@ -326,7 +331,7 @@ export async function PUT(
         }, { status: 400 });
       }
       updateFields.push('bottle_ids_shipped = ?');
-      updateValues.push(body.bottleIdsShipped || null);
+      updateValues.push(normalizedBottleIds.join(',') || null);
     }
     if (dispatchedAt !== undefined) {
       updateFields.push('dispatched_at = ?');

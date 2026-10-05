@@ -379,6 +379,7 @@ export default function ShippingPage() {
           const response = await api.put(`/api/orders/shipping/${shipment.shippingId}?tenantId=${tenantId}`, {
             tenantId,
             status: newStatus,
+            bottleIdsShipped: shipment.bottleIdsShipped,
           });
           const data = await response.json();
 
