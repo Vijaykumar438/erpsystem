@@ -12,6 +12,7 @@ export const revalidate = 0;
 // SCADA tag names that map to Operations
 const SCADA_OPERATIONS_TAGS = [
   'OP_Complete',
+  'OP_Inprocess',
   'S1_BTL_OUT', 'S1_BTL_ID', 'S2_BTL_ID', 'S3_BTL_ID', 'S4_BTL_ID',
   'S3_CAPS_CONSUMED', 'S5_BTL_STORED_CNT', 'S2_PILL_IN_BTLS', 'S2_PILL_IN_MASHOP',
   'S1_BTL_PROCESSED_CNT', 'S2_BTL_PROCESSED_CNT', 'S3_BTL_PROCESSED_CNT',
@@ -473,6 +474,50 @@ async function completeOperationFromScada(db: any, dbType: string, operation: an
   await syncParentStatuses(db, dbType, operation.production_order_id || null);
 }
 
+async function autoStartPendingOperationFromScada(db: any, dbType: string, productionOrderId?: string | null) {
+  try {
+    const opInProcessRows: any = await db.query(
+      'SELECT tag_value FROM scada_data WHERE tag_name = ? ORDER BY timestamp DESC',
+      ['OP_Inprocess']
+    );
+
+    const opInProcessValue = opInProcessRows?.[0]?.tag_value;
+    const normalizedOpInProcessValue = Number(opInProcessValue);
+    const shouldStart = opInProcessValue === true || (!Number.isNaN(normalizedOpInProcessValue) && normalizedOpInProcessValue >= 1);
+    if (!shouldStart) {
+      return;
+    }
+
+    let query = 'SELECT * FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ?';
+    const params: any[] = ['pending'];
+    if (productionOrderId) {
+      query += ' AND production_order_id = ?';
+      params.push(productionOrderId);
+    }
+    query += ' ORDER BY created_at ASC LIMIT 1';
+
+    const pendingOperations: any = await db.query(query, params);
+    if (!pendingOperations || pendingOperations.length === 0) {
+      return;
+    }
+
+    const nextOperation = pendingOperations[0];
+    const startTime = nextOperation.start_time || formatSqlDateTime(new Date());
+    const timestampFunction = getStatusTimestampFunction(dbType);
+
+    await db.query(
+      `UPDATE operations
+       SET status = ?, start_time = ?, last_updated = ${timestampFunction}
+       WHERE operation_id = ?`,
+      ['in_progress', startTime, nextOperation.operation_id]
+    );
+
+    await syncParentStatuses(db, dbType, nextOperation.production_order_id || null);
+  } catch (error) {
+    console.warn('Failed to auto-start pending operation from SCADA OP_Inprocess:', error);
+  }
+}
+
 async function autoCompleteCurrentOperationFromScada(db: any, dbType: string, productionOrderId?: string | null) {
   try {
     const opCompleteRows: any = await db.query(
@@ -562,6 +607,11 @@ export async function GET(request: NextRequest) {
     const dbType = detectDatabaseType(config.dbPort);
 
     const scadaMap = await fetchScadaData(db);
+
+    if ((scadaMap['OP_Inprocess'] ?? 0) >= 1) {
+      await autoStartPendingOperationFromScada(db, dbType, productionOrderId || undefined);
+    }
+
     if ((scadaMap['OP_Complete'] ?? 0) >= 1) {
       const inProgressRows: any = await db.query(
         productionOrderId
@@ -613,6 +663,7 @@ export async function GET(request: NextRequest) {
       success: true,
       data: mappedOperations,
       scadaDebug: {
+        opInProcess: scadaMap['OP_Inprocess'] ?? null,
         opComplete: scadaMap['OP_Complete'] ?? null,
       },
       source: dbType,

@@ -506,6 +506,13 @@ export async function ensureScadaControlRows(db: DatabaseConnection, dbType: Dat
       tagValue: 0,
       dataType: 'BOOLEAN',
     },
+    {
+      tagName: 'OP_Inprocess',
+      productionOrderId: null,
+      stationId: null,
+      tagValue: 0,
+      dataType: 'BOOLEAN',
+    },
   ];
 
   let seededCount = 0;

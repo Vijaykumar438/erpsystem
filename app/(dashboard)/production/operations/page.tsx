@@ -34,6 +34,7 @@ export default function OperationsPage() {
     baseBottleMinutes: DEFAULT_BASE_BOTTLE_MINUTES,
     perBallSeconds: DEFAULT_PER_BALL_SECONDS,
   });
+  const [opInProcessDebugValue, setOpInProcessDebugValue] = useState<number | null>(null);
   const [opCompleteDebugValue, setOpCompleteDebugValue] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -176,6 +177,11 @@ export default function OperationsPage() {
       const data = await response.json();
       if (data.success) {
         setOperations(data.data || []);
+        setOpInProcessDebugValue(
+          data.scadaDebug?.opInProcess !== undefined && data.scadaDebug?.opInProcess !== null
+            ? Number(data.scadaDebug.opInProcess)
+            : null
+        );
         setOpCompleteDebugValue(
           data.scadaDebug?.opComplete !== undefined && data.scadaDebug?.opComplete !== null
             ? Number(data.scadaDebug.opComplete)
@@ -797,6 +803,9 @@ export default function OperationsPage() {
           >
             Refresh SCADA
           </Button>
+          <Tag color={opInProcessDebugValue && opInProcessDebugValue >= 1 ? 'processing' : 'default'}>
+            OP_Inprocess: {opInProcessDebugValue ?? '-'}
+          </Tag>
           <Tag color={opCompleteDebugValue && opCompleteDebugValue >= 1 ? 'success' : 'default'}>
             OP_Complete: {opCompleteDebugValue ?? '-'}
           </Tag>
