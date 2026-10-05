@@ -133,6 +133,12 @@ export default function ProductionOrdersPage() {
       .reduce((sum, order) => sum + (order.plannedQty || 0), 0);
   };
 
+  const getFailedProductionQty = (salesOrderId: string) => {
+    return orders
+      .filter((order) => order.salesOrderId === salesOrderId && order.status !== 'cancelled')
+      .reduce((sum, order) => sum + (order.rejectCount || 0), 0);
+  };
+
   const MAX_BOTTLES_PER_PRODUCTION_ORDER = 6;
 
   const getRemainingSalesOrderQty = (salesOrderId?: string) => {
@@ -142,7 +148,8 @@ export default function ProductionOrdersPage() {
     if (!salesOrder) return 0;
 
     const allocatedQty = getAllocatedProductionQty(salesOrderId);
-    return Math.max((salesOrder.quantity || 0) - allocatedQty, 0);
+    const failedQty = getFailedProductionQty(salesOrderId);
+    return Math.max((salesOrder.quantity || 0) - allocatedQty + failedQty, 0);
   };
 
   const showMaterialShortageNotification = (shortMaterials: any[]) => {

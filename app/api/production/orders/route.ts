@@ -28,6 +28,17 @@ async function getAllocatedProductionQty(db: any, salesOrderId: string) {
     : 0;
 }
 
+async function getFailedProductionQty(db: any, salesOrderId: string) {
+  const productionOrders: any = await db.query(
+    "SELECT COALESCE(SUM(reject_count), 0) AS failed_qty FROM production_orders WHERE sales_order_id = ? AND status <> 'cancelled'",
+    [salesOrderId]
+  );
+
+  return productionOrders && productionOrders.length > 0
+    ? Number(productionOrders[0].failed_qty || 0)
+    : 0;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -155,7 +166,8 @@ export async function POST(request: NextRequest) {
     }
 
     const allocatedQty = await getAllocatedProductionQty(db, body.salesOrderId);
-    const remainingQty = Math.max(Number(salesOrder.quantity || 0) - allocatedQty, 0);
+    const failedQty = await getFailedProductionQty(db, body.salesOrderId);
+    const remainingQty = Math.max(Number(salesOrder.quantity || 0) - allocatedQty + failedQty, 0);
 
     const requestedPlannedQty = body.plannedQty !== undefined ? Number(body.plannedQty) : remainingQty;
     if (!Number.isFinite(requestedPlannedQty) || requestedPlannedQty <= 0) {
