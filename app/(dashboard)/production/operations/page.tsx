@@ -23,6 +23,14 @@ import { decimalMinutesToMMSS, mmssToDecimalMinutes } from '@/lib/utils/time-for
 
 const { TextArea } = Input;
 
+const formatDateTimeForDb = (value: dayjs.Dayjs | Date | string | null | undefined) => {
+  if (!value) {
+    return null;
+  }
+
+  return dayjs(value).format('YYYY-MM-DD HH:mm:ss');
+};
+
 const DEFAULT_BASE_BOTTLE_MINUTES = 4;
 const DEFAULT_PER_BALL_SECONDS = 1;
 
@@ -328,8 +336,8 @@ export default function OperationsPage() {
       const operationData = {
         ...values,
         tenantId,
-        startTime: values.startTime ? values.startTime.toISOString() : null,
-        endTime: values.endTime ? values.endTime.toISOString() : null,
+        startTime: formatDateTimeForDb(values.startTime),
+        endTime: formatDateTimeForDb(values.endTime),
         plannedCycleTime,
         actualCycleTime,
         downtimeMinutes,
