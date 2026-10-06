@@ -335,17 +335,31 @@ export default function ShippingPage() {
     }
   };
 
-  const handleSalesOrderChange = (soId: string) => {
+  const handleSalesOrderChange = async (soId: string) => {
     const so = salesOrders.find(s => s.salesOrderId === soId);
-    if (so) {
-      const latestProductionEndDate = getLatestProductionEndDate(soId);
-      form.setFieldsValue({
-        quantity: so.quantity,
-        customerOrderId: so.customerOrderId,
-        productCode: so.productCode,
-        dispatchDate: latestProductionEndDate ? dayjs(latestProductionEndDate) : undefined,
-      });
+    if (!so) return;
+
+    let linkedCustomerDeliveryDate: Date | null = null;
+    if (so.customerOrderId && tenantId) {
+      try {
+        const response = await api.get(`/api/orders/customer-orders/${so.customerOrderId}?tenantId=${tenantId}`);
+        const data = await response.json();
+        if (data.success && data.data?.deliveryDate) {
+          linkedCustomerDeliveryDate = new Date(data.data.deliveryDate);
+        }
+      } catch {
+        linkedCustomerDeliveryDate = null;
+      }
     }
+
+    const latestProductionEndDate = getLatestProductionEndDate(soId);
+    form.setFieldsValue({
+      quantity: so.quantity,
+      customerOrderId: so.customerOrderId,
+      productCode: so.productCode,
+      dispatchDate: latestProductionEndDate ? dayjs(latestProductionEndDate) : undefined,
+      expectedDeliveryDate: linkedCustomerDeliveryDate ? dayjs(linkedCustomerDeliveryDate) : undefined,
+    });
   };
 
   const getStatusColor = (status: string) => {

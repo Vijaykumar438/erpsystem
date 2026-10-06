@@ -176,6 +176,19 @@ async function hasExistingShippingForSalesOrder(db: any, salesOrderId: string) {
   return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 }
 
+async function getCustomerOrderDeliveryDate(db: any, customerOrderId: string | null) {
+  if (!customerOrderId) {
+    return null;
+  }
+
+  const rows: any = await db.query(
+    'SELECT delivery_date FROM customer_orders WHERE customer_order_id = ?',
+    [customerOrderId]
+  );
+
+  return rows && rows.length > 0 ? rows[0].delivery_date : null;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -298,7 +311,10 @@ export async function POST(request: NextRequest) {
       );
     }
     const dispatchDate = salesOrderId ? productionDispatchDate : (body.dispatchDate !== undefined ? body.dispatchDate : null);
-    const expectedDeliveryDate = body.expectedDeliveryDate !== undefined ? (body.expectedDeliveryDate || null) : null;
+    const linkedCustomerDeliveryDate = await getCustomerOrderDeliveryDate(db, customerOrderId);
+    const expectedDeliveryDate = body.expectedDeliveryDate !== undefined
+      ? (body.expectedDeliveryDate || null)
+      : linkedCustomerDeliveryDate || null;
     const vehicleNumber = body.vehicleNumber !== undefined ? (body.vehicleNumber || null) : null;
     const driverName = body.driverName !== undefined ? (body.driverName || null) : null;
     const driverContact = body.driverContact !== undefined ? (body.driverContact || null) : null;
