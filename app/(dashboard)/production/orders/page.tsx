@@ -25,6 +25,18 @@ import { mmssToSeconds, secondsToMmss, isValidMMSS } from '@/lib/utils/time-form
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
 
+const validateProductionDateRange = (_: unknown, value: [dayjs.Dayjs, dayjs.Dayjs] | null | undefined) => {
+  if (!value || !Array.isArray(value) || value.length !== 2 || !value[0] || !value[1]) {
+    return Promise.resolve();
+  }
+
+  if (dayjs(value[1]).isBefore(dayjs(value[0]), 'day')) {
+    return Promise.reject(new Error('End date must be on or after the start date.'));
+  }
+
+  return Promise.resolve();
+};
+
 export default function ProductionOrdersPage() {
   const [orders, setOrders] = useState<ProductionOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -250,13 +262,26 @@ export default function ProductionOrdersPage() {
 
     setLoading(true);
     try {
+      const selectedRange = values.dateRange;
+      if (!selectedRange || !Array.isArray(selectedRange) || selectedRange.length !== 2 || !selectedRange[0] || !selectedRange[1]) {
+        message.error('Production schedule range is required');
+        setLoading(false);
+        return;
+      }
+
+      if (dayjs(selectedRange[1]).isBefore(dayjs(selectedRange[0]), 'day')) {
+        message.error('End date must be on or after the start date.');
+        setLoading(false);
+        return;
+      }
+
       // Convert actualCycleTime from mm:ss to seconds for storage
       const orderData: any = {
         ...values,
         tenantId,
         tactTime: values.tactTime ?? 0,
-        startDate: values.dateRange[0].toISOString(),
-        endDate: values.dateRange[1].toISOString(),
+        startDate: selectedRange[0].toISOString(),
+        endDate: selectedRange[1].toISOString(),
         createdBy: session?.user?.email,
       };
       delete orderData.dateRange;
@@ -707,9 +732,22 @@ export default function ProductionOrdersPage() {
           <Form.Item
             name="dateRange"
             label="Production Schedule"
-            rules={[{ required: true, message: 'Date range is required' }]}
+            rules={[
+              { required: true, message: 'Date range is required' },
+              { validator: validateProductionDateRange },
+            ]}
           >
-            <RangePicker className="w-full" showTime />
+            <RangePicker
+              className="w-full"
+              showTime
+              disabledDate={(current) => {
+                const selectedRange = form.getFieldValue('dateRange');
+                if (!selectedRange || !selectedRange[0]) {
+                  return false;
+                }
+                return current && current.isBefore(selectedRange[0], 'day');
+              }}
+            />
           </Form.Item>
 
           <Space className="w-full" size="large">

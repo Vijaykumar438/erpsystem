@@ -21,6 +21,25 @@ async function getBlockingOperationForProductionOrder(db: any, productionOrderId
     : null;
 }
 
+function validateProductionDateRange(startDate: string | null | undefined, endDate: string | null | undefined) {
+  if (!startDate || !endDate) {
+    return null;
+  }
+
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return 'Production schedule dates are invalid.';
+  }
+
+  if (end.getTime() < start.getTime()) {
+    return 'Production end date must be on or after the start date.';
+  }
+
+  return null;
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -215,9 +234,29 @@ export async function PUT(
       updateFields.push('operator_name = ?');
       updateValues.push(body.operatorName || null);
     }
+    if (body.startDate !== undefined) {
+      updateFields.push('start_date = ?');
+      updateValues.push(body.startDate || null);
+    }
+    if (body.endDate !== undefined) {
+      updateFields.push('end_date = ?');
+      updateValues.push(body.endDate || null);
+    }
     if (body.actualCycleTime !== undefined) {
       updateFields.push('actual_cycle_time = ?');
       updateValues.push(body.actualCycleTime || null);
+    }
+
+    if (body.startDate !== undefined || body.endDate !== undefined) {
+      const nextStartDate = body.startDate !== undefined ? (body.startDate || null) : current[0]?.start_date ?? null;
+      const nextEndDate = body.endDate !== undefined ? (body.endDate || null) : current[0]?.end_date ?? null;
+      const dateRangeValidationError = validateProductionDateRange(nextStartDate, nextEndDate);
+      if (dateRangeValidationError) {
+        return NextResponse.json({
+          success: false,
+          message: dateRangeValidationError,
+        }, { status: 400 });
+      }
     }
 
     // Always update last_updated (database-specific)

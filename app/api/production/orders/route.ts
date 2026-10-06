@@ -67,6 +67,25 @@ function isDuplicateKeyError(error: unknown) {
   return DUPLICATE_KEY_ERROR_PATTERN.test(message);
 }
 
+function validateProductionDateRange(startDate: string | null | undefined, endDate: string | null | undefined) {
+  if (!startDate || !endDate) {
+    return null;
+  }
+
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return 'Production schedule dates are invalid.';
+  }
+
+  if (end.getTime() < start.getTime()) {
+    return 'Production end date must be on or after the start date.';
+  }
+
+  return null;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -231,8 +250,15 @@ export async function POST(request: NextRequest) {
     const producedQty = body.producedQty !== undefined ? (body.producedQty || 0) : 0;
     const goodCount = body.goodCount !== undefined ? (body.goodCount || 0) : 0;
     const rejectCount = body.rejectCount !== undefined ? (body.rejectCount || 0) : 0;
-    const startDate = body.startDate !== undefined ? body.startDate : null;
-    const endDate = body.endDate !== undefined ? body.endDate : null;
+    const startDate = body.startDate !== undefined ? (body.startDate || null) : null;
+    const endDate = body.endDate !== undefined ? (body.endDate || null) : null;
+    const dateRangeValidationError = validateProductionDateRange(startDate, endDate);
+    if (dateRangeValidationError) {
+      return NextResponse.json({
+        success: false,
+        message: dateRangeValidationError,
+      }, { status: 400 });
+    }
     const rawTactTime = body.tactTime !== undefined && body.tactTime !== null && body.tactTime !== ''
       ? Number(body.tactTime)
       : 0;
