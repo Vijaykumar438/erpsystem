@@ -47,6 +47,26 @@ function isDuplicateKeyError(error: unknown) {
   return DUPLICATE_KEY_ERROR_PATTERN.test(message);
 }
 
+function validateSalesOrderDueDate(dueDate: string | null | undefined) {
+  if (!dueDate) {
+    return null;
+  }
+
+  const due = new Date(dueDate);
+  if (Number.isNaN(due.getTime())) {
+    return 'Due date is invalid.';
+  }
+
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  if (due.getTime() < todayStart.getTime()) {
+    return 'Due date cannot be before today.';
+  }
+
+  return null;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = authenticate(request);
@@ -155,7 +175,14 @@ export async function POST(request: NextRequest) {
     const productDescription = body.productDescription !== undefined ? (body.productDescription || null) : null;
     const quantity = customerOrderQuantity;
     const manufacturingPlant = body.manufacturingPlant !== undefined ? (body.manufacturingPlant || null) : null;
-    const dueDate = body.dueDate !== undefined ? body.dueDate : null;
+    const dueDate = body.dueDate !== undefined ? (body.dueDate || null) : null;
+    const dueDateValidationError = validateSalesOrderDueDate(dueDate);
+    if (dueDateValidationError) {
+      return NextResponse.json({
+        success: false,
+        message: dueDateValidationError,
+      }, { status: 400 });
+    }
     const transportMode = body.transportMode !== undefined ? (body.transportMode || null) : null;
     const priority = body.priority !== undefined ? (body.priority || 'normal') : 'normal';
     const productionNotes = body.productionNotes !== undefined ? (body.productionNotes || null) : null;

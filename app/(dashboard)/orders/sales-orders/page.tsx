@@ -20,6 +20,18 @@ import SalesOrdersTutorial from '@/components/tutorial/SalesOrdersTutorial';
 
 const { TextArea } = Input;
 
+const validateSalesOrderDueDate = (_: unknown, value: dayjs.Dayjs | null | undefined) => {
+  if (!value) {
+    return Promise.resolve();
+  }
+
+  if (dayjs(value).isBefore(dayjs().startOf('day'))) {
+    return Promise.reject(new Error('Due date cannot be before today.'));
+  }
+
+  return Promise.resolve();
+};
+
 export default function SalesOrdersPage() {
   const [orders, setOrders] = useState<SalesOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -174,6 +186,11 @@ export default function SalesOrdersPage() {
 
     setLoading(true);
     try {
+      if (!values.dueDate || dayjs(values.dueDate).isBefore(dayjs().startOf('day'))) {
+        message.error('Due date cannot be before today.');
+        setLoading(false);
+        return;
+      }
 
       const orderData = {
         ...values,
@@ -596,10 +613,16 @@ export default function SalesOrdersPage() {
             <Form.Item
               name="dueDate"
               label="Due Date"
-              rules={[{ required: true, message: 'Due date is required' }]}
+              rules={[
+                { required: true, message: 'Due date is required' },
+                { validator: validateSalesOrderDueDate },
+              ]}
               className="flex-1"
             >
-              <DatePicker className="w-full" />
+              <DatePicker
+                className="w-full"
+                disabledDate={(current) => current && current < dayjs().startOf('day')}
+              />
             </Form.Item>
           </Space>
 

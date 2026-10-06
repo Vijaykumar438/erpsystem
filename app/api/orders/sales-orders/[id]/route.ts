@@ -38,6 +38,26 @@ async function getBlockingProductionOrderForSalesOrder(db: any, salesOrderId: st
     : null;
 }
 
+function validateSalesOrderDueDate(dueDate: string | null | undefined) {
+  if (!dueDate) {
+    return null;
+  }
+
+  const due = new Date(dueDate);
+  if (Number.isNaN(due.getTime())) {
+    return 'Due date is invalid.';
+  }
+
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  if (due.getTime() < todayStart.getTime()) {
+    return 'Due date cannot be before today.';
+  }
+
+  return null;
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -157,6 +177,16 @@ export async function PUT(
         { status: 404 }
       );
     }
+
+    if (body.dueDate !== undefined) {
+      const dueDateValidationError = validateSalesOrderDueDate(body.dueDate || null);
+      if (dueDateValidationError) {
+        return NextResponse.json({
+          success: false,
+          message: dueDateValidationError,
+        }, { status: 400 });
+      }
+    }
     
     // Sales Order Approval Validation: Require approved_by and approval_date when status changes to "approved"
     let approvedBy = body.approvedBy;
@@ -190,6 +220,10 @@ export async function PUT(
     if (body.status !== undefined) {
       updateFields.push('status = ?');
       updateValues.push(body.status);
+    }
+    if (body.dueDate !== undefined) {
+      updateFields.push('due_date = ?');
+      updateValues.push(body.dueDate || null);
     }
     if (body.priority !== undefined) {
       updateFields.push('priority = ?');
