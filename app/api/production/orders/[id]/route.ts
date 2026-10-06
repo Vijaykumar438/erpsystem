@@ -33,6 +33,13 @@ function validateProductionDateRange(startDate: string | null | undefined, endDa
     return 'Production schedule dates are invalid.';
   }
 
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  if (start.getTime() < todayStart.getTime()) {
+    return 'Production start date cannot be before today.';
+  }
+
   if (end.getTime() < start.getTime()) {
     return 'Production end date must be on or after the start date.';
   }

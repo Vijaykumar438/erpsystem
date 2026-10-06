@@ -30,6 +30,10 @@ const validateProductionDateRange = (_: unknown, value: [dayjs.Dayjs, dayjs.Dayj
     return Promise.resolve();
   }
 
+  if (dayjs(value[0]).isBefore(dayjs().startOf('day'))) {
+    return Promise.reject(new Error('Start date cannot be before today.'));
+  }
+
   if (dayjs(value[1]).isBefore(dayjs(value[0]), 'day')) {
     return Promise.reject(new Error('End date must be on or after the start date.'));
   }
@@ -265,6 +269,12 @@ export default function ProductionOrdersPage() {
       const selectedRange = values.dateRange;
       if (!selectedRange || !Array.isArray(selectedRange) || selectedRange.length !== 2 || !selectedRange[0] || !selectedRange[1]) {
         message.error('Production schedule range is required');
+        setLoading(false);
+        return;
+      }
+
+      if (dayjs(selectedRange[0]).isBefore(dayjs().startOf('day'))) {
+        message.error('Start date cannot be before today.');
         setLoading(false);
         return;
       }
@@ -740,13 +750,7 @@ export default function ProductionOrdersPage() {
             <RangePicker
               className="w-full"
               showTime
-              disabledDate={(current) => {
-                const selectedRange = form.getFieldValue('dateRange');
-                if (!selectedRange || !selectedRange[0]) {
-                  return false;
-                }
-                return current && current.isBefore(selectedRange[0], 'day');
-              }}
+              disabledDate={(current) => current && current < dayjs().startOf('day')}
             />
           </Form.Item>
 
