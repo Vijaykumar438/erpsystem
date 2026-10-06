@@ -44,6 +44,8 @@ export default function OperationsPage() {
   });
   const [opInProcessDebugValue, setOpInProcessDebugValue] = useState<number | null>(null);
   const [opCompleteDebugValue, setOpCompleteDebugValue] = useState<number | null>(null);
+  const [debugSummary, setDebugSummary] = useState<any>(null);
+  const [debugModalOpen, setDebugModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingOperation, setEditingOperation] = useState<Operation | null>(null);
@@ -184,17 +186,35 @@ export default function OperationsPage() {
       const response = await api.get(`/api/production/operations?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
+        const opInProcessValue = data.scadaDebug?.opInProcess !== undefined && data.scadaDebug?.opInProcess !== null
+          ? Number(data.scadaDebug.opInProcess)
+          : null;
+        const opCompleteValue = data.scadaDebug?.opComplete !== undefined && data.scadaDebug?.opComplete !== null
+          ? Number(data.scadaDebug.opComplete)
+          : null;
+        const summary = data.debugSummary || {
+          readValues: {
+            OP_Inprocess: opInProcessValue,
+            OP_Complete: opCompleteValue,
+          },
+          statusChanges: {
+            started: [],
+            completed: [],
+          },
+        };
+
         setOperations(data.data || []);
-        setOpInProcessDebugValue(
-          data.scadaDebug?.opInProcess !== undefined && data.scadaDebug?.opInProcess !== null
-            ? Number(data.scadaDebug.opInProcess)
-            : null
-        );
-        setOpCompleteDebugValue(
-          data.scadaDebug?.opComplete !== undefined && data.scadaDebug?.opComplete !== null
-            ? Number(data.scadaDebug.opComplete)
-            : null
-        );
+        setOpInProcessDebugValue(opInProcessValue);
+        setOpCompleteDebugValue(opCompleteValue);
+        setDebugSummary(summary);
+        setDebugModalOpen(true);
+
+        notification.info({
+          message: 'SCADA refresh summary',
+          description: `OP_Inprocess=${opInProcessValue ?? '-'} | OP_Complete=${opCompleteValue ?? '-'} | Pending=${(data.data || []).filter((op: any) => String(op.status || '').toLowerCase() === 'pending').length} | In Progress=${(data.data || []).filter((op: any) => String(op.status || '').toLowerCase() === 'in_progress').length}`,
+          placement: 'topRight',
+          duration: 6,
+        });
       } else {
         message.error(data.message || 'Failed to load operations');
       }
@@ -840,6 +860,59 @@ export default function OperationsPage() {
           }}
         />
       </div>
+
+      <Modal
+        title="SCADA Refresh Debug"
+        open={debugModalOpen}
+        onCancel={() => setDebugModalOpen(false)}
+        footer={[
+          <Button key="close" onClick={() => setDebugModalOpen(false)}>
+            Close
+          </Button>,
+        ]}
+        width={900}
+      >
+        <div className="space-y-5">
+          <div>
+            <h3 className="font-semibold mb-2">Read values</h3>
+            {debugSummary && debugSummary.readValues && Object.keys(debugSummary.readValues).length > 0 ? (
+              <ul className="list-disc pl-5 space-y-1">
+                {Object.entries(debugSummary.readValues).map(([key, value]) => (
+                  <li key={key}><strong>{key}</strong>: {String(value)}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-gray-500">No SCADA values were read for this refresh.</p>
+            )}
+          </div>
+
+          <div>
+            <h3 className="font-semibold mb-2">Status changes</h3>
+            {debugSummary && debugSummary.statusChanges ? (
+              <div className="space-y-3">
+                <div>
+                  <strong>Started (pending → in_progress):</strong>
+                  {debugSummary.statusChanges.started && debugSummary.statusChanges.started.length > 0 ? (
+                    <div className="mt-1 pl-2">{debugSummary.statusChanges.started.join(', ')}</div>
+                  ) : (
+                    <div className="mt-1 text-gray-500 pl-2">None</div>
+                  )}
+                </div>
+                <div>
+                  <strong>Completed (in_progress → completed):</strong>
+                  {debugSummary.statusChanges.completed && debugSummary.statusChanges.completed.length > 0 ? (
+                    <div className="mt-1 pl-2">{debugSummary.statusChanges.completed.join(', ')}</div>
+                  ) : (
+                    <div className="mt-1 text-gray-500 pl-2">None</div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="text-gray-500">No status transitions were executed.</p>
+            )}
+          </div>
+        </div>
+      </Modal>
 
       {/* Add/Edit Modal */}
       <Modal

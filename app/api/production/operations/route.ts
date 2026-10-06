@@ -641,9 +641,41 @@ export async function GET(request: NextRequest) {
     const dbType = detectDatabaseType(config.dbPort);
 
     const scadaMap = await fetchScadaData(db);
+    const debugSummary = {
+      readValues: Object.fromEntries(
+        SCADA_OPERATIONS_TAGS.filter((tag) => scadaMap[tag] !== undefined && scadaMap[tag] !== null)
+          .map((tag) => [tag, scadaMap[tag]])
+      ),
+      statusChanges: {
+        started: [] as string[],
+        completed: [] as string[],
+      },
+    };
 
     if ((scadaMap['OP_Inprocess'] ?? 0) >= 1) {
-      await autoStartPendingOperationFromScada(db, dbType, productionOrderId || undefined);
+      const pendingRows: any = await db.query(
+        productionOrderId
+          ? 'SELECT * FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ? AND production_order_id = ? ORDER BY start_time DESC, created_at DESC'
+          : 'SELECT * FROM operations WHERE LOWER(LTRIM(RTRIM(status))) = ? ORDER BY start_time DESC, created_at DESC',
+        productionOrderId ? ['pending', productionOrderId] : ['pending']
+      );
+
+      if (pendingRows && pendingRows.length > 0) {
+        for (const row of pendingRows) {
+          const startTime = row.start_time || formatSqlDateTime(new Date());
+          const timestampFunction = getStatusTimestampFunction(dbType);
+
+          await db.query(
+            `UPDATE operations
+             SET status = ?, start_time = ?, last_updated = ${timestampFunction}
+             WHERE operation_id = ?`,
+            ['in_progress', startTime, row.operation_id]
+          );
+
+          debugSummary.statusChanges.started.push(row.operation_id);
+          await syncParentStatuses(db, dbType, row.production_order_id || null);
+        }
+      }
     }
 
     if ((scadaMap['OP_Complete'] ?? 0) >= 1) {
@@ -657,6 +689,7 @@ export async function GET(request: NextRequest) {
       if (inProgressRows && inProgressRows.length > 0) {
         for (const row of inProgressRows) {
           await completeOperationFromScada(db, dbType, row);
+          debugSummary.statusChanges.completed.push(row.operation_id);
         }
       }
     }
@@ -700,6 +733,7 @@ export async function GET(request: NextRequest) {
         opInProcess: scadaMap['OP_Inprocess'] ?? null,
         opComplete: scadaMap['OP_Complete'] ?? null,
       },
+      debugSummary,
       source: dbType,
     });
   } catch (error: any) {
