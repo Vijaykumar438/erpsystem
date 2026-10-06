@@ -537,11 +537,10 @@ async function autoStartPendingOperationFromScada(db: any, dbType: string, produ
 
     const nextOperation = pendingOperations[0];
     const startTime = nextOperation.start_time || formatSqlDateTime(new Date());
-    const timestampFunction = getStatusTimestampFunction(dbType);
 
     await db.query(
       `UPDATE operations
-       SET status = ?, start_time = ?, last_updated = ${timestampFunction}
+       SET status = ?, start_time = ?
        WHERE operation_id = ?`,
       ['in_progress', startTime, nextOperation.operation_id]
     );
@@ -663,11 +662,10 @@ export async function GET(request: NextRequest) {
       if (pendingRows && pendingRows.length > 0) {
         for (const row of pendingRows) {
           const startTime = row.start_time || formatSqlDateTime(new Date());
-          const timestampFunction = getStatusTimestampFunction(dbType);
 
           await db.query(
             `UPDATE operations
-             SET status = ?, start_time = ?, last_updated = ${timestampFunction}
+             SET status = ?, start_time = ?
              WHERE operation_id = ?`,
             ['in_progress', startTime, row.operation_id]
           );
