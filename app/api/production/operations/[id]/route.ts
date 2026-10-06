@@ -741,6 +741,10 @@ export async function DELETE(
       return forbiddenResponse('Cannot access another tenant\'s data');
     }
 
+    if (!requireRole(user, ['tenant_admin', 'super_admin'])) {
+      return forbiddenResponse('Only tenant admins or super admins can delete operations');
+    }
+
     if (!process.env.POSTGRES_URL) {
       return NextResponse.json({
         success: false,

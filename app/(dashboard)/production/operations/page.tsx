@@ -575,7 +575,7 @@ export default function OperationsPage() {
         label: 'Delete Operation',
         danger: true,
         onClick: () => handleDelete(operation),
-        disabled: operation.status === 'in_progress',
+        disabled: !canDeleteRecords,
       }
     );
 
