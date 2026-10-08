@@ -437,13 +437,6 @@ export async function DELETE(
       );
     }
 
-    if (current[0].status === 'in_transit') {
-      return NextResponse.json({
-        success: false,
-        message: 'Cannot delete a shipment while it is in transit.',
-      }, { status: 400 });
-    }
-
     await db.query(
       'DELETE FROM shipping_schedules WHERE shipping_id = ?',
       [params.id]
