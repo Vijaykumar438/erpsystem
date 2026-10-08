@@ -536,13 +536,9 @@ export default function OperationsPage() {
     });
   };
 
-  const getAvailableStatuses = (currentStatus?: string): string[] => {
-    if (!currentStatus || currentStatus === 'pending') {
-      return ['in_progress'];
-    }
-
-    // Only allow live operational transitions in the UI.
-    // Completed and cancelled are not selectable actions here.
+  const getAvailableStatuses = (_currentStatus?: string): string[] => {
+    // In-progress is driven automatically by the system/SCADA workflow.
+    // Do not expose a manual UI action for it.
     return [];
   };
 
