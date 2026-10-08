@@ -225,6 +225,10 @@ export async function DELETE(
       return forbiddenResponse('Cannot access another tenant\'s data');
     }
 
+    if (!requireRole(user, ['tenant_admin', 'super_admin'])) {
+      return forbiddenResponse('Only tenant admins or super admins can delete customer orders');
+    }
+
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
 
@@ -241,25 +245,28 @@ export async function DELETE(
       );
     }
 
-    const blockingHierarchy = await getBlockingHierarchyForCustomerOrder(db, params.id);
-    if (blockingHierarchy) {
-      const blockingMessage = blockingHierarchy.production_order_id
-        ? `Cannot delete customer order ${params.id} because sales order ${blockingHierarchy.sales_order_id} has production order ${blockingHierarchy.production_order_id} below this hierarchy. Delete or cancel the production order first.`
-        : `Cannot delete customer order ${params.id} because sales order ${blockingHierarchy.sales_order_id} exists below this hierarchy. Delete the sales order first.`;
+    const isInProduction = current[0]?.status === 'in_production';
+    if (!isInProduction) {
+      const blockingHierarchy = await getBlockingHierarchyForCustomerOrder(db, params.id);
+      if (blockingHierarchy) {
+        const blockingMessage = blockingHierarchy.production_order_id
+          ? `Cannot delete customer order ${params.id} because sales order ${blockingHierarchy.sales_order_id} has production order ${blockingHierarchy.production_order_id} below this hierarchy. Delete or cancel the production order first.`
+          : `Cannot delete customer order ${params.id} because sales order ${blockingHierarchy.sales_order_id} exists below this hierarchy. Delete the sales order first.`;
 
-      return NextResponse.json(
-        {
-          success: false,
-          message: blockingMessage,
-          error: 'HIERARCHY_DELETE_BLOCKED',
-          hierarchy: {
-            customerOrderId: params.id,
-            salesOrderId: blockingHierarchy.sales_order_id,
-            productionOrderId: blockingHierarchy.production_order_id || null,
+        return NextResponse.json(
+          {
+            success: false,
+            message: blockingMessage,
+            error: 'HIERARCHY_DELETE_BLOCKED',
+            hierarchy: {
+              customerOrderId: params.id,
+              salesOrderId: blockingHierarchy.sales_order_id,
+              productionOrderId: blockingHierarchy.production_order_id || null,
+            },
           },
-        },
-        { status: 409 }
-      );
+          { status: 409 }
+        );
+      }
     }
 
     await db.query(

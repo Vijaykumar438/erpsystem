@@ -385,7 +385,7 @@ export default function SalesOrdersPage() {
       label: 'Delete Order',
       danger: true,
       onClick: () => handleDelete(order),
-      disabled: !canDeleteRecords || order.status === 'in_production',
+      disabled: !canDeleteRecords,
       }
     );
 

@@ -331,6 +331,10 @@ export async function DELETE(
       return forbiddenResponse('Cannot access another tenant\'s data');
     }
 
+    if (!requireRole(user, ['tenant_admin', 'super_admin'])) {
+      return forbiddenResponse('Only tenant admins or super admins can delete sales orders');
+    }
+
     if (!process.env.POSTGRES_URL) {
       return NextResponse.json({
         success: false,
@@ -354,20 +358,23 @@ export async function DELETE(
       );
     }
 
-    const blockingProductionOrder = await getBlockingProductionOrderForSalesOrder(db, params.id);
-    if (blockingProductionOrder) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: `Cannot delete sales order ${params.id} because production order ${blockingProductionOrder.production_order_id} exists below this hierarchy. Delete or cancel the production order first.`,
-          error: 'HIERARCHY_DELETE_BLOCKED',
-          hierarchy: {
-            salesOrderId: params.id,
-            productionOrderId: blockingProductionOrder.production_order_id,
+    const isInProduction = current[0]?.status === 'in_production';
+    if (!isInProduction) {
+      const blockingProductionOrder = await getBlockingProductionOrderForSalesOrder(db, params.id);
+      if (blockingProductionOrder) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Cannot delete sales order ${params.id} because production order ${blockingProductionOrder.production_order_id} exists below this hierarchy. Delete or cancel the production order first.`,
+            error: 'HIERARCHY_DELETE_BLOCKED',
+            hierarchy: {
+              salesOrderId: params.id,
+              productionOrderId: blockingProductionOrder.production_order_id,
+            },
           },
-        },
-        { status: 409 }
-      );
+          { status: 409 }
+        );
+      }
     }
 
     await db.query(
