@@ -689,7 +689,7 @@ export default function CustomerOrdersPage() {
               ]}
               className="flex-1"
             >
-              <DatePicker className="w-full" />
+              <DatePicker className="w-full" disabled />
             </Form.Item>
           </Space>
 
