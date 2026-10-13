@@ -4,6 +4,7 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapProductionOrderResponse } from '@/lib/utils/data-mapper';
+import { syncProductionOrderProducedQtyFromScada } from '@/lib/utils/production-progress';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
 async function getSalesOrderDetails(db: any, salesOrderId: string) {
@@ -156,6 +157,26 @@ export async function GET(request: NextRequest) {
     query += ' ORDER BY created_at DESC';
 
     const orders: any = await db.query(query, params);
+
+    // Refresh produced_qty for in-progress orders from their linked operations before returning,
+    // so the dashboard/progress bar always reflects the latest order-specific processed count.
+    for (const order of orders) {
+      const orderId = order?.production_order_id;
+      const orderStatus = String(order?.status || '').trim().toLowerCase();
+      if (!orderId || orderStatus !== 'in_progress') {
+        continue;
+      }
+
+      const refreshedProducedQty = await syncProductionOrderProducedQtyFromScada(
+        db,
+        dbType,
+        String(orderId)
+      );
+
+      if (refreshedProducedQty !== null) {
+        order.produced_qty = refreshedProducedQty;
+      }
+    }
 
     // Map snake_case to camelCase
     const mappedOrders = orders.map(mapProductionOrderResponse);

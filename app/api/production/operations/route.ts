@@ -708,7 +708,6 @@ export async function GET(request: NextRequest) {
     // For in_progress operations, fetch live SCADA data and attach
     const hasInProgress = mappedOperations.some((op: any) => normalizeStatus(op.status) === 'in_progress');
     if (hasInProgress && Object.keys(scadaMap).length > 0) {
-      const scadaProcessedCount = scadaMap['S6_BTL_PROCESSED_CNT'];
       for (const op of mappedOperations) {
         if (normalizeStatus(op.status) === 'in_progress') {
           op.scadaLive = scadaMap;
@@ -716,8 +715,7 @@ export async function GET(request: NextRequest) {
             await syncProductionOrderProducedQtyFromScada(
               db,
               dbType,
-              op.productionOrderId,
-              scadaProcessedCount != null ? Number(scadaProcessedCount) : null
+              op.productionOrderId
             );
           }
         }

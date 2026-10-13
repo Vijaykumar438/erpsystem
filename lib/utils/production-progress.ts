@@ -31,7 +31,38 @@ function parseDateValue(value?: string | Date | number | null) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-async function getScadaProcessedCount(db: DatabaseConnection): Promise<number | null> {
+async function getOperationProcessedCount(
+  db: DatabaseConnection,
+  productionOrderId: string
+): Promise<number | null> {
+  const rows: any = await db.query(
+    `SELECT s6_btl_processed_cnt
+     FROM operations
+     WHERE CAST(production_order_id AS NVARCHAR(50)) = ?
+     ORDER BY start_time DESC, created_at DESC`,
+    [productionOrderId]
+  );
+
+  const rawValue = rows?.[0]?.s6_btl_processed_cnt;
+  if (rawValue === null || rawValue === undefined || rawValue === '') {
+    return null;
+  }
+
+  const parsedValue = Number(rawValue);
+  return Number.isFinite(parsedValue) ? Math.max(0, Math.floor(parsedValue)) : null;
+}
+
+async function getScadaProcessedCount(
+  db: DatabaseConnection,
+  productionOrderId?: string | null
+): Promise<number | null> {
+  if (productionOrderId) {
+    const operationProcessedCount = await getOperationProcessedCount(db, productionOrderId);
+    if (operationProcessedCount !== null) {
+      return operationProcessedCount;
+    }
+  }
+
   const rows: any = await db.query(
     'SELECT tag_value FROM scada_data WHERE tag_name = ?',
     [S6_PROCESSED_COUNT_TAG]
@@ -43,7 +74,7 @@ async function getScadaProcessedCount(db: DatabaseConnection): Promise<number | 
   }
 
   const parsedValue = Number(rawValue);
-  return Number.isFinite(parsedValue) ? parsedValue : null;
+  return Number.isFinite(parsedValue) ? Math.max(0, Math.floor(parsedValue)) : null;
 }
 
 async function getLatestScadaTagValue(
@@ -174,15 +205,17 @@ export async function syncProductionOrderProducedQtyFromScada(
 
   const productCode = productionOrders[0].product_code;
   const plannedQty = Number(productionOrders[0].planned_qty) || 0;
-  const scadaCount = scadaProcessedCount ?? (await getScadaProcessedCount(db));
+  const resolvedProcessedCount = productionOrderId
+    ? await getScadaProcessedCount(db, productionOrderId)
+    : scadaProcessedCount ?? (await getScadaProcessedCount(db));
 
-  if (scadaCount === null) {
+  if (resolvedProcessedCount === null) {
     return null;
   }
 
-  // S6_BTL_PROCESSED_CNT is already the actual processed quantity from the SCADA tag.
-  // Do not divide by balls-per-product here; that conversion incorrectly turns a bottle count into a lower, misleading value.
-  const producedQty = Math.max(0, Math.floor(scadaCount));
+  // Prefer the order-specific value from the linked operations row for S6_BTL_PROCESSED_CNT.
+  // This prevents a global SCADA tag value from another production order from overwriting the correct PO total.
+  const producedQty = Math.max(0, Math.floor(resolvedProcessedCount));
   const clampedProducedQty = plannedQty > 0 ? Math.min(plannedQty, producedQty) : producedQty;
 
   await db.query(
