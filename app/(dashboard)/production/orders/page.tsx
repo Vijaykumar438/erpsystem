@@ -41,6 +41,21 @@ const validateProductionDateRange = (_: unknown, value: [dayjs.Dayjs, dayjs.Dayj
   return Promise.resolve();
 };
 
+const formatLocalDateTimeForDatabase = (value: dayjs.Dayjs | Date | string | null | undefined) => {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = dayjs(value);
+  if (!parsed.isValid()) {
+    return null;
+  }
+
+  // Preserve the selected local wall-clock time in the database instead of converting
+  // it to UTC, which was shifting values like 16:00 to 10:30 in a +05:30 timezone.
+  return parsed.format('YYYY-MM-DD HH:mm:ss');
+};
+
 export default function ProductionOrdersPage() {
   const [orders, setOrders] = useState<ProductionOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -290,8 +305,8 @@ export default function ProductionOrdersPage() {
         ...values,
         tenantId,
         tactTime: values.tactTime ?? 0,
-        startDate: selectedRange[0].toISOString(),
-        endDate: selectedRange[1].toISOString(),
+        startDate: formatLocalDateTimeForDatabase(selectedRange[0]),
+        endDate: formatLocalDateTimeForDatabase(selectedRange[1]),
         createdBy: session?.user?.email,
       };
       delete orderData.dateRange;
