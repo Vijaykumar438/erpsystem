@@ -667,10 +667,28 @@ export default function CustomerOrdersPage() {
             <Form.Item
               name="orderDate"
               label="Order Date"
-              rules={[{ required: true, message: 'Order date is required' }]}
+              rules={[
+                { required: true, message: 'Order date is required' },
+                () => ({
+                  validator(_, value) {
+                    if (!value) {
+                      return Promise.resolve();
+                    }
+
+                    if (dayjs(value).isBefore(dayjs().startOf('day'))) {
+                      return Promise.reject(new Error('Order date cannot be in the past.'));
+                    }
+
+                    return Promise.resolve();
+                  },
+                }),
+              ]}
               className="flex-1"
             >
-              <DatePicker className="w-full" />
+              <DatePicker
+                className="w-full"
+                disabledDate={(current) => current && current < dayjs().startOf('day')}
+              />
             </Form.Item>
 
             <Form.Item
@@ -678,18 +696,31 @@ export default function CustomerOrdersPage() {
               label="Delivery Date"
               rules={[
                 { required: true, message: 'Delivery date is required' },
-                ({ getFieldValue }) => ({
+                () => ({
                   validator(_, value) {
-                    if (!value || !getFieldValue('orderDate') || value >= getFieldValue('orderDate')) {
+                    if (!value) {
                       return Promise.resolve();
                     }
-                    return Promise.reject(new Error('Delivery date must be on or after order date'));
+
+                    if (dayjs(value).isBefore(dayjs().startOf('day'))) {
+                      return Promise.reject(new Error('Delivery date cannot be in the past.'));
+                    }
+
+                    const orderDate = form.getFieldValue('orderDate');
+                    if (orderDate && dayjs(value).isBefore(dayjs(orderDate), 'day')) {
+                      return Promise.reject(new Error('Delivery date must be on or after order date'));
+                    }
+
+                    return Promise.resolve();
                   },
                 }),
               ]}
               className="flex-1"
             >
-              <DatePicker className="w-full" disabled />
+              <DatePicker
+                className="w-full"
+                disabledDate={(current) => current && current < dayjs().startOf('day')}
+              />
             </Form.Item>
           </Space>
 

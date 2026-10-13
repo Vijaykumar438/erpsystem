@@ -34,6 +34,36 @@ function isDuplicateKeyError(error: unknown) {
   return DUPLICATE_KEY_ERROR_PATTERN.test(message);
 }
 
+function validateCustomerOrderDates(orderDate: string | null | undefined, deliveryDate: string | null | undefined) {
+  if (!orderDate || !deliveryDate) {
+    return null;
+  }
+
+  const order = new Date(orderDate);
+  const delivery = new Date(deliveryDate);
+
+  if (Number.isNaN(order.getTime()) || Number.isNaN(delivery.getTime())) {
+    return 'Customer order dates are invalid.';
+  }
+
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  if (order.getTime() < todayStart.getTime()) {
+    return 'Order date cannot be in the past.';
+  }
+
+  if (delivery.getTime() < todayStart.getTime()) {
+    return 'Delivery date cannot be in the past.';
+  }
+
+  if (delivery.getTime() < order.getTime()) {
+    return 'Delivery date must be on or after the order date.';
+  }
+
+  return null;
+}
+
 export async function GET(request: NextRequest) {
   try {
     // Verify authentication
@@ -129,6 +159,13 @@ export async function POST(request: NextRequest) {
     const customerName = body.customerName !== undefined ? body.customerName : null;
     const orderDate = body.orderDate !== undefined ? body.orderDate : null;
     const deliveryDate = body.deliveryDate !== undefined ? body.deliveryDate : null;
+    const dateValidationError = validateCustomerOrderDates(orderDate, deliveryDate);
+    if (dateValidationError) {
+      return NextResponse.json({
+        success: false,
+        message: dateValidationError,
+      }, { status: 400 });
+    }
     const deliveryLocation = body.deliveryLocation !== undefined ? body.deliveryLocation : null;
     const productCode = body.productCode !== undefined ? body.productCode : null;
     const quantity = body.quantity !== undefined ? body.quantity : null;
