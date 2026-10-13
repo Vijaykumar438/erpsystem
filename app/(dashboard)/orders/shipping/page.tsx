@@ -714,9 +714,29 @@ export default function ShippingPage() {
             <Form.Item
               name="expectedDeliveryDate"
               label="Expected Delivery Date"
+              rules={[
+                () => ({
+                  validator(_, value) {
+                    if (!value) {
+                      return Promise.resolve();
+                    }
+
+                    if (dayjs(value).isBefore(dayjs().startOf('day'))) {
+                      return Promise.reject(new Error('Expected delivery date cannot be in the past.'));
+                    }
+
+                    return Promise.resolve();
+                  },
+                }),
+              ]}
               className="flex-1"
             >
-              <DatePicker showTime className="w-full" placeholder="Expected delivery" />
+              <DatePicker
+                showTime
+                className="w-full"
+                placeholder="Expected delivery"
+                disabledDate={(current) => current && current < dayjs().startOf('day')}
+              />
             </Form.Item>
           </Space>
 
