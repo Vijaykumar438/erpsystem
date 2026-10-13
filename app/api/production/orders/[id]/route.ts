@@ -94,7 +94,7 @@ export async function GET(
 
     const order = orders[0];
     const orderStatus = String(order?.status || '').trim().toLowerCase();
-    if (['in_progress', 'quality_check', 'completed'].includes(orderStatus)) {
+    if (['in_progress', 'quality_check'].includes(orderStatus)) {
       const dbType = detectDatabaseType(config.dbPort);
       const refreshedProducedQty = await syncProductionOrderProducedQtyFromScada(
         db,
