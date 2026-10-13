@@ -219,9 +219,11 @@ export default function ProductionOrdersPage() {
   const handleAdd = () => {
     setEditingOrder(null);
     form.resetFields();
+    const now = dayjs();
     form.setFieldsValue({
       tactTime: 10,
       priority: 'normal',
+      dateRange: [now, now.add(1, 'day')],
     });
     setModalOpen(true);
   };
