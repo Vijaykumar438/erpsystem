@@ -4,6 +4,7 @@ import { getTenantDbConfig } from '@/lib/db/db';
 import { getTenantDb } from '@/lib/db/tenant-db';
 import { detectDatabaseType } from '@/lib/db/db-types';
 import { mapProductionOrderResponse } from '@/lib/utils/data-mapper';
+import { syncProductionOrderProducedQtyFromScada } from '@/lib/utils/production-progress';
 import { logAuditEvent, serializeForAudit, getIpAddress, getUserAgent } from '@/lib/utils/audit-logger';
 
 async function getBlockingOperationForProductionOrder(db: any, productionOrderId: string) {
@@ -91,9 +92,24 @@ export async function GET(
       );
     }
 
+    const order = orders[0];
+    const orderStatus = String(order?.status || '').trim().toLowerCase();
+    if (['in_progress', 'quality_check', 'completed'].includes(orderStatus)) {
+      const dbType = detectDatabaseType(config.dbPort);
+      const refreshedProducedQty = await syncProductionOrderProducedQtyFromScada(
+        db,
+        dbType,
+        String(order.production_order_id)
+      );
+
+      if (refreshedProducedQty !== null) {
+        order.produced_qty = refreshedProducedQty;
+      }
+    }
+
     return NextResponse.json({
       success: true,
-      data: mapProductionOrderResponse(orders[0]),
+      data: mapProductionOrderResponse(order),
     });
   } catch (error: any) {
     console.error('Fetch production order error:', error);

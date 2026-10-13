@@ -158,7 +158,7 @@ export async function GET(request: NextRequest) {
 
     const orders: any = await db.query(query, params);
 
-    // Refresh produced_qty for active/quality/completed orders from their linked operations
+    // Refresh produced_qty for active/quality orders from their linked operations
     // before returning, so the dashboard/progress bar always reflects the latest order-specific
     // processed count through the full lifecycle up to completion.
     const PRODUCED_QTY_REFRESH_STATUSES = new Set(['in_progress', 'quality_check', 'completed']);
