@@ -36,12 +36,13 @@ async function getMSSQLPool(config: TenantConfig): Promise<sql.ConnectionPool> {
       encrypt: true, // Use encryption
       trustServerCertificate: true, // For local/dev environments
       enableArithAbort: true,
-      connectTimeout: 20000,
+      connectTimeout: 30000,
+      requestTimeout: 300000,
     },
     pool: {
       max: 5,
       min: 0,
-      idleTimeoutMillis: 30000,
+      idleTimeoutMillis: 60000,
     },
   });
 

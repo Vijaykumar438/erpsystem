@@ -647,9 +647,6 @@ export default function QualityInspectionPage() {
                 </Col>
               </Row>
 
-              <div className="text-sm text-gray-600 mt-2">
-                Only the two required defect classifications are tracked for this inspection.
-              </div>
             </div>
           )}
 

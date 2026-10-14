@@ -28,7 +28,7 @@ import {
 import { REQUIRED_TABLES_SCHEMA, COLUMN_TYPE_MAPPINGS } from '@/lib/utils/required-schema';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 type OperationStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'skipped';
 

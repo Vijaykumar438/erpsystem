@@ -6,7 +6,7 @@ import { authenticate, unauthorizedResponse } from '@/lib/utils/auth-middleware'
 import { REQUIRED_TABLES_SCHEMA, COLUMN_TYPE_MAPPINGS } from '@/lib/utils/required-schema';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 export async function POST(request: NextRequest) {
   try {
