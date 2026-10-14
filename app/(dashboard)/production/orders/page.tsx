@@ -53,11 +53,12 @@ const formatIstDateTimeForDatabase = (value: dayjs.Dayjs | Date | string | null 
     return null;
   }
 
-  const parsed = typeof value === 'string'
-    ? dayjs.tz(value, 'YYYY-MM-DD HH:mm:ss', IST_TIMEZONE)
-    : dayjs(value).tz(IST_TIMEZONE);
+  const parsed = dayjs(value);
+  if (!parsed.isValid()) {
+    return null;
+  }
 
-  return parsed.isValid() ? parsed.format('YYYY-MM-DD HH:mm:ss') : null;
+  return parsed.tz(IST_TIMEZONE).format('YYYY-MM-DD HH:mm:ss');
 };
 
 const parseIstDate = (value: string | Date | dayjs.Dayjs | null | undefined) => {
@@ -65,11 +66,24 @@ const parseIstDate = (value: string | Date | dayjs.Dayjs | null | undefined) => 
     return null;
   }
 
-  const parsed = typeof value === 'string'
-    ? dayjs.tz(value, 'YYYY-MM-DD HH:mm:ss', IST_TIMEZONE)
-    : dayjs(value).tz(IST_TIMEZONE);
+  const raw = String(value).trim();
+  if (!raw) {
+    return null;
+  }
 
-  return parsed.isValid() ? parsed : null;
+  // SQL values like '2026-10-14 13:43:00' are already in IST wall-clock form.
+  // Interpreting them as browser-local time causes the browser to shift them again.
+  if (!raw.includes('T') && !raw.includes('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+    const [datePart, timePart = '00:00:00'] = raw.split(' ');
+    const [year, month, day] = datePart.split('-').map(Number);
+    const [hour, minute, second = 0] = timePart.split(':').map(Number);
+
+    const utcMs = Date.UTC(year, month - 1, day, hour, minute, second) - ((5 * 60 + 30) * 60 * 1000);
+    return dayjs(new Date(utcMs)).tz(IST_TIMEZONE);
+  }
+
+  const parsed = dayjs(value);
+  return parsed.isValid() ? parsed.tz(IST_TIMEZONE) : null;
 };
 
 export default function ProductionOrdersPage() {
@@ -1021,13 +1035,13 @@ export default function ProductionOrdersPage() {
                 <div>
                   <label className="text-sm text-gray-500">Start Date</label>
                   <p className="font-medium">
-                    {dayjs(viewingOrder.startDate).format('MMM DD, YYYY HH:mm')}
+                    {parseIstDate(viewingOrder.startDate)?.format('MMM DD, YYYY HH:mm') || '-'}
                   </p>
                 </div>
                 <div>
                   <label className="text-sm text-gray-500">End Date</label>
                   <p className="font-medium">
-                    {dayjs(viewingOrder.endDate).format('MMM DD, YYYY HH:mm')}
+                    {parseIstDate(viewingOrder.endDate)?.format('MMM DD, YYYY HH:mm') || '-'}
                   </p>
                 </div>
                 <div>
