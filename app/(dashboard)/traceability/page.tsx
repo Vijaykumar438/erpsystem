@@ -486,32 +486,66 @@ export default function TraceabilityPage() {
               {reverseHierarchy?.productionOrders?.length > 0 && (
                 <div className="rounded-xl border border-emerald-200 bg-white p-4 shadow-sm md:col-span-2 xl:col-span-3">
                   <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-600">Production Orders</div>
-                  <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    {reverseHierarchy.productionOrders.map((po: any, index: number) => (
-                      <div key={po.productionOrderId || index} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                        <div className="font-semibold text-gray-800">{po.productionOrderId}</div>
-                        <div className="mt-2 text-sm text-gray-600">Product: {po.productCode || '-'}</div>
-                        <div className="text-sm text-gray-600">Planned Qty: {po.plannedQty ?? '-'}</div>
-                        <div className="text-sm text-gray-600">Produced Qty: {po.producedQty ?? '-'}</div>
-                        <div className="text-sm text-gray-600">Status: {po.status || '-'}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                  <div className="mt-4 space-y-4">
+                    {reverseHierarchy.productionOrders.map((po: any, index: number) => {
+                      const poOperations = (reverseHierarchy.operations || []).filter(
+                        (operation: any) => operation.productionOrderId === po.productionOrderId
+                      );
+                      const poInspections = (reverseHierarchy.inspections || []).filter(
+                        (inspection: any) => inspection.productionOrderId === po.productionOrderId
+                      );
+                      const mainInspection = poInspections[0] || null;
 
-              {reverseHierarchy?.operations?.length > 0 && (
-                <div className="rounded-xl border border-amber-200 bg-white p-4 shadow-sm md:col-span-2 xl:col-span-3">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-600">Operations</div>
-                  <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    {reverseHierarchy.operations.map((operation: any, index: number) => (
-                      <div key={operation.operationId || index} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                        <div className="font-semibold text-gray-800">{operation.operationId}</div>
-                        <div className="mt-2 text-sm text-gray-600">Status: {operation.status}</div>
-                        <div className="text-sm text-gray-600">Operator: {operation.operatorName || '-'}</div>
-                        <div className="text-sm text-gray-600">Actual Cycle Time: {operation.actualCycleTime ? `${operation.actualCycleTime} min` : '-'}</div>
-                      </div>
-                    ))}
+                      return (
+                        <div key={po.productionOrderId || index} className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                          <div className="mb-3 border-b border-emerald-200 pb-2">
+                            <div className="text-lg font-semibold text-gray-800">{po.productionOrderId}</div>
+                            <div className="mt-1 text-sm text-gray-600">
+                              Product: {po.productCode || '-'} | Planned: {po.plannedQty ?? '-'} | Produced: {po.producedQty ?? '-'} | Status: {po.status || '-'}
+                            </div>
+                          </div>
+
+                          <div className="grid gap-4 lg:grid-cols-2">
+                            <div>
+                              <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-amber-600">Operations</div>
+                              {poOperations.length > 0 ? (
+                                <div className="space-y-2">
+                                  {poOperations.map((operation: any, opIndex: number) => (
+                                    <div key={operation.operationId || opIndex} className="rounded-lg border border-gray-200 bg-white p-3">
+                                      <div className="font-medium text-gray-800">{operation.operationId}</div>
+                                      <div className="mt-1 text-xs text-gray-600">Status: {operation.status || '-'}</div>
+                                      <div className="text-xs text-gray-600">Operator: {operation.operatorName || '-'}</div>
+                                      <div className="text-xs text-gray-600">Cycle Time: {operation.actualCycleTime ? `${operation.actualCycleTime} min` : '-'}</div>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <div className="rounded-lg border border-dashed border-gray-300 bg-white p-3 text-sm text-gray-500">
+                                  No operations recorded for this production order yet.
+                                </div>
+                              )}
+                            </div>
+
+                            <div>
+                              <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-red-600">Inspection</div>
+                              {mainInspection ? (
+                                <div className="rounded-lg border border-red-200 bg-white p-3">
+                                  <div className="font-medium text-gray-800">{mainInspection.qualityId || mainInspection.qualityInspectionId || 'Inspection record'}</div>
+                                  <div className="mt-1 text-xs text-gray-600">Result: {mainInspection.disposition || mainInspection.inspectionResult || 'Not specified'}</div>
+                                  <div className="text-xs text-gray-600">Passed: {mainInspection.passed ?? '-'}</div>
+                                  <div className="text-xs text-gray-600">Failed: {mainInspection.failed ?? '-'}</div>
+                                  <div className="text-xs text-gray-600">Inspector: {mainInspection.inspector || '-'}</div>
+                                </div>
+                              ) : (
+                                <div className="rounded-lg border border-dashed border-gray-300 bg-white p-3 text-sm text-gray-500">
+                                  No inspection recorded for this production order yet.
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
