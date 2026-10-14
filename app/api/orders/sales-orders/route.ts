@@ -19,6 +19,19 @@ async function getCustomerOrderQuantity(db: any, customerOrderId: string) {
   return customerOrders[0].quantity;
 }
 
+async function getCustomerOrderDeliveryDate(db: any, customerOrderId: string) {
+  const customerOrders: any = await db.query(
+    'SELECT delivery_date FROM customer_orders WHERE customer_order_id = ?',
+    [customerOrderId]
+  );
+
+  if (!customerOrders || customerOrders.length === 0) {
+    return null;
+  }
+
+  return customerOrders[0].delivery_date || null;
+}
+
 const SALES_ORDER_ID_PATTERN = /^SO-(\d+)$/;
 const DUPLICATE_KEY_ERROR_PATTERN = /duplicate key|primary key constraint/i;
 
@@ -164,6 +177,8 @@ export async function POST(request: NextRequest) {
         }, { status: 404 });
       }
 
+      const customerOrderDeliveryDate = await getCustomerOrderDeliveryDate(db, body.customerOrderId);
+
     const requestedSalesOrderId = typeof body.salesOrderId === 'string' && body.salesOrderId.trim().length > 0
       ? body.salesOrderId.trim()
       : null;
@@ -175,7 +190,7 @@ export async function POST(request: NextRequest) {
     const productDescription = body.productDescription !== undefined ? (body.productDescription || null) : null;
     const quantity = customerOrderQuantity;
     const manufacturingPlant = body.manufacturingPlant !== undefined ? (body.manufacturingPlant || null) : null;
-    const dueDate = body.dueDate !== undefined ? (body.dueDate || null) : null;
+    const dueDate = body.dueDate !== undefined ? (body.dueDate || customerOrderDeliveryDate || null) : (customerOrderDeliveryDate || null);
     const dueDateValidationError = validateSalesOrderDueDate(dueDate);
     if (dueDateValidationError) {
       return NextResponse.json({

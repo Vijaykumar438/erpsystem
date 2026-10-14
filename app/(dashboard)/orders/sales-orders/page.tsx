@@ -232,6 +232,7 @@ export default function SalesOrdersPage() {
         productCode: customerOrder.productCode,
         productDescription: product?.description || product?.productName || '',
         quantity: customerOrder.quantity,
+        dueDate: customerOrder.deliveryDate ? dayjs(customerOrder.deliveryDate) : undefined,
       });
     }
   };
