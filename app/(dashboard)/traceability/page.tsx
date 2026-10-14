@@ -85,31 +85,59 @@ export default function TraceabilityPage() {
         shippingSchedule = shippingPayload.success ? shippingPayload.data : null;
       }
 
-      if (!productionOrderId && shippingSchedule?.salesOrderId) {
-        const productionOrdersResponse = await api.get(`/api/production/orders?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: [] }) }));
-        const productionOrdersPayload = await productionOrdersResponse.json();
-        const productionOrders = productionOrdersPayload.success ? productionOrdersPayload.data || [] : [];
-        const matchingProductionOrder = productionOrders.find((po: any) => po.salesOrderId === shippingSchedule.salesOrderId);
-        productionOrderId = matchingProductionOrder?.productionOrderId || null;
+      const productionOrdersResponse = await api.get(`/api/production/orders?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: [] }) }));
+      const productionOrdersPayload = await productionOrdersResponse.json();
+      const allProductionOrders = productionOrdersPayload.success ? productionOrdersPayload.data || [] : [];
+
+      let relatedProductionOrders: any[] = [];
+
+      if (shippingSchedule?.salesOrderId) {
+        relatedProductionOrders = allProductionOrders.filter((po: any) => po.salesOrderId === shippingSchedule.salesOrderId);
       }
 
-      const [productionOrdersRes, operationsRes, qualityRes] = await Promise.all([
-        productionOrderId
-          ? api.get(`/api/production/orders/${productionOrderId}?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: null }) }))
-          : Promise.resolve({ json: async () => ({ success: false, data: null }) }),
-        productionOrderId
-          ? api.get(`/api/production/operations?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: [] }) }))
-          : Promise.resolve({ json: async () => ({ success: false, data: [] }) }),
-        productionOrderId
-          ? api.get(`/api/quality/inspections?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: [] }) }))
-          : Promise.resolve({ json: async () => ({ success: false, data: [] }) }),
+      if (relatedProductionOrders.length === 0 && productionOrderId) {
+        const directOrder = allProductionOrders.find((po: any) => po.productionOrderId === productionOrderId);
+        if (directOrder) {
+          relatedProductionOrders = [directOrder];
+        }
+      }
+
+      if (relatedProductionOrders.length === 0 && bottle.productionOrderId) {
+        const directOrder = allProductionOrders.find((po: any) => po.productionOrderId === bottle.productionOrderId);
+        if (directOrder) {
+          relatedProductionOrders = [directOrder];
+        }
+      }
+
+      if (relatedProductionOrders.length === 0 && shippingSchedule?.salesOrderId) {
+        const directOrder = allProductionOrders.find((po: any) => po.salesOrderId === shippingSchedule.salesOrderId);
+        if (directOrder) {
+          relatedProductionOrders = [directOrder];
+        }
+      }
+
+      if (relatedProductionOrders.length === 0 && productionOrderId) {
+        const productionOrderRes = await api.get(`/api/production/orders/${productionOrderId}?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: null }) }));
+        const productionOrderPayload = await productionOrderRes.json();
+        const productionOrder = productionOrderPayload.success ? productionOrderPayload.data : null;
+        if (productionOrder) {
+          relatedProductionOrders = [productionOrder];
+        }
+      }
+
+      const productionOrder = relatedProductionOrders[0] || null;
+      const relatedProductionOrderIds = relatedProductionOrders
+        .map((po: any) => po.productionOrderId)
+        .filter(Boolean);
+
+      const [operationsRes, qualityRes] = await Promise.all([
+        api.get(`/api/production/operations?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: [] }) })),
+        api.get(`/api/quality/inspections?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: [] }) })),
       ]);
 
-      const productionOrderPayload = await productionOrdersRes.json();
       const operationsPayload = await operationsRes.json();
       const qualityPayload = await qualityRes.json();
 
-      const productionOrder = productionOrderPayload.success ? productionOrderPayload.data : null;
       const allOperations = operationsPayload.success ? operationsPayload.data || [] : [];
       const inspectionList = qualityPayload.success ? qualityPayload.data || [] : [];
 
@@ -123,27 +151,25 @@ export default function TraceabilityPage() {
         ) || null;
       }
 
-      const operations = allOperations.filter((operation: any) => operation.productionOrderId === productionOrderId);
-      const matchingInspection = inspectionList.find((inspection: any) =>
-        inspection.productionOrderId === productionOrderId &&
+      const operations = allOperations.filter((operation: any) =>
+        relatedProductionOrderIds.includes(operation.productionOrderId) ||
+        (productionOrderId && operation.productionOrderId === productionOrderId)
+      );
+
+      const matchingInspections = inspectionList.filter((inspection: any) =>
+        relatedProductionOrderIds.includes(inspection.productionOrderId) ||
+        (productionOrderId && inspection.productionOrderId === productionOrderId)
+      );
+      const matchingInspection = matchingInspections.find((inspection: any) =>
         (!inspection.bottleId || inspection.bottleId === bottle.bottleId)
-      ) || inspectionList.find((inspection: any) => inspection.productionOrderId === productionOrderId) || null;
+      ) || matchingInspections[0] || null;
 
       let salesOrder: any = null;
       let customerOrder: any = null;
+      const salesOrderId = shippingSchedule?.salesOrderId || productionOrder?.salesOrderId || null;
 
-      if (productionOrder?.salesOrderId) {
-        const salesResponse = await api.get(`/api/orders/sales-orders/${productionOrder.salesOrderId}?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: null }) }));
-        const salesPayload = await salesResponse.json();
-        salesOrder = salesPayload.success ? salesPayload.data : null;
-
-        if (salesOrder?.customerOrderId) {
-          const customerResponse = await api.get(`/api/orders/customer-orders/${salesOrder.customerOrderId}?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: null }) }));
-          const customerPayload = await customerResponse.json();
-          customerOrder = customerPayload.success ? customerPayload.data : null;
-        }
-      } else if (shippingSchedule?.salesOrderId) {
-        const salesResponse = await api.get(`/api/orders/sales-orders/${shippingSchedule.salesOrderId}?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: null }) }));
+      if (salesOrderId) {
+        const salesResponse = await api.get(`/api/orders/sales-orders/${salesOrderId}?tenantId=${tenantId}`).catch(() => ({ json: async () => ({ success: false, data: null }) }));
         const salesPayload = await salesResponse.json();
         salesOrder = salesPayload.success ? salesPayload.data : null;
 
@@ -156,8 +182,10 @@ export default function TraceabilityPage() {
 
       setReverseHierarchy({
         productionOrder,
+        productionOrders: relatedProductionOrders,
         operations,
         inspection: matchingInspection,
+        inspections: matchingInspections,
         salesOrder,
         customerOrder,
         shippingSchedule,
@@ -455,14 +483,20 @@ export default function TraceabilityPage() {
                 </div>
               )}
 
-              {reverseHierarchy?.productionOrder && (
-                <div className="rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-600">Production Order</div>
-                  <div className="mt-3 text-lg font-semibold text-gray-800">{reverseHierarchy.productionOrder.productionOrderId}</div>
-                  <div className="mt-2 text-sm text-gray-600">Product: {reverseHierarchy.productionOrder.productCode}</div>
-                  <div className="text-sm text-gray-600">Planned Qty: {reverseHierarchy.productionOrder.plannedQty}</div>
-                  <div className="text-sm text-gray-600">Produced Qty: {reverseHierarchy.productionOrder.producedQty}</div>
-                  <div className="text-sm text-gray-600">Status: {reverseHierarchy.productionOrder.status}</div>
+              {reverseHierarchy?.productionOrders?.length > 0 && (
+                <div className="rounded-xl border border-emerald-200 bg-white p-4 shadow-sm md:col-span-2 xl:col-span-3">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-600">Production Orders</div>
+                  <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {reverseHierarchy.productionOrders.map((po: any, index: number) => (
+                      <div key={po.productionOrderId || index} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                        <div className="font-semibold text-gray-800">{po.productionOrderId}</div>
+                        <div className="mt-2 text-sm text-gray-600">Product: {po.productCode || '-'}</div>
+                        <div className="text-sm text-gray-600">Planned Qty: {po.plannedQty ?? '-'}</div>
+                        <div className="text-sm text-gray-600">Produced Qty: {po.producedQty ?? '-'}</div>
+                        <div className="text-sm text-gray-600">Status: {po.status || '-'}</div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
