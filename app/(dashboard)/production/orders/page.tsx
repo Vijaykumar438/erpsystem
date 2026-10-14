@@ -621,13 +621,13 @@ export default function ProductionOrdersPage() {
       title: 'Start Date',
       dataIndex: 'startDate',
       key: 'startDate',
-      render: (date) => parseIstDate(date)?.format('MMM DD, YYYY') || '-',
+      render: (date) => parseIstDate(date)?.format('MMM DD, YYYY HH:mm') || '-',
     },
     {
       title: 'End Date',
       dataIndex: 'endDate',
       key: 'endDate',
-      render: (date) => parseIstDate(date)?.format('MMM DD, YYYY') || '-',
+      render: (date) => parseIstDate(date)?.format('MMM DD, YYYY HH:mm') || '-',
     },
     {
       title: 'Status',
