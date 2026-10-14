@@ -41,8 +41,8 @@ const validateProductionDateRange = (_: unknown, value: [dayjs.Dayjs, dayjs.Dayj
     return Promise.reject(new Error('Start date cannot be before today.'));
   }
 
-  if (dayjs(value[1]).tz(IST_TIMEZONE).isBefore(dayjs(value[0]).tz(IST_TIMEZONE), 'day')) {
-    return Promise.reject(new Error('End date must be on or after the start date.'));
+  if (dayjs(value[1]).tz(IST_TIMEZONE).isBefore(dayjs(value[0]).tz(IST_TIMEZONE))) {
+    return Promise.reject(new Error('End date and time must be on or after the start date and time.'));
   }
 
   return Promise.resolve();
@@ -123,6 +123,28 @@ export default function ProductionOrdersPage() {
       description: 'Only Tenant Admin or Super Admin can delete records.',
       placement: 'topRight',
     });
+  };
+
+  const getLockedScheduleStart = (order?: ProductionOrder | null) => {
+    if (order) {
+      const existingStart = parseIstDate(order.startDate);
+      if (existingStart) {
+        return existingStart;
+      }
+    }
+
+    return dayjs.tz(new Date(), IST_TIMEZONE);
+  };
+
+  const lockScheduleStart = (dates: [dayjs.Dayjs, dayjs.Dayjs] | null) => {
+    if (!dates || !dates[0]) {
+      return;
+    }
+
+    const lockedStart = getLockedScheduleStart(editingOrder);
+    const nextEnd = dates[1] ? dates[1] : lockedStart;
+    const safeEnd = nextEnd.isBefore(lockedStart) ? lockedStart : nextEnd;
+    form.setFieldValue('dateRange', [lockedStart, safeEnd]);
   };
 
   useEffect(() => {
@@ -342,8 +364,8 @@ export default function ProductionOrdersPage() {
         return;
       }
 
-      if (dayjs(selectedRange[1]).tz(IST_TIMEZONE).isBefore(dayjs(selectedRange[0]).tz(IST_TIMEZONE), 'day')) {
-        message.error('End date must be on or after the start date.');
+      if (dayjs(selectedRange[1]).tz(IST_TIMEZONE).isBefore(dayjs(selectedRange[0]).tz(IST_TIMEZONE))) {
+        message.error('End date and time must be on or after the start date and time.');
         setLoading(false);
         return;
       }
@@ -813,7 +835,49 @@ export default function ProductionOrdersPage() {
             <RangePicker
               className="w-full"
               showTime
-              disabledDate={(current) => current && current.tz(IST_TIMEZONE).isBefore(dayjs.tz(new Date(), IST_TIMEZONE).startOf('day'))}
+              allowClear={false}
+              onCalendarChange={(dates) => {
+                const nextDates = dates as [dayjs.Dayjs, dayjs.Dayjs] | null;
+                if (!nextDates || !nextDates[0]) {
+                  return;
+                }
+
+                lockScheduleStart(nextDates);
+              }}
+              disabledDate={(current) => {
+                const lockedStart = getLockedScheduleStart(editingOrder);
+                return !!current && current.isBefore(lockedStart, 'day');
+              }}
+              disabledTime={(current, type) => {
+                if (type === 'start') {
+                  return {};
+                }
+
+                const lockedStart = getLockedScheduleStart(editingOrder);
+                if (!current || !current.isSame(lockedStart, 'day')) {
+                  return {};
+                }
+
+                const startHour = lockedStart.hour();
+                const startMinute = lockedStart.minute();
+                const startSecond = lockedStart.second();
+
+                return {
+                  disabledHours: () => Array.from({ length: 24 }, (_, hour) => hour).filter((hour) => hour < startHour),
+                  disabledMinutes: (selectedHour) => {
+                    if (selectedHour !== startHour) {
+                      return [];
+                    }
+                    return Array.from({ length: 60 }, (_, minute) => minute).filter((minute) => minute < startMinute);
+                  },
+                  disabledSeconds: (selectedHour, selectedMinute) => {
+                    if (selectedHour !== startHour || selectedMinute !== startMinute) {
+                      return [];
+                    }
+                    return Array.from({ length: 60 }, (_, second) => second).filter((second) => second < startSecond);
+                  },
+                };
+              }}
             />
           </Form.Item>
 
