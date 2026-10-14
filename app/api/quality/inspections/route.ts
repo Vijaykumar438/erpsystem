@@ -13,6 +13,35 @@ function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
 }
 
+async function getSalesOrderIdForProductionOrder(db: any, productionOrderId: string | null) {
+  if (!productionOrderId) {
+    return null;
+  }
+
+  const rows: any = await db.query(
+    'SELECT sales_order_id FROM production_orders WHERE CAST(production_order_id AS NVARCHAR(50)) = ?',
+    [productionOrderId]
+  );
+
+  return Array.isArray(rows) && rows.length > 0 ? rows[0].sales_order_id : null;
+}
+
+async function areAllProductionOrdersCompletedForSalesOrder(db: any, salesOrderId: string | null) {
+  if (!salesOrderId) {
+    return false;
+  }
+
+  const rows: any = await db.query(
+    `SELECT production_order_id, status
+     FROM production_orders
+     WHERE sales_order_id = ? AND status <> 'cancelled'`,
+    [salesOrderId]
+  );
+
+  return Array.isArray(rows) && rows.length > 0
+    && rows.every((row: any) => String(row.status || '').trim().toLowerCase() === 'completed');
+}
+
 async function completeProductionOrderIfApproved(
   db: any,
   dbType: string,
@@ -238,7 +267,17 @@ export async function POST(request: NextRequest) {
     const status = body.status !== undefined ? (body.status || 'completed') : 'completed';
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
 
+    const salesOrderIdForApprovalCheck = productionOrderId ? await getSalesOrderIdForProductionOrder(db, productionOrderId) : null;
+
     if (approvedForShipping && productionOrderId) {
+      const hasAllRelatedProductionOrdersCompleted = await areAllProductionOrdersCompletedForSalesOrder(db, salesOrderIdForApprovalCheck);
+      if (!hasAllRelatedProductionOrdersCompleted) {
+        return NextResponse.json({
+          success: false,
+          message: 'Approved for shipping can only be marked after all production orders for this sales order are completed.',
+        }, { status: 400 });
+      }
+
       const operationRows: any = await db.query(
         'SELECT status FROM operations WHERE CAST(production_order_id AS NVARCHAR(50)) = ?',
         [productionOrderId]

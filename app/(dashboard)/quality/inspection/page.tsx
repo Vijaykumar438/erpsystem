@@ -21,10 +21,12 @@ const { TextArea } = Input;
 
 export default function QualityInspectionPage() {
   const [inspections, setInspections] = useState<Quality[]>([]);
+  const [allProductionOrders, setAllProductionOrders] = useState<ProductionOrder[]>([]);
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [shippingApprovalReady, setShippingApprovalReady] = useState(false);
   const [form] = Form.useForm();
   const { tenantId, isLoading: tenantLoading, session, isTenantAdmin, isSuperAdmin } = useTenantId();
   const { isTutorialMode } = useTutorialStore();
@@ -92,7 +94,9 @@ export default function QualityInspectionPage() {
       const response = await api.get(`/api/production/orders?tenantId=${tenantId}`);
       const data = await response.json();
       if (data.success) {
-        const availableOrders = (data.data || []).filter((po: ProductionOrder) => po.status === 'quality_check');
+        const allOrders = data.data || [];
+        setAllProductionOrders(allOrders);
+        const availableOrders = allOrders.filter((po: ProductionOrder) => po.status === 'quality_check');
         setProductionOrders(availableOrders);
       }
     } catch (error) {
@@ -131,14 +135,34 @@ export default function QualityInspectionPage() {
 
   const handleAdd = () => {
     form.resetFields();
+    setShippingApprovalReady(false);
     form.setFieldsValue({
       inspectionDate: dayjs(),
       inspector: session?.user?.fullName,
       disposition: 'accept',
+      approvedForShipping: false,
       capDefects: 0,
       ballPresenceDefects: 0,
     });
     setModalOpen(true);
+  };
+
+  const syncShippingApprovalState = (po: ProductionOrder | null) => {
+    if (!po) {
+      setShippingApprovalReady(false);
+      form.setFieldsValue({ approvedForShipping: false });
+      return;
+    }
+
+    const relatedOrders = allProductionOrders.filter(
+      (order) => order.salesOrderId === po.salesOrderId && order.status !== 'cancelled'
+    );
+
+    const isReady = relatedOrders.length > 0
+      && relatedOrders.every((order) => String(order.status).toLowerCase() === 'completed');
+
+    setShippingApprovalReady(isReady);
+    form.setFieldsValue({ approvedForShipping: isReady });
   };
 
   const handleProductionOrderChange = async (poId: string) => {
@@ -202,10 +226,15 @@ export default function QualityInspectionPage() {
         formValues.ballPresenceDefects = scadaBallPresenceDefects;
       }
       form.setFieldsValue(formValues);
+      syncShippingApprovalState(po);
     }
   };
 
   const handleSubmit = async (values: any) => {
+    if (values.approvedForShipping && !shippingApprovalReady) {
+      message.error('Approved for Shipping is only available after all production orders for this sales order are completed.');
+      return;
+    }
     // Validate defect classification using the two required variables only
     if (failed > 0 && totalDefects !== failed) {
       const difference = totalDefects - failed;
@@ -694,9 +723,13 @@ export default function QualityInspectionPage() {
           <Form.Item
             name="approvedForShipping"
             valuePropName="checked"
-            extra="Only mark this after all production operations for the order are completed."
+            extra={
+              shippingApprovalReady
+                ? 'All linked production orders for this sales order are complete.'
+                : 'Approved for Shipping is only enabled after all linked production orders for this sales order are completed.'
+            }
           >
-            <Checkbox>Approved for Shipping</Checkbox>
+            <Checkbox disabled={!shippingApprovalReady}>Approved for Shipping</Checkbox>
           </Form.Item>
 
           <Form.Item className="mb-0 mt-6">

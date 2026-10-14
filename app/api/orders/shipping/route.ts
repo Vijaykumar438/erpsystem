@@ -150,18 +150,35 @@ async function getLatestProductionEndDate(db: any, salesOrderId: string, approve
   return rows && rows.length > 0 ? rows[0].end_date : null;
 }
 
-async function hasApprovedInspectionForSalesOrder(db: any, salesOrderId: string, approvedValue: any) {
+async function hasAllProductionOrdersCompletedForSalesOrder(db: any, salesOrderId: string) {
   const rows: any = await db.query(
-    `SELECT DISTINCT so.sales_order_id
-     FROM sales_orders so
-     INNER JOIN production_orders po ON po.sales_order_id = so.sales_order_id
-     INNER JOIN quality_inspections qi ON qi.production_order_id = po.production_order_id
-     WHERE so.sales_order_id = ?
-       AND qi.approved_for_shipping = ?`,
-    [salesOrderId, approvedValue]
+    `SELECT po.production_order_id, po.status
+     FROM production_orders po
+     WHERE po.sales_order_id = ?
+       AND po.status <> 'cancelled'`,
+    [salesOrderId]
   );
 
-  return Array.isArray(rows) && rows.length > 0;
+  return Array.isArray(rows) && rows.length > 0
+    && rows.every((row: any) => String(row.status || '').trim().toLowerCase() === 'completed');
+}
+
+async function hasApprovedInspectionForSalesOrder(db: any, salesOrderId: string, approvedValue: any) {
+  const rows: any = await db.query(
+    `SELECT po.production_order_id, po.status, qi.approved_for_shipping
+     FROM production_orders po
+     LEFT JOIN quality_inspections qi ON qi.production_order_id = po.production_order_id
+     WHERE po.sales_order_id = ?
+       AND po.status <> 'cancelled'`,
+    [salesOrderId]
+  );
+
+  return Array.isArray(rows) && rows.length > 0
+    && rows.every((row: any) => String(row.status || '').trim().toLowerCase() === 'completed')
+    && rows.every((row: any) => {
+      const value = row.approved_for_shipping;
+      return value === true || value === 1 || value === '1' || value === 'true';
+    });
 }
 
 async function hasExistingShippingForSalesOrder(db: any, salesOrderId: string) {
@@ -290,11 +307,21 @@ export async function POST(request: NextRequest) {
         }, { status: 400 });
       }
 
+      if (!(await hasAllProductionOrdersCompletedForSalesOrder(db, salesOrderId))) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Shipping can only be scheduled after all production orders for this sales order are completed.',
+          },
+          { status: 400 }
+        );
+      }
+
       if (!(await hasApprovedInspectionForSalesOrder(db, salesOrderId, approvedValue))) {
         return NextResponse.json(
           {
             success: false,
-            message: 'Shipping can only be scheduled after inspection approval',
+            message: 'Shipping can only be scheduled after all linked inspections are approved for shipping.',
           },
           { status: 400 }
         );
