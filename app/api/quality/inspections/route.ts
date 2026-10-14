@@ -199,7 +199,7 @@ export async function POST(request: NextRequest) {
     const normalizeScadaTagName = (value: string | null | undefined) => (value || '').replace(/[\s_-]+/g, '').toLowerCase();
     const defectTagCandidates = {
       capDefects: ['capdefect', 'capdefects', 'cap_defect', 'cap_defects', 's4capdefect', 's4capdefects'],
-      ballPresenceDefects: ['ballpresencedefect', 'ballpresencedefects', 'ballpresence', 'ballpresences', 'ball_presence_defect', 'ball_presence_defects'],
+      ballPresenceDefects: ['ballpresencedefect', 'ballpresencedefects', 's4ballpresencedefect', 's4ballpresencedefects', 'ballpresence', 'ballpresences', 'ball_presence_defect', 'ball_presence_defects'],
     };
     let scadaCapDefects: number | null = null;
     let scadaBallPresenceDefects: number | null = null;

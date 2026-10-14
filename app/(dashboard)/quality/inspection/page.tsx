@@ -647,27 +647,9 @@ export default function QualityInspectionPage() {
                 </Col>
               </Row>
 
-              <Space className="w-full" size="large">
-                <Form.Item name="capTightness" label="Closure Tightness" className="flex-1">
-                  <Select placeholder="Select result">
-                    <Select.Option value="Pass">Pass</Select.Option>
-                    <Select.Option value="Fail">Fail</Select.Option>
-                    <Select.Option value="Marginal">Marginal</Select.Option>
-                  </Select>
-                </Form.Item>
-                <Form.Item name="ballCount" label="Ball Count" className="flex-1">
-                  <InputNumber className="w-full" min={0} placeholder="Number of balls" />
-                </Form.Item>
-                <Form.Item name="ballColorMatch" valuePropName="checked" className="flex-1" style={{ marginTop: 32 }}>
-                  <Checkbox>Ball Color Match</Checkbox>
-                </Form.Item>
-                <Form.Item name="leakTest" label="Seal Test" className="flex-1">
-                  <Select placeholder="Select result">
-                    <Select.Option value="Pass">Pass</Select.Option>
-                    <Select.Option value="Fail">Fail</Select.Option>
-                  </Select>
-                </Form.Item>
-              </Space>
+              <div className="text-sm text-gray-600 mt-2">
+                Only the two required defect classifications are tracked for this inspection.
+              </div>
             </div>
           )}
 
