@@ -14,6 +14,8 @@ import {
   PauseCircleOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
 import { ProductionOrder, Product, SalesOrder, Quality } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
@@ -22,38 +24,52 @@ import ProductionOrdersTutorial from '@/components/tutorial/ProductionOrdersTuto
 import { SHIFT_OPTIONS } from '@/lib/utils/shifts';
 import { mmssToSeconds, secondsToMmss, isValidMMSS } from '@/lib/utils/time-format';
 
+dayjs.extend(utc);
+dayjs.extend(timezone);
+dayjs.tz.setDefault('Asia/Kolkata');
+
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
+const IST_TIMEZONE = 'Asia/Kolkata';
 
 const validateProductionDateRange = (_: unknown, value: [dayjs.Dayjs, dayjs.Dayjs] | null | undefined) => {
   if (!value || !Array.isArray(value) || value.length !== 2 || !value[0] || !value[1]) {
     return Promise.resolve();
   }
 
-  if (dayjs(value[0]).isBefore(dayjs().startOf('day'))) {
+  if (dayjs(value[0]).tz(IST_TIMEZONE).isBefore(dayjs.tz(new Date(), IST_TIMEZONE).startOf('day'))) {
     return Promise.reject(new Error('Start date cannot be before today.'));
   }
 
-  if (dayjs(value[1]).isBefore(dayjs(value[0]), 'day')) {
+  if (dayjs(value[1]).tz(IST_TIMEZONE).isBefore(dayjs(value[0]).tz(IST_TIMEZONE), 'day')) {
     return Promise.reject(new Error('End date must be on or after the start date.'));
   }
 
   return Promise.resolve();
 };
 
-const formatLocalDateTimeForDatabase = (value: dayjs.Dayjs | Date | string | null | undefined) => {
+const formatIstDateTimeForDatabase = (value: dayjs.Dayjs | Date | string | null | undefined) => {
   if (!value) {
     return null;
   }
 
-  const parsed = dayjs(value);
-  if (!parsed.isValid()) {
+  const parsed = typeof value === 'string'
+    ? dayjs.tz(value, 'YYYY-MM-DD HH:mm:ss', IST_TIMEZONE)
+    : dayjs(value).tz(IST_TIMEZONE);
+
+  return parsed.isValid() ? parsed.format('YYYY-MM-DD HH:mm:ss') : null;
+};
+
+const parseIstDate = (value: string | Date | dayjs.Dayjs | null | undefined) => {
+  if (!value) {
     return null;
   }
 
-  // Preserve the selected local wall-clock time in the database instead of converting
-  // it to UTC, which was shifting values like 16:00 to 10:30 in a +05:30 timezone.
-  return parsed.format('YYYY-MM-DD HH:mm:ss');
+  const parsed = typeof value === 'string'
+    ? dayjs.tz(value, 'YYYY-MM-DD HH:mm:ss', IST_TIMEZONE)
+    : dayjs(value).tz(IST_TIMEZONE);
+
+  return parsed.isValid() ? parsed : null;
 };
 
 export default function ProductionOrdersPage() {
@@ -219,7 +235,7 @@ export default function ProductionOrdersPage() {
   const handleAdd = () => {
     setEditingOrder(null);
     form.resetFields();
-    const now = dayjs();
+    const now = dayjs.tz(new Date(), IST_TIMEZONE);
     form.setFieldsValue({
       tactTime: 10,
       priority: 'normal',
@@ -233,7 +249,7 @@ export default function ProductionOrdersPage() {
     // Convert actualCycleTime from seconds to mm:ss format for display
     const formValues: any = {
       ...order,
-      dateRange: [dayjs(order.startDate), dayjs(order.endDate)],
+      dateRange: [parseIstDate(order.startDate), parseIstDate(order.endDate)],
     };
     if (order.actualCycleTime !== undefined && order.actualCycleTime !== null) {
       formValues.actualCycleTime = secondsToMmss(order.actualCycleTime);
@@ -290,13 +306,13 @@ export default function ProductionOrdersPage() {
         return;
       }
 
-      if (dayjs(selectedRange[0]).isBefore(dayjs().startOf('day'))) {
+      if (dayjs(selectedRange[0]).tz(IST_TIMEZONE).isBefore(dayjs.tz(new Date(), IST_TIMEZONE).startOf('day'))) {
         message.error('Start date cannot be before today.');
         setLoading(false);
         return;
       }
 
-      if (dayjs(selectedRange[1]).isBefore(dayjs(selectedRange[0]), 'day')) {
+      if (dayjs(selectedRange[1]).tz(IST_TIMEZONE).isBefore(dayjs(selectedRange[0]).tz(IST_TIMEZONE), 'day')) {
         message.error('End date must be on or after the start date.');
         setLoading(false);
         return;
@@ -307,8 +323,8 @@ export default function ProductionOrdersPage() {
         ...values,
         tenantId,
         tactTime: values.tactTime ?? 0,
-        startDate: formatLocalDateTimeForDatabase(selectedRange[0]),
-        endDate: formatLocalDateTimeForDatabase(selectedRange[1]),
+        startDate: formatIstDateTimeForDatabase(selectedRange[0]),
+        endDate: formatIstDateTimeForDatabase(selectedRange[1]),
         createdBy: session?.user?.email,
       };
       delete orderData.dateRange;
@@ -575,13 +591,13 @@ export default function ProductionOrdersPage() {
       title: 'Start Date',
       dataIndex: 'startDate',
       key: 'startDate',
-      render: (date) => dayjs(date).format('MMM DD, YYYY'),
+      render: (date) => parseIstDate(date)?.format('MMM DD, YYYY') || '-',
     },
     {
       title: 'End Date',
       dataIndex: 'endDate',
       key: 'endDate',
-      render: (date) => dayjs(date).format('MMM DD, YYYY'),
+      render: (date) => parseIstDate(date)?.format('MMM DD, YYYY') || '-',
     },
     {
       title: 'Status',
@@ -767,7 +783,7 @@ export default function ProductionOrdersPage() {
             <RangePicker
               className="w-full"
               showTime
-              disabledDate={(current) => current && current < dayjs().startOf('day')}
+              disabledDate={(current) => current && current.tz(IST_TIMEZONE).isBefore(dayjs.tz(new Date(), IST_TIMEZONE).startOf('day'))}
             />
           </Form.Item>
 
