@@ -202,6 +202,7 @@ export function generateQualityInspectionsSchema(dbType: DatabaseType): string {
       dimension_issues INT DEFAULT 0,
       weight_deviation INT DEFAULT 0,
       cap_defects INT DEFAULT 0,
+      ball_presence_defects INT DEFAULT 0,
       label_issues INT DEFAULT 0,
       other_defects INT DEFAULT 0,
       other_description NVARCHAR(MAX),

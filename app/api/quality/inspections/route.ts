@@ -196,7 +196,37 @@ export async function POST(request: NextRequest) {
     const visualDefectsText = body.visualDefectsText !== undefined ? (body.visualDefectsText || null) : null;
     const dimensionIssues = body.dimensionIssues !== undefined ? (body.dimensionIssues || 0) : 0;
     const weightDeviation = body.weightDeviation !== undefined ? (body.weightDeviation || 0) : 0;
-    const capDefects = body.capDefects !== undefined ? (body.capDefects || 0) : 0;
+    const normalizeScadaTagName = (value: string | null | undefined) => (value || '').replace(/[\s_-]+/g, '').toLowerCase();
+    const defectTagCandidates = {
+      capDefects: ['capdefect', 'capdefects', 'cap_defect', 'cap_defects', 's4capdefect', 's4capdefects'],
+      ballPresenceDefects: ['ballpresencedefect', 'ballpresencedefects', 'ballpresence', 'ballpresences', 'ball_presence_defect', 'ball_presence_defects'],
+    };
+    let scadaCapDefects: number | null = null;
+    let scadaBallPresenceDefects: number | null = null;
+    try {
+      const scadaDefectRows: any = await db.query(
+        "SELECT tag_name, tag_value FROM scada_data WHERE tag_name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+          'CapDefect', 'CapDefects', 'cap_defect', 'cap_defects', 'S4_CAP_DEFECT', 'S4_CAP_DEFECTS',
+          'BallPresenceDefect', 'BallPresenceDefects', 'ball_presence_defect', 'ball_presence_defects', 'BallPresence', 'BallPresenceDefects'
+        ]
+      );
+      for (const row of scadaDefectRows) {
+        const normalizedName = normalizeScadaTagName(row.tag_name);
+        if (defectTagCandidates.capDefects.includes(normalizedName) && row.tag_value != null) {
+          scadaCapDefects = Number(row.tag_value);
+        }
+        if (defectTagCandidates.ballPresenceDefects.includes(normalizedName) && row.tag_value != null) {
+          scadaBallPresenceDefects = Number(row.tag_value);
+        }
+      }
+    } catch (error) {
+      console.warn('Failed to fetch SCADA defect tags:', error);
+    }
+    const capDefectsInput = body.capDefects ?? body.capDefect ?? body.cap_defects ?? body.cap_defect ?? null;
+    const ballPresenceDefectsInput = body.ballPresenceDefects ?? body.ballPresenceDefect ?? body.ball_presence_defects ?? body.ball_presence_defect ?? null;
+    const capDefects = capDefectsInput !== null ? Number(capDefectsInput || 0) : (scadaCapDefects ?? 0);
+    const ballPresenceDefects = ballPresenceDefectsInput !== null ? Number(ballPresenceDefectsInput || 0) : (scadaBallPresenceDefects ?? 0);
     const labelIssues = body.labelIssues !== undefined ? (body.labelIssues || 0) : 0;
     const otherDefects = body.otherDefects !== undefined ? (body.otherDefects || 0) : 0;
     const otherDescription = body.otherDescription !== undefined ? (body.otherDescription || null) : null;
@@ -233,10 +263,10 @@ export async function POST(request: NextRequest) {
         quality_id, production_order_id, bottle_id, inspection_date, inspector,
         inspected_qty, passed, failed, pass_rate, cap_tightness, ball_count,
         ball_color_match, leak_test, visual_defects, visual_defects_text,
-        dimension_issues, weight_deviation, cap_defects, label_issues,
+        dimension_issues, weight_deviation, cap_defects, ball_presence_defects, label_issues,
         other_defects, other_description, inspection_result, rejection_reason,
         approved_for_shipping, remarks, disposition, status, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         qualityId,
         productionOrderId,
@@ -256,6 +286,7 @@ export async function POST(request: NextRequest) {
         dimensionIssues,
         weightDeviation,
         capDefects,
+        ballPresenceDefects,
         labelIssues,
         otherDefects,
         otherDescription,

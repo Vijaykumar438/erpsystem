@@ -78,12 +78,8 @@ export default function QualityReportPage() {
 
   // Defect distribution - calculate from the currently selected QC points
   const totalDefects = {
-    visual: selectedInspections.reduce((sum, i) => sum + i.visualDefects, 0),
-    dimension: selectedInspections.reduce((sum, i) => sum + i.dimensionIssues, 0),
-    weight: selectedInspections.reduce((sum, i) => sum + i.weightDeviation, 0),
     cap: selectedInspections.reduce((sum, i) => sum + i.capDefects, 0),
-    label: selectedInspections.reduce((sum, i) => sum + i.labelIssues, 0),
-    other: selectedInspections.reduce((sum, i) => sum + i.otherDefects, 0),
+    ballPresence: selectedInspections.reduce((sum, i) => sum + (i.ballPresenceDefects ?? 0), 0),
   };
 
   // Calculate total defects for percentage calculation
@@ -91,12 +87,8 @@ export default function QualityReportPage() {
 
   // Build defect data with calculated percentages
   const defectData = [
-    { name: 'Visual Defects', value: totalDefects.visual, percentage: totalDefectCount > 0 ? Math.round((totalDefects.visual / totalDefectCount) * 100) : 0 },
-    { name: 'Dimension Issues', value: totalDefects.dimension, percentage: totalDefectCount > 0 ? Math.round((totalDefects.dimension / totalDefectCount) * 100) : 0 },
-    { name: 'Weight Deviation', value: totalDefects.weight, percentage: totalDefectCount > 0 ? Math.round((totalDefects.weight / totalDefectCount) * 100) : 0 },
     { name: 'Cap Defects', value: totalDefects.cap, percentage: totalDefectCount > 0 ? Math.round((totalDefects.cap / totalDefectCount) * 100) : 0 },
-    { name: 'Label Issues', value: totalDefects.label, percentage: totalDefectCount > 0 ? Math.round((totalDefects.label / totalDefectCount) * 100) : 0 },
-    { name: 'Other', value: totalDefects.other, percentage: totalDefectCount > 0 ? Math.round((totalDefects.other / totalDefectCount) * 100) : 0 },
+    { name: 'Ball Presence Defects', value: totalDefects.ballPresence, percentage: totalDefectCount > 0 ? Math.round((totalDefects.ballPresence / totalDefectCount) * 100) : 0 },
   ].filter(item => item.value > 0); // Only show defect types that have values
 
   // Get QC point options for dropdown

@@ -45,7 +45,7 @@ const REQUIRED_TABLES_SCHEMA = {
     'quality_id', 'production_order_id', 'bottle_id', 'inspection_date',
     'inspector', 'inspected_qty', 'passed', 'failed', 'pass_rate', 'cap_tightness',
     'ball_count', 'ball_color_match', 'leak_test', 'visual_defects', 'visual_defects_text',
-    'dimension_issues', 'weight_deviation', 'cap_defects', 'label_issues', 'other_defects',
+    'dimension_issues', 'weight_deviation', 'cap_defects', 'ball_presence_defects', 'label_issues', 'other_defects',
     'other_description', 'inspection_result', 'rejection_reason', 'approved_for_shipping',
     'remarks', 'disposition', 'status', 'created_by', 'created_at'
   ],

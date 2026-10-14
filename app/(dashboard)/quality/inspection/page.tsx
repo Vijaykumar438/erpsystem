@@ -45,13 +45,9 @@ export default function QualityInspectionPage() {
   const passRate = inspectedQty > 0 ? ((passed / inspectedQty) * 100).toFixed(2) : 0;
 
   // Watch defect fields for validation
-  const visualDefects = Form.useWatch('visualDefects', form) || 0;
-  const dimensionIssues = Form.useWatch('dimensionIssues', form) || 0;
-  const weightDeviation = Form.useWatch('weightDeviation', form) || 0;
   const capDefects = Form.useWatch('capDefects', form) || 0;
-  const labelIssues = Form.useWatch('labelIssues', form) || 0;
-  const otherDefects = Form.useWatch('otherDefects', form) || 0;
-  const totalDefects = visualDefects + dimensionIssues + weightDeviation + capDefects + labelIssues + otherDefects;
+  const ballPresenceDefects = Form.useWatch('ballPresenceDefects', form) || 0;
+  const totalDefects = capDefects + ballPresenceDefects;
 
   useEffect(() => {
     // Don't fetch data if tutorial mode is enabled
@@ -139,12 +135,8 @@ export default function QualityInspectionPage() {
       inspectionDate: dayjs(),
       inspector: session?.user?.fullName,
       disposition: 'accept',
-      visualDefects: 0,
-      dimensionIssues: 0,
-      weightDeviation: 0,
       capDefects: 0,
-      labelIssues: 0,
-      otherDefects: 0,
+      ballPresenceDefects: 0,
     });
     setModalOpen(true);
   };
@@ -155,19 +147,35 @@ export default function QualityInspectionPage() {
       // Try to get produced quantity from production order first
       let producedQty = po.producedQty || po.goodCount;
 
-      // Fetch SCADA quality tags: S4_Q_OK_CNT (passed) and S4_Q_NOTOK_CNT (failed)
+      // Fetch SCADA quality tags: S4_Q_OK_CNT / S4_Q_NOTOK_CNT and new defect tags
       let scadaPassed: number | null = null;
       let scadaFailed: number | null = null;
+      let scadaCapDefects: number | null = null;
+      let scadaBallPresenceDefects: number | null = null;
       try {
         const response = await api.get(`/api/scada/data?tenantId=${tenantId}`);
         const data = await response.json();
         if (data.success && data.data) {
           for (const tag of data.data) {
+            const normalizedTagName = (tag.tagName || '').replace(/[\s_-]+/g, '').toLowerCase();
+
             if (tag.tagName === 'S4_Q_OK_CNT' && tag.tagValue != null) {
               scadaPassed = parseInt(tag.tagValue);
             }
             if (tag.tagName === 'S4_Q_NOTOK_CNT' && tag.tagValue != null) {
               scadaFailed = parseInt(tag.tagValue);
+            }
+            if (
+              ['capdefect', 'capdefects', 'cap_defect', 'cap_defects', 's4capdefect', 's4capdefects'].includes(normalizedTagName)
+              && tag.tagValue != null
+            ) {
+              scadaCapDefects = parseInt(tag.tagValue);
+            }
+            if (
+              ['ballpresencedefect', 'ballpresencedefects', 'ballpresence', 'ballpresences', 'ball_presence_defect', 'ball_presence_defects'].includes(normalizedTagName)
+              && tag.tagValue != null
+            ) {
+              scadaBallPresenceDefects = parseInt(tag.tagValue);
             }
             // Legacy fallback for GoodCount
             if (tag.tagName === 'GoodCount' && tag.tagValue != null && (!producedQty || producedQty === 0)) {
@@ -179,7 +187,7 @@ export default function QualityInspectionPage() {
         console.warn('Failed to fetch SCADA data:', error);
       }
 
-      // Auto-populate from SCADA quality counts
+      // Auto-populate from SCADA quality counts and new defect variables
       const formValues: any = {};
       if (scadaPassed != null && scadaFailed != null) {
         formValues.inspectedQty = scadaPassed + scadaFailed;
@@ -187,32 +195,33 @@ export default function QualityInspectionPage() {
       } else {
         formValues.inspectedQty = producedQty || 0;
       }
+      if (scadaCapDefects != null) {
+        formValues.capDefects = scadaCapDefects;
+      }
+      if (scadaBallPresenceDefects != null) {
+        formValues.ballPresenceDefects = scadaBallPresenceDefects;
+      }
       form.setFieldsValue(formValues);
     }
   };
 
   const handleSubmit = async (values: any) => {
-    // Validate defect breakdown
+    // Validate defect classification using the two required variables only
     if (failed > 0 && totalDefects !== failed) {
       const difference = totalDefects - failed;
       const isOver = difference > 0;
-      const isUnder = difference < 0;
-      
+
       const defectBreakdown = [
-        { name: 'Visual Defects', value: visualDefects },
-        { name: 'Dimension Issues', value: dimensionIssues },
-        { name: 'Weight Deviation', value: weightDeviation },
         { name: 'Cap Defects', value: capDefects },
-        { name: 'Label Issues', value: labelIssues },
-        { name: 'Other Defects', value: otherDefects },
+        { name: 'Ball Presence Defects', value: ballPresenceDefects },
       ];
 
       notification.error({
-        message: 'Defect Breakdown Mismatch',
+        message: 'Defect Classification Mismatch',
         description: (
           <div>
             <div style={{ marginBottom: '12px', color: '#262626' }}>
-              The total defect breakdown does not match the Failed Quantity.
+              The defect classification must match the Failed Quantity.
             </div>
             <div style={{ marginBottom: '12px', fontSize: '13px', color: '#595959' }}>
               <div><strong>Failed Quantity:</strong> {failed}</div>
@@ -222,7 +231,7 @@ export default function QualityInspectionPage() {
               </div>
             </div>
             <div style={{ padding: '8px', backgroundColor: '#fff7e6', borderRadius: '4px', border: '1px solid #ffe58f' }}>
-              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Defect Breakdown:</div>
+              <div style={{ fontWeight: 500, color: '#262626', marginBottom: '8px' }}>Defect Classification:</div>
               <div style={{ fontSize: '12px', color: '#595959', lineHeight: '1.8' }}>
                 {defectBreakdown.map((defect, index) => (
                   <div key={index} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
@@ -237,7 +246,7 @@ export default function QualityInspectionPage() {
               </div>
             </div>
             <div style={{ marginTop: '12px', fontSize: '12px', color: '#8c8c8c' }}>
-              {isOver 
+              {isOver
                 ? `Please reduce defect counts by ${Math.abs(difference)} to match the Failed Quantity.`
                 : `Please increase defect counts by ${Math.abs(difference)} to match the Failed Quantity.`
               }
@@ -245,7 +254,7 @@ export default function QualityInspectionPage() {
           </div>
         ),
         placement: 'topRight',
-        duration: 0, // Don't auto-close
+        duration: 0,
         style: {
           width: 500,
         },
@@ -627,52 +636,25 @@ export default function QualityInspectionPage() {
               </p>
               <Row gutter={[16, 16]}>
                 <Col span={12}>
-                  <Form.Item name="visualDefects" label="Visual Defects" className="mb-2">
+                  <Form.Item name="capDefects" label="Cap Defects" className="mb-2">
                     <InputNumber className="w-full" min={0} max={failed} />
                   </Form.Item>
                 </Col>
                 <Col span={12}>
-                  <Form.Item name="visualDefectsText" label="Visual Defects Description" className="mb-2">
-                    <Input placeholder="Describe visual defects" />
-                  </Form.Item>
-                </Col>
-                <Col span={12}>
-                  <Form.Item name="dimensionIssues" label="Dimension Issues" className="mb-2">
-                    <InputNumber className="w-full" min={0} max={failed} />
-                  </Form.Item>
-                </Col>
-                <Col span={12}>
-                  <Form.Item name="weightDeviation" label="Weight Deviation" className="mb-2">
-                    <InputNumber className="w-full" min={0} max={failed} />
-                  </Form.Item>
-                </Col>
-                <Col span={12}>
-                  <Form.Item name="capDefects" label="Closure Defects" className="mb-2">
-                    <InputNumber className="w-full" min={0} max={failed} />
-                  </Form.Item>
-                </Col>
-                <Col span={12}>
-                  <Form.Item name="capTightness" label="Closure Tightness" className="mb-2">
-                    <Select placeholder="Select result">
-                      <Select.Option value="Pass">Pass</Select.Option>
-                      <Select.Option value="Fail">Fail</Select.Option>
-                      <Select.Option value="Marginal">Marginal</Select.Option>
-                    </Select>
-                  </Form.Item>
-                </Col>
-                <Col span={12}>
-                  <Form.Item name="labelIssues" label="Label Issues" className="mb-2">
-                    <InputNumber className="w-full" min={0} max={failed} />
-                  </Form.Item>
-                </Col>
-                <Col span={12}>
-                  <Form.Item name="otherDefects" label="Other Defects" className="mb-2">
+                  <Form.Item name="ballPresenceDefects" label="Ball Presence Defects" className="mb-2">
                     <InputNumber className="w-full" min={0} max={failed} />
                   </Form.Item>
                 </Col>
               </Row>
 
               <Space className="w-full" size="large">
+                <Form.Item name="capTightness" label="Closure Tightness" className="flex-1">
+                  <Select placeholder="Select result">
+                    <Select.Option value="Pass">Pass</Select.Option>
+                    <Select.Option value="Fail">Fail</Select.Option>
+                    <Select.Option value="Marginal">Marginal</Select.Option>
+                  </Select>
+                </Form.Item>
                 <Form.Item name="ballCount" label="Ball Count" className="flex-1">
                   <InputNumber className="w-full" min={0} placeholder="Number of balls" />
                 </Form.Item>
@@ -686,12 +668,6 @@ export default function QualityInspectionPage() {
                   </Select>
                 </Form.Item>
               </Space>
-
-              {otherDefects > 0 && (
-                <Form.Item name="otherDescription" label="Other Defects Description">
-                  <TextArea rows={2} placeholder="Specify other defects" />
-                </Form.Item>
-              )}
             </div>
           )}
 

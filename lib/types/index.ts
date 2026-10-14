@@ -192,6 +192,7 @@ export interface Quality {
   dimensionIssues: number;
   weightDeviation: number;
   capDefects: number;
+  ballPresenceDefects: number;
   labelIssues: number;
   otherDefects: number;
   otherDescription?: string;
