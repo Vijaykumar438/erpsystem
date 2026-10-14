@@ -66,23 +66,39 @@ const parseIstDate = (value: string | Date | dayjs.Dayjs | null | undefined) => 
     return null;
   }
 
+  if (dayjs.isDayjs(value)) {
+    return value.tz(IST_TIMEZONE);
+  }
+
+  if (value instanceof Date) {
+    return dayjs(value).tz(IST_TIMEZONE);
+  }
+
   const raw = String(value).trim();
   if (!raw) {
     return null;
   }
 
-  // SQL values like '2026-10-14 13:43:00' are already in IST wall-clock form.
-  // Interpreting them as browser-local time causes the browser to shift them again.
-  if (!raw.includes('T') && !raw.includes('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
-    const [datePart, timePart = '00:00:00'] = raw.split(' ');
-    const [year, month, day] = datePart.split('-').map(Number);
-    const [hour, minute, second = 0] = timePart.split(':').map(Number);
+  const hasExplicitTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(raw);
+  if (!hasExplicitTimezone) {
+    const formats = [
+      'YYYY-MM-DD HH:mm:ss',
+      'YYYY-MM-DD HH:mm',
+      'YYYY-MM-DD',
+      'YYYY-MM-DDTHH:mm:ss',
+      'YYYY-MM-DDTHH:mm:ss.SSS',
+      'YYYY-MM-DDTHH:mm',
+    ];
 
-    const utcMs = Date.UTC(year, month - 1, day, hour, minute, second) - ((5 * 60 + 30) * 60 * 1000);
-    return dayjs(new Date(utcMs)).tz(IST_TIMEZONE);
+    for (const format of formats) {
+      const parsed = dayjs.tz(raw, format, IST_TIMEZONE);
+      if (parsed.isValid()) {
+        return parsed;
+      }
+    }
   }
 
-  const parsed = dayjs(value);
+  const parsed = dayjs(raw);
   return parsed.isValid() ? parsed.tz(IST_TIMEZONE) : null;
 };
 
@@ -833,11 +849,12 @@ export default function ProductionOrdersPage() {
               name="shiftId"
               label="Shift"
               className="flex-1"
+              rules={[{ required: true, message: 'Shift is required' }]}
             >
               <Select
                 placeholder="Select shift"
                 options={SHIFT_OPTIONS}
-                allowClear
+                allowClear={false}
               />
             </Form.Item>
 
@@ -845,6 +862,7 @@ export default function ProductionOrdersPage() {
               name="operatorName"
               label="Operator Name"
               className="flex-1"
+              rules={[{ required: true, message: 'Operator name is required' }]}
             >
               <Input placeholder="Enter operator name" />
             </Form.Item>
