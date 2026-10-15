@@ -666,12 +666,24 @@ export default function QualityInspectionPage() {
               <Row gutter={[16, 16]}>
                 <Col span={12}>
                   <Form.Item name="capDefects" label="Cap Defects" className="mb-2">
-                    <InputNumber className="w-full" min={0} max={failed} />
+                    <InputNumber
+                      className="w-full bg-gray-100 text-gray-500"
+                      min={0}
+                      max={failed}
+                      readOnly
+                      disabled
+                    />
                   </Form.Item>
                 </Col>
                 <Col span={12}>
                   <Form.Item name="ballPresenceDefects" label="Ball Presence Defects" className="mb-2">
-                    <InputNumber className="w-full" min={0} max={failed} />
+                    <InputNumber
+                      className="w-full bg-gray-100 text-gray-500"
+                      min={0}
+                      max={failed}
+                      readOnly
+                      disabled
+                    />
                   </Form.Item>
                 </Col>
               </Row>
