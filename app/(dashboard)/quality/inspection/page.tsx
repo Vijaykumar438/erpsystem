@@ -619,7 +619,7 @@ export default function QualityInspectionPage() {
                 className="flex-1"
                 tooltip="Auto-populated from SCADA GoodCount tag if not provided. This represents the total quantity produced and is locked to avoid manual mismatch."
               >
-                <InputNumber className="w-full" min={1} readOnly />
+                <InputNumber className="w-full bg-gray-100 text-gray-500" min={1} readOnly disabled />
               </Form.Item>
 
               <Form.Item
@@ -631,7 +631,7 @@ export default function QualityInspectionPage() {
                 ]}
                 className="flex-1"
               >
-                <InputNumber className="w-full" min={0} max={inspectedQty} />
+                <InputNumber className="w-full bg-gray-100 text-gray-500" min={0} max={inspectedQty} readOnly disabled />
               </Form.Item>
 
               <Form.Item
