@@ -50,6 +50,14 @@ export default function QualityInspectionPage() {
   const capDefects = Form.useWatch('capDefects', form) || 0;
   const ballPresenceDefects = Form.useWatch('ballPresenceDefects', form) || 0;
   const totalDefects = capDefects + ballPresenceDefects;
+  const hasDefectCounts = failed > 0 || totalDefects > 0;
+  const shippingApprovalAllowed = shippingApprovalReady && !hasDefectCounts;
+
+  useEffect(() => {
+    if (!shippingApprovalReady || hasDefectCounts) {
+      form.setFieldValue('approvedForShipping', false);
+    }
+  }, [shippingApprovalReady, hasDefectCounts, form]);
 
   useEffect(() => {
     // Don't fetch data if tutorial mode is enabled
@@ -158,8 +166,20 @@ export default function QualityInspectionPage() {
       (order) => order.salesOrderId === po.salesOrderId && order.status !== 'cancelled'
     );
 
-    const isReady = relatedOrders.length > 0
+    const allLinkedOrdersComplete = relatedOrders.length > 0
       && relatedOrders.every((order) => ['completed', 'quality_check'].includes(String(order.status).toLowerCase()));
+
+    const allLinkedOrdersDefectFree = relatedOrders.length > 0
+      && relatedOrders.every((order) => {
+        const matchingInspection = inspections.find((inspection) => inspection.productionOrderId === order.productionOrderId);
+        if (!matchingInspection) return false;
+
+        return Number(matchingInspection.failed || 0) === 0
+          && Number(matchingInspection.capDefects || 0) === 0
+          && Number(matchingInspection.ballPresenceDefects || 0) === 0;
+      });
+
+    const isReady = allLinkedOrdersComplete && allLinkedOrdersDefectFree;
 
     setShippingApprovalReady(isReady);
     form.setFieldsValue({ approvedForShipping: isReady });
@@ -231,8 +251,8 @@ export default function QualityInspectionPage() {
   };
 
   const handleSubmit = async (values: any) => {
-    if (values.approvedForShipping && !shippingApprovalReady) {
-      message.error('Approved for Shipping is only available after all production orders for this sales order are completed.');
+    if (values.approvedForShipping && !shippingApprovalAllowed) {
+      message.error('Approved for Shipping is only available when all linked production orders are complete and defect-free for this sales order.');
       return;
     }
     // Validate defect classification using the two required variables only
