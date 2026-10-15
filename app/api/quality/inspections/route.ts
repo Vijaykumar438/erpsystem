@@ -13,6 +13,43 @@ function getStatusTimestampFunction(dbType: string) {
   return dbType === 'mssql' ? 'GETDATE()' : 'CURRENT_TIMESTAMP';
 }
 
+async function ensureQualityInspectionColumns(db: any, dbType: string, dbName?: string | null) {
+  const requiredColumns = ['cap_defects', 'ball_presence_defects', 'approved_for_shipping'];
+
+  try {
+    const columns: any[] = dbType === 'mssql'
+      ? await db.query(
+        `SELECT COLUMN_NAME
+         FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_CATALOG = ? AND TABLE_NAME = 'quality_inspections'`,
+        [dbName || '']
+      )
+      : await db.query(
+        `SELECT column_name
+         FROM information_schema.columns
+         WHERE table_schema = ? AND table_name = 'quality_inspections'`,
+        [dbName || '']
+      );
+
+    const existing = new Set((columns || []).map((column: any) => String(column.COLUMN_NAME || column.column_name || '').toLowerCase()));
+    const missing = requiredColumns.filter((column) => !existing.has(column));
+
+    for (const column of missing) {
+      const columnType = column === 'approved_for_shipping' ? (dbType === 'mssql' ? 'BIT' : 'BOOLEAN') : 'INT';
+      const defaultClause = column === 'approved_for_shipping'
+        ? (dbType === 'mssql' ? ' DEFAULT 0' : ' DEFAULT FALSE')
+        : ' DEFAULT 0';
+
+      await db.query(
+        `ALTER TABLE quality_inspections ADD ${column} ${columnType} NULL${defaultClause}`,
+        []
+      );
+    }
+  } catch (error) {
+    console.warn('Failed to ensure quality_inspections schema columns:', error);
+  }
+}
+
 async function getSalesOrderIdForProductionOrder(db: any, productionOrderId: string | null) {
   if (!productionOrderId) {
     return null;
@@ -154,6 +191,8 @@ export async function POST(request: NextRequest) {
     const config = await getTenantDbConfig(tenantId);
     const db = await getTenantDb(config);
     const dbType = detectDatabaseType(config.dbPort);
+
+    await ensureQualityInspectionColumns(db, dbType, config.dbName);
 
     // Convert undefined to null for SQL parameters
     const qualityId = body.qualityId !== undefined ? body.qualityId : `QI-${Date.now()}`;
