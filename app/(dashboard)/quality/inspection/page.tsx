@@ -159,7 +159,7 @@ export default function QualityInspectionPage() {
     );
 
     const isReady = relatedOrders.length > 0
-      && relatedOrders.every((order) => String(order.status).toLowerCase() === 'completed');
+      && relatedOrders.every((order) => ['completed', 'quality_check'].includes(String(order.status).toLowerCase()));
 
     setShippingApprovalReady(isReady);
     form.setFieldsValue({ approvedForShipping: isReady });
@@ -617,9 +617,9 @@ export default function QualityInspectionPage() {
                 label="Inspected Qty (Produced Quantity)"
                 rules={[{ required: true, message: 'Required' }]}
                 className="flex-1"
-                tooltip="Auto-populated from SCADA GoodCount tag if not provided. This represents the total quantity produced."
+                tooltip="Auto-populated from SCADA GoodCount tag if not provided. This represents the total quantity produced and is locked to avoid manual mismatch."
               >
-                <InputNumber className="w-full" min={1} />
+                <InputNumber className="w-full" min={1} readOnly />
               </Form.Item>
 
               <Form.Item

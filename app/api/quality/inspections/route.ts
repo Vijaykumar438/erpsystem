@@ -39,7 +39,7 @@ async function areAllProductionOrdersCompletedForSalesOrder(db: any, salesOrderI
   );
 
   return Array.isArray(rows) && rows.length > 0
-    && rows.every((row: any) => String(row.status || '').trim().toLowerCase() === 'completed');
+    && rows.every((row: any) => ['completed', 'quality_check'].includes(String(row.status || '').trim().toLowerCase()));
 }
 
 async function completeProductionOrderIfApproved(

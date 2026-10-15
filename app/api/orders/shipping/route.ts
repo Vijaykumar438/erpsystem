@@ -160,7 +160,7 @@ async function hasAllProductionOrdersCompletedForSalesOrder(db: any, salesOrderI
   );
 
   return Array.isArray(rows) && rows.length > 0
-    && rows.every((row: any) => String(row.status || '').trim().toLowerCase() === 'completed');
+    && rows.every((row: any) => ['completed', 'quality_check'].includes(String(row.status || '').trim().toLowerCase()));
 }
 
 async function hasApprovedInspectionForSalesOrder(db: any, salesOrderId: string, approvedValue: any) {
@@ -174,7 +174,7 @@ async function hasApprovedInspectionForSalesOrder(db: any, salesOrderId: string,
   );
 
   return Array.isArray(rows) && rows.length > 0
-    && rows.every((row: any) => String(row.status || '').trim().toLowerCase() === 'completed')
+    && rows.every((row: any) => ['completed', 'quality_check'].includes(String(row.status || '').trim().toLowerCase()))
     && rows.every((row: any) => {
       const value = row.approved_for_shipping;
       return value === true || value === 1 || value === '1' || value === 'true';
