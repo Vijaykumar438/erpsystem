@@ -14,7 +14,7 @@ function getStatusTimestampFunction(dbType: string) {
 }
 
 async function ensureQualityInspectionColumns(db: any, dbType: string, dbName?: string | null) {
-  const requiredColumns = ['cap_defects', 'ball_presence_defects', 'approved_for_shipping'];
+  const requiredColumns = ['cap_defects', 'ball_presence_defects', 'ball_and_cap_defects', 'approved_for_shipping'];
 
   try {
     const columns: any[] = dbType === 'mssql'
@@ -268,15 +268,18 @@ export async function POST(request: NextRequest) {
     const defectTagCandidates = {
       capDefects: ['capdefect', 'capdefects', 'cap_defect', 'cap_defects', 's4capdefect', 's4capdefects'],
       ballPresenceDefects: ['ballpresencedefect', 'ballpresencedefects', 's4ballpresencedefect', 's4ballpresencedefects', 'ballpresence', 'ballpresences', 'ball_presence_defect', 'ball_presence_defects'],
+      ballAndCapDefects: ['ballcapdefect', 'ballcapdefects', 'ballandcapdefect', 'ballandcapdefects', 'ball_cap_defect', 'ball_cap_defects', 'ball_and_cap_defect', 'ball_and_cap_defects'],
     };
     let scadaCapDefects: number | null = null;
     let scadaBallPresenceDefects: number | null = null;
+    let scadaBallAndCapDefects: number | null = null;
     try {
       const scadaDefectRows: any = await db.query(
-        "SELECT tag_name, tag_value FROM scada_data WHERE tag_name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "SELECT tag_name, tag_value FROM scada_data WHERE tag_name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
           'CapDefect', 'CapDefects', 'cap_defect', 'cap_defects', 'S4_CAP_DEFECT', 'S4_CAP_DEFECTS',
-          'BallPresenceDefect', 'BallPresenceDefects', 'ball_presence_defect', 'ball_presence_defects', 'BallPresence', 'BallPresenceDefects'
+          'BallPresenceDefect', 'BallPresenceDefects', 'ball_presence_defect', 'ball_presence_defects', 'BallPresence', 'BallPresenceDefects',
+          'BallCapDefect', 'BallCapDefects', 'ball_cap_defect', 'ball_cap_defects', 'BallAndCapDefect', 'BallAndCapDefects', 'ball_and_cap_defect', 'ball_and_cap_defects'
         ]
       );
       for (const row of scadaDefectRows) {
@@ -287,14 +290,19 @@ export async function POST(request: NextRequest) {
         if (defectTagCandidates.ballPresenceDefects.includes(normalizedName) && row.tag_value != null) {
           scadaBallPresenceDefects = Number(row.tag_value);
         }
+        if (defectTagCandidates.ballAndCapDefects.includes(normalizedName) && row.tag_value != null) {
+          scadaBallAndCapDefects = Number(row.tag_value);
+        }
       }
     } catch (error) {
       console.warn('Failed to fetch SCADA defect tags:', error);
     }
     const capDefectsInput = body.capDefects ?? body.capDefect ?? body.cap_defects ?? body.cap_defect ?? null;
     const ballPresenceDefectsInput = body.ballPresenceDefects ?? body.ballPresenceDefect ?? body.ball_presence_defects ?? body.ball_presence_defect ?? null;
+    const ballAndCapDefectsInput = body.ballAndCapDefects ?? body.ballAndCapDefect ?? body.ball_and_cap_defects ?? body.ball_and_cap_defect ?? null;
     const capDefects = capDefectsInput !== null ? Number(capDefectsInput || 0) : (scadaCapDefects ?? 0);
     const ballPresenceDefects = ballPresenceDefectsInput !== null ? Number(ballPresenceDefectsInput || 0) : (scadaBallPresenceDefects ?? 0);
+    const ballAndCapDefects = ballAndCapDefectsInput !== null ? Number(ballAndCapDefectsInput || 0) : (scadaBallAndCapDefects ?? 0);
     const labelIssues = body.labelIssues !== undefined ? (body.labelIssues || 0) : 0;
     const otherDefects = body.otherDefects !== undefined ? (body.otherDefects || 0) : 0;
     const otherDescription = body.otherDescription !== undefined ? (body.otherDescription || null) : null;
@@ -305,6 +313,13 @@ export async function POST(request: NextRequest) {
     const disposition = body.disposition !== undefined ? (body.disposition || null) : null;
     const status = body.status !== undefined ? (body.status || 'completed') : 'completed';
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
+
+    if (approvedForShipping && (failed > 0 || capDefects > 0 || ballPresenceDefects > 0 || ballAndCapDefects > 0)) {
+      return NextResponse.json({
+        success: false,
+        message: 'Approved for shipping is not allowed when the inspection has failed quantity or defect counts.',
+      }, { status: 400 });
+    }
 
     const salesOrderIdForApprovalCheck = productionOrderId ? await getSalesOrderIdForProductionOrder(db, productionOrderId) : null;
 
@@ -341,10 +356,10 @@ export async function POST(request: NextRequest) {
         quality_id, production_order_id, bottle_id, inspection_date, inspector,
         inspected_qty, passed, failed, pass_rate, cap_tightness, ball_count,
         ball_color_match, leak_test, visual_defects, visual_defects_text,
-        dimension_issues, weight_deviation, cap_defects, ball_presence_defects, label_issues,
+        dimension_issues, weight_deviation, cap_defects, ball_presence_defects, ball_and_cap_defects, label_issues,
         other_defects, other_description, inspection_result, rejection_reason,
         approved_for_shipping, remarks, disposition, status, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         qualityId,
         productionOrderId,
@@ -365,6 +380,7 @@ export async function POST(request: NextRequest) {
         weightDeviation,
         capDefects,
         ballPresenceDefects,
+        ballAndCapDefects,
         labelIssues,
         otherDefects,
         otherDescription,

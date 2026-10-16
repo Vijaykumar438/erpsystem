@@ -49,7 +49,8 @@ export default function QualityInspectionPage() {
   // Watch defect fields for validation
   const capDefects = Form.useWatch('capDefects', form) || 0;
   const ballPresenceDefects = Form.useWatch('ballPresenceDefects', form) || 0;
-  const totalDefects = capDefects + ballPresenceDefects;
+  const ballAndCapDefects = Form.useWatch('ballAndCapDefects', form) || 0;
+  const totalDefects = capDefects + ballPresenceDefects + ballAndCapDefects;
   const hasDefectCounts = failed > 0 || totalDefects > 0;
   const shippingApprovalAllowed = shippingApprovalReady && !hasDefectCounts;
 
@@ -151,6 +152,7 @@ export default function QualityInspectionPage() {
       approvedForShipping: false,
       capDefects: 0,
       ballPresenceDefects: 0,
+      ballAndCapDefects: 0,
     });
     setModalOpen(true);
   };
@@ -176,7 +178,8 @@ export default function QualityInspectionPage() {
 
         return Number(matchingInspection.failed || 0) === 0
           && Number(matchingInspection.capDefects || 0) === 0
-          && Number(matchingInspection.ballPresenceDefects || 0) === 0;
+          && Number(matchingInspection.ballPresenceDefects || 0) === 0
+          && Number(matchingInspection.ballAndCapDefects || 0) === 0;
       });
 
     const isReady = allLinkedOrdersComplete && allLinkedOrdersDefectFree;
@@ -196,6 +199,7 @@ export default function QualityInspectionPage() {
       let scadaFailed: number | null = null;
       let scadaCapDefects: number | null = null;
       let scadaBallPresenceDefects: number | null = null;
+      let scadaBallAndCapDefects: number | null = null;
       try {
         const response = await api.get(`/api/scada/data?tenantId=${tenantId}`);
         const data = await response.json();
@@ -221,6 +225,12 @@ export default function QualityInspectionPage() {
             ) {
               scadaBallPresenceDefects = parseInt(tag.tagValue);
             }
+            if (
+              ['ballcapdefect', 'ballcapdefects', 'ballandcapdefect', 'ballandcapdefects', 'ball_cap_defect', 'ball_cap_defects', 'ball_and_cap_defect', 'ball_and_cap_defects'].includes(normalizedTagName)
+              && tag.tagValue != null
+            ) {
+              scadaBallAndCapDefects = parseInt(tag.tagValue);
+            }
             // Legacy fallback for GoodCount
             if (tag.tagName === 'GoodCount' && tag.tagValue != null && (!producedQty || producedQty === 0)) {
               producedQty = parseInt(tag.tagValue);
@@ -245,6 +255,9 @@ export default function QualityInspectionPage() {
       if (scadaBallPresenceDefects != null) {
         formValues.ballPresenceDefects = scadaBallPresenceDefects;
       }
+      if (scadaBallAndCapDefects != null) {
+        formValues.ballAndCapDefects = scadaBallAndCapDefects;
+      }
       form.setFieldsValue(formValues);
       syncShippingApprovalState(po);
     }
@@ -263,6 +276,7 @@ export default function QualityInspectionPage() {
       const defectBreakdown = [
         { name: 'Cap Defects', value: capDefects },
         { name: 'Ball Presence Defects', value: ballPresenceDefects },
+        { name: 'Ball & Cap Defects', value: ballAndCapDefects },
       ];
 
       notification.error({
@@ -684,7 +698,7 @@ export default function QualityInspectionPage() {
                 {totalDefects !== failed && <span className="text-red-600 font-semibold"> ⚠️ Mismatch!</span>}
               </p>
               <Row gutter={[16, 16]}>
-                <Col span={12}>
+                <Col span={8}>
                   <Form.Item name="capDefects" label="Cap Defects" className="mb-2">
                     <InputNumber
                       className="w-full bg-gray-100 text-gray-500"
@@ -695,8 +709,19 @@ export default function QualityInspectionPage() {
                     />
                   </Form.Item>
                 </Col>
-                <Col span={12}>
+                <Col span={8}>
                   <Form.Item name="ballPresenceDefects" label="Ball Presence Defects" className="mb-2">
+                    <InputNumber
+                      className="w-full bg-gray-100 text-gray-500"
+                      min={0}
+                      max={failed}
+                      readOnly
+                      disabled
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={8}>
+                  <Form.Item name="ballAndCapDefects" label="Ball & Cap Defects" className="mb-2">
                     <InputNumber
                       className="w-full bg-gray-100 text-gray-500"
                       min={0}

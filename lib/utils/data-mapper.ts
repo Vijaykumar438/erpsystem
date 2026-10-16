@@ -160,6 +160,7 @@ export function mapQualityInspectionResponse(q: any) {
     weightDeviation: q.weight_deviation ? parseInt(q.weight_deviation) : 0,
     capDefects: q.cap_defects ? parseInt(q.cap_defects) : 0,
     ballPresenceDefects: q.ball_presence_defects ? parseInt(q.ball_presence_defects) : 0,
+    ballAndCapDefects: q.ball_and_cap_defects ? parseInt(q.ball_and_cap_defects) : 0,
     labelIssues: q.label_issues ? parseInt(q.label_issues) : 0,
     otherDefects: q.other_defects ? parseInt(q.other_defects) : 0,
     otherDescription: q.other_description,

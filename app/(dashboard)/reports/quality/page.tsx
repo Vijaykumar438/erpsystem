@@ -80,6 +80,7 @@ export default function QualityReportPage() {
   const totalDefects = {
     cap: selectedInspections.reduce((sum, i) => sum + i.capDefects, 0),
     ballPresence: selectedInspections.reduce((sum, i) => sum + (i.ballPresenceDefects ?? 0), 0),
+    ballAndCap: selectedInspections.reduce((sum, i) => sum + (i.ballAndCapDefects ?? 0), 0),
   };
 
   // Calculate total defects for percentage calculation
@@ -89,6 +90,7 @@ export default function QualityReportPage() {
   const defectData = [
     { name: 'Cap Defects', value: totalDefects.cap, percentage: totalDefectCount > 0 ? Math.round((totalDefects.cap / totalDefectCount) * 100) : 0 },
     { name: 'Ball Presence Defects', value: totalDefects.ballPresence, percentage: totalDefectCount > 0 ? Math.round((totalDefects.ballPresence / totalDefectCount) * 100) : 0 },
+    { name: 'Ball & Cap Defects', value: totalDefects.ballAndCap, percentage: totalDefectCount > 0 ? Math.round((totalDefects.ballAndCap / totalDefectCount) * 100) : 0 },
   ].filter(item => item.value > 0); // Only show defect types that have values
 
   // Get QC point options for dropdown

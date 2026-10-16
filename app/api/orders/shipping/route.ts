@@ -165,7 +165,7 @@ async function hasAllProductionOrdersCompletedForSalesOrder(db: any, salesOrderI
 
 async function hasApprovedInspectionForSalesOrder(db: any, salesOrderId: string, approvedValue: any) {
   const rows: any = await db.query(
-    `SELECT po.production_order_id, po.status, qi.approved_for_shipping
+    `SELECT po.production_order_id, po.status, qi.approved_for_shipping, qi.failed, qi.cap_defects, qi.ball_presence_defects, qi.ball_and_cap_defects
      FROM production_orders po
      LEFT JOIN quality_inspections qi ON qi.production_order_id = po.production_order_id
      WHERE po.sales_order_id = ?
@@ -177,7 +177,13 @@ async function hasApprovedInspectionForSalesOrder(db: any, salesOrderId: string,
     && rows.every((row: any) => ['completed', 'quality_check'].includes(String(row.status || '').trim().toLowerCase()))
     && rows.every((row: any) => {
       const value = row.approved_for_shipping;
-      return value === true || value === 1 || value === '1' || value === 'true';
+      const approved = value === true || value === 1 || value === '1' || value === 'true';
+      const failedQty = Number(row.failed || 0);
+      const capDefects = Number(row.cap_defects || 0);
+      const ballPresenceDefects = Number(row.ball_presence_defects || 0);
+      const ballAndCapDefects = Number(row.ball_and_cap_defects || 0);
+
+      return approved && failedQty === 0 && capDefects === 0 && ballPresenceDefects === 0 && ballAndCapDefects === 0;
     });
 }
 
