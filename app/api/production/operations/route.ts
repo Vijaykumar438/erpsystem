@@ -800,7 +800,15 @@ export async function POST(request: NextRequest) {
 
     // Convert undefined to null for SQL parameters
     const productionOrderId = body.productionOrderId !== undefined ? (body.productionOrderId || null) : null;
-    const operatorName = body.operatorName !== undefined ? (body.operatorName || null) : null;
+    const operatorName = typeof body.operatorName === 'string'
+      ? body.operatorName.trim()
+      : (body.operatorName !== undefined && body.operatorName !== null ? String(body.operatorName).trim() : null);
+    if (!operatorName) {
+      return NextResponse.json({
+        success: false,
+        message: 'Operator name is required',
+      }, { status: 400 });
+    }
     const status = body.status !== undefined ? (body.status || null) : null;
     const startTime = body.startTime !== undefined
       ? (body.startTime || null)

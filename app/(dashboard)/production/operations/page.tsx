@@ -872,6 +872,7 @@ export default function OperationsPage() {
           <Form.Item
             name="operatorName"
             label="Operator Name"
+            rules={[{ required: true, message: 'Operator name is required' }]}
           >
             <Input placeholder="Enter operator name" />
           </Form.Item>

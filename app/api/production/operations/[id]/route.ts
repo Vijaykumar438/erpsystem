@@ -411,9 +411,20 @@ export async function PUT(
     const dbType = detectDatabaseType(config.dbPort);
 
     const current: any = await db.query(
-      'SELECT production_order_id, start_time, end_time, planned_cycle_time, status FROM operations WHERE CAST(operation_id AS NVARCHAR(50)) = ?',
+      'SELECT production_order_id, start_time, end_time, planned_cycle_time, status, operator_name FROM operations WHERE CAST(operation_id AS NVARCHAR(50)) = ?',
       [params.id]
     );
+
+    const resolvedOperatorName = body.operatorName !== undefined
+      ? (typeof body.operatorName === 'string' ? body.operatorName.trim() : String(body.operatorName).trim())
+      : (current[0]?.operator_name !== null && current[0]?.operator_name !== undefined ? String(current[0].operator_name).trim() : null);
+
+    if (!resolvedOperatorName) {
+      return NextResponse.json({
+        success: false,
+        message: 'Operator name is required',
+      }, { status: 400 });
+    }
 
     if (body.status === 'in_progress') {
       const blockingMaintenance = await getBlockingMaintenance(db);
@@ -479,9 +490,9 @@ export async function PUT(
       const completionUpdateFields: string[] = ['status = ?', 'end_time = ?'];
       const completionUpdateValues: any[] = ['completed', completionMetrics.completionTimestamp];
 
-      if (body.operatorName !== undefined) {
+      if (body.operatorName !== undefined || current[0]?.operator_name === null || current[0]?.operator_name === undefined) {
         completionUpdateFields.push('operator_name = ?');
-        completionUpdateValues.push(body.operatorName || null);
+        completionUpdateValues.push(resolvedOperatorName);
       }
 
       if (body.startTime !== undefined) {
@@ -528,9 +539,9 @@ export async function PUT(
         updateFields.push('production_order_id = ?');
         updateValues.push(body.productionOrderId || null);
       }
-      if (body.operatorName !== undefined) {
+      if (body.operatorName !== undefined || current[0]?.operator_name === null || current[0]?.operator_name === undefined) {
         updateFields.push('operator_name = ?');
-        updateValues.push(body.operatorName || null);
+        updateValues.push(resolvedOperatorName);
       }
       if (body.startTime !== undefined) {
         updateFields.push('start_time = ?');
