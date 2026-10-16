@@ -11,7 +11,7 @@ import {
   DeleteOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { Quality, ProductionOrder, Product } from '@/lib/types';
+import { Quality, ProductionOrder, Product, SalesOrder } from '@/lib/types';
 import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
@@ -23,6 +23,7 @@ export default function QualityInspectionPage() {
   const [inspections, setInspections] = useState<Quality[]>([]);
   const [allProductionOrders, setAllProductionOrders] = useState<ProductionOrder[]>([]);
   const [productionOrders, setProductionOrders] = useState<ProductionOrder[]>([]);
+  const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -52,13 +53,13 @@ export default function QualityInspectionPage() {
   const ballAndCapDefects = Form.useWatch('ballAndCapDefects', form) || 0;
   const totalDefects = capDefects + ballPresenceDefects + ballAndCapDefects;
   const hasDefectCounts = failed > 0 || totalDefects > 0;
-  const shippingApprovalAllowed = shippingApprovalReady && !hasDefectCounts;
+  const shippingApprovalAllowed = shippingApprovalReady;
 
   useEffect(() => {
-    if (!shippingApprovalReady || hasDefectCounts) {
+    if (!shippingApprovalReady) {
       form.setFieldValue('approvedForShipping', false);
     }
-  }, [shippingApprovalReady, hasDefectCounts, form]);
+  }, [shippingApprovalReady, form]);
 
   useEffect(() => {
     // Don't fetch data if tutorial mode is enabled
@@ -67,6 +68,7 @@ export default function QualityInspectionPage() {
     if (!tenantLoading && tenantId) {
       fetchInspections();
       fetchProductionOrders();
+      fetchSalesOrders();
       fetchProducts();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,6 +112,19 @@ export default function QualityInspectionPage() {
       }
     } catch (error) {
       console.error('Failed to load production orders');
+    }
+  };
+
+  const fetchSalesOrders = async () => {
+    if (!tenantId) return;
+    try {
+      const response = await api.get(`/api/orders/sales-orders?tenantId=${tenantId}`);
+      const data = await response.json();
+      if (data.success) {
+        setSalesOrders(data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to load sales orders');
     }
   };
 
@@ -165,24 +180,19 @@ export default function QualityInspectionPage() {
     }
 
     const relatedOrders = allProductionOrders.filter(
-      (order) => order.salesOrderId === po.salesOrderId && order.status !== 'cancelled'
+      (order) => order.salesOrderId === po.salesOrderId
+        && !['cancelled', 'rejected', 'failed'].includes(String(order.status || '').trim().toLowerCase())
     );
 
     const allLinkedOrdersComplete = relatedOrders.length > 0
       && relatedOrders.every((order) => ['completed', 'quality_check'].includes(String(order.status).toLowerCase()));
 
-    const allLinkedOrdersDefectFree = relatedOrders.length > 0
-      && relatedOrders.every((order) => {
-        const matchingInspection = inspections.find((inspection) => inspection.productionOrderId === order.productionOrderId);
-        if (!matchingInspection) return false;
+    const salesOrder = salesOrders.find((order) => order.salesOrderId === po.salesOrderId);
+    const salesOrderQty = Number(salesOrder?.quantity || 0);
+    const totalGoodCount = relatedOrders.reduce((sum, order) => sum + Number(order.goodCount || 0), 0);
+    const goodCountMatchesSalesOrderQty = salesOrderQty > 0 ? totalGoodCount === salesOrderQty : true;
 
-        return Number(matchingInspection.failed || 0) === 0
-          && Number(matchingInspection.capDefects || 0) === 0
-          && Number(matchingInspection.ballPresenceDefects || 0) === 0
-          && Number(matchingInspection.ballAndCapDefects || 0) === 0;
-      });
-
-    const isReady = allLinkedOrdersComplete && allLinkedOrdersDefectFree;
+    const isReady = allLinkedOrdersComplete && goodCountMatchesSalesOrderQty;
 
     setShippingApprovalReady(isReady);
     form.setFieldsValue({ approvedForShipping: isReady });
@@ -265,7 +275,7 @@ export default function QualityInspectionPage() {
 
   const handleSubmit = async (values: any) => {
     if (values.approvedForShipping && !shippingApprovalAllowed) {
-      message.error('Approved for Shipping is only available when all linked production orders are complete and defect-free for this sales order.');
+      message.error('Approved for Shipping is only available when all linked production orders are complete and the combined good count matches the sales order quantity.');
       return;
     }
     // Validate defect classification using the two required variables only
@@ -782,8 +792,8 @@ export default function QualityInspectionPage() {
             valuePropName="checked"
             extra={
               shippingApprovalReady
-                ? 'All linked production orders for this sales order are complete.'
-                : 'Approved for Shipping is only enabled after all linked production orders for this sales order are completed.'
+                ? 'All linked production orders for this sales order are complete and the total good count matches the SO quantity.'
+                : 'Approved for Shipping is only enabled after all linked production orders for this sales order are complete and the combined good count matches the SO quantity.'
             }
           >
             <Checkbox disabled={!shippingApprovalReady}>Approved for Shipping</Checkbox>

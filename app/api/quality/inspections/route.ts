@@ -71,7 +71,8 @@ async function areAllProductionOrdersCompletedForSalesOrder(db: any, salesOrderI
   const rows: any = await db.query(
     `SELECT production_order_id, status
      FROM production_orders
-     WHERE sales_order_id = ? AND status <> 'cancelled'`,
+     WHERE sales_order_id = ?
+       AND status NOT IN ('cancelled', 'rejected', 'failed')`,
     [salesOrderId]
   );
 
@@ -314,13 +315,6 @@ export async function POST(request: NextRequest) {
     const status = body.status !== undefined ? (body.status || 'completed') : 'completed';
     const createdBy = body.createdBy !== undefined ? (body.createdBy || user.email) : user.email;
 
-    if (approvedForShipping && (failed > 0 || capDefects > 0 || ballPresenceDefects > 0 || ballAndCapDefects > 0)) {
-      return NextResponse.json({
-        success: false,
-        message: 'Approved for shipping is not allowed when the inspection has failed quantity or defect counts.',
-      }, { status: 400 });
-    }
-
     const salesOrderIdForApprovalCheck = productionOrderId ? await getSalesOrderIdForProductionOrder(db, productionOrderId) : null;
 
     if (approvedForShipping && productionOrderId) {
@@ -341,6 +335,26 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({
           success: false,
           message: 'Approved for shipping can only be marked after all production operations for this order are completed.',
+        }, { status: 400 });
+      }
+
+      const salesOrderRows: any = await db.query(
+        `SELECT so.quantity AS sales_order_qty,
+                COALESCE(SUM(po.good_count), 0) AS total_good_count
+         FROM sales_orders so
+         LEFT JOIN production_orders po ON po.sales_order_id = so.sales_order_id
+           AND po.status NOT IN ('cancelled', 'rejected', 'failed')
+         WHERE so.sales_order_id = ?
+         GROUP BY so.sales_order_id, so.quantity`,
+        [salesOrderIdForApprovalCheck]
+      );
+
+      const salesOrderQty = Number((salesOrderRows && salesOrderRows[0]?.sales_order_qty) || 0);
+      const totalGoodCount = Number((salesOrderRows && salesOrderRows[0]?.total_good_count) || 0);
+      if (salesOrderQty > 0 && totalGoodCount !== salesOrderQty) {
+        return NextResponse.json({
+          success: false,
+          message: 'Approved for shipping can only be marked when the combined good count for this Production Order matches the sales order quantity.',
         }, { status: 400 });
       }
     }
