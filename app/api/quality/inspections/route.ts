@@ -340,17 +340,23 @@ export async function POST(request: NextRequest) {
 
       const salesOrderRows: any = await db.query(
         `SELECT so.quantity AS sales_order_qty,
-                COALESCE(SUM(po.good_count), 0) AS total_good_count
+                po.production_order_id,
+                po.good_count
          FROM sales_orders so
          LEFT JOIN production_orders po ON po.sales_order_id = so.sales_order_id
            AND po.status NOT IN ('cancelled', 'rejected', 'failed')
          WHERE so.sales_order_id = ?
-         GROUP BY so.sales_order_id, so.quantity`,
+         ORDER BY po.production_order_id`,
         [salesOrderIdForApprovalCheck]
       );
 
       const salesOrderQty = Number((salesOrderRows && salesOrderRows[0]?.sales_order_qty) || 0);
-      const totalGoodCount = Number((salesOrderRows && salesOrderRows[0]?.total_good_count) || 0);
+      const totalGoodCount = (salesOrderRows || []).reduce((sum: number, row: any) => {
+        if (String(row.production_order_id || '') === String(productionOrderId) && passed !== null && passed !== undefined) {
+          return sum + Number(passed || 0);
+        }
+        return sum + Number(row.good_count || 0);
+      }, 0);
       if (salesOrderQty > 0 && totalGoodCount !== salesOrderQty) {
         return NextResponse.json({
           success: false,

@@ -44,6 +44,7 @@ export default function QualityInspectionPage() {
   // Watch fields for auto-calculation
   const inspectedQty = Form.useWatch('inspectedQty', form) || 0;
   const passed = Form.useWatch('passed', form) || 0;
+  const selectedProductionOrderId = Form.useWatch('productionOrderId', form);
   const failed = (inspectedQty - passed) || 0;
   const passRate = inspectedQty > 0 ? ((passed / inspectedQty) * 100).toFixed(2) : 0;
 
@@ -172,7 +173,7 @@ export default function QualityInspectionPage() {
     setModalOpen(true);
   };
 
-  const syncShippingApprovalState = (po: ProductionOrder | null) => {
+  const syncShippingApprovalState = (po: ProductionOrder | null, currentPoGoodCount?: number) => {
     if (!po) {
       setShippingApprovalReady(false);
       form.setFieldsValue({ approvedForShipping: false });
@@ -189,7 +190,12 @@ export default function QualityInspectionPage() {
 
     const salesOrder = salesOrders.find((order) => order.salesOrderId === po.salesOrderId);
     const salesOrderQty = Number(salesOrder?.quantity || 0);
-    const totalGoodCount = relatedOrders.reduce((sum, order) => sum + Number(order.goodCount || 0), 0);
+    const totalGoodCount = relatedOrders.reduce((sum, order) => {
+      const goodCount = order.productionOrderId === po.productionOrderId
+        ? currentPoGoodCount ?? Number(order.goodCount || 0)
+        : Number(order.goodCount || 0);
+      return sum + goodCount;
+    }, 0);
     const goodCountMatchesSalesOrderQty = salesOrderQty > 0 ? totalGoodCount === salesOrderQty : true;
 
     const isReady = allLinkedOrdersComplete && goodCountMatchesSalesOrderQty;
@@ -197,6 +203,14 @@ export default function QualityInspectionPage() {
     setShippingApprovalReady(isReady);
     form.setFieldsValue({ approvedForShipping: isReady });
   };
+
+  useEffect(() => {
+    const selectedOrder = allProductionOrders.find(
+      (order) => order.productionOrderId === selectedProductionOrderId
+    ) || null;
+    syncShippingApprovalState(selectedOrder, Number(passed));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProductionOrderId, passed, allProductionOrders, salesOrders]);
 
   const handleProductionOrderChange = async (poId: string) => {
     const po = productionOrders.find(p => p.productionOrderId === poId);
@@ -259,6 +273,7 @@ export default function QualityInspectionPage() {
       } else {
         formValues.inspectedQty = producedQty || 0;
       }
+      formValues.passed = scadaPassed ?? Number(po.goodCount || 0);
       if (scadaCapDefects != null) {
         formValues.capDefects = scadaCapDefects;
       }
@@ -269,7 +284,7 @@ export default function QualityInspectionPage() {
         formValues.ballAndCapDefects = scadaBallAndCapDefects;
       }
       form.setFieldsValue(formValues);
-      syncShippingApprovalState(po);
+      syncShippingApprovalState(po, formValues.passed);
     }
   };
 
