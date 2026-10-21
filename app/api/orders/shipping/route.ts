@@ -167,12 +167,10 @@ async function hasApprovedInspectionForSalesOrder(db: any, salesOrderId: string,
   const rows: any = await db.query(
     `SELECT so.sales_order_id,
             so.quantity AS sales_order_qty,
-            COALESCE(SUM(po.good_count), 0) AS total_good_count,
-            MIN(CASE WHEN CAST(COALESCE(qi.approved_for_shipping, 0) AS INT) = 1 THEN 1 ELSE 0 END) AS all_inspections_approved
+            COALESCE(SUM(po.good_count), 0) AS total_good_count
      FROM sales_orders so
      LEFT JOIN production_orders po ON po.sales_order_id = so.sales_order_id
        AND po.status NOT IN ('cancelled', 'rejected', 'failed')
-     LEFT JOIN quality_inspections qi ON qi.production_order_id = po.production_order_id
      WHERE so.sales_order_id = ?
      GROUP BY so.sales_order_id, so.quantity`,
     [salesOrderId]
@@ -184,9 +182,8 @@ async function hasApprovedInspectionForSalesOrder(db: any, salesOrderId: string,
 
   const salesOrderQty = Number(rows[0].sales_order_qty || 0);
   const totalGoodCount = Number(rows[0].total_good_count || 0);
-  const allInspectionsApproved = Number(rows[0].all_inspections_approved || 0) === 1;
 
-  return salesOrderQty > 0 && totalGoodCount === salesOrderQty && allInspectionsApproved;
+  return salesOrderQty > 0 && totalGoodCount === salesOrderQty;
 }
 
 async function hasExistingShippingForSalesOrder(db: any, salesOrderId: string) {
@@ -329,7 +326,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            message: 'Shipping can only be scheduled after all linked inspections are approved for shipping.',
+            message: 'Shipping can only be scheduled after all linked production orders are complete and the combined good count matches the sales order quantity.',
           },
           { status: 400 }
         );
