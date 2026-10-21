@@ -168,7 +168,7 @@ async function hasApprovedInspectionForSalesOrder(db: any, salesOrderId: string,
     `SELECT so.sales_order_id,
             so.quantity AS sales_order_qty,
             COALESCE(SUM(po.good_count), 0) AS total_good_count,
-            MIN(CASE WHEN qi.approved_for_shipping = true OR qi.approved_for_shipping = 1 OR qi.approved_for_shipping = '1' OR qi.approved_for_shipping = 'true' THEN 1 ELSE 0 END) AS all_inspections_approved
+            MIN(CASE WHEN CAST(COALESCE(qi.approved_for_shipping, 0) AS INT) = 1 THEN 1 ELSE 0 END) AS all_inspections_approved
      FROM sales_orders so
      LEFT JOIN production_orders po ON po.sales_order_id = so.sales_order_id
        AND po.status NOT IN ('cancelled', 'rejected', 'failed')
