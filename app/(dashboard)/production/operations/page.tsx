@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, notification } from 'antd';
+import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, notification, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -799,13 +799,15 @@ export default function OperationsPage() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Operations</h1>
         <Space>
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={fetchOperations}
-            loading={loading}
-          >
-            Refresh SCADA
-          </Button>
+          <Tooltip title="Click to sync the latest SCADA readings and update operation statuses after the SCADA signals change.">
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={fetchOperations}
+              loading={loading}
+            >
+              Refresh SCADA
+            </Button>
+          </Tooltip>
           <Tag color={opInProcessDebugValue && opInProcessDebugValue >= 1 ? 'processing' : 'default'}>
             OP_Inprocess: {opInProcessDebugValue ?? '-'}
           </Tag>
