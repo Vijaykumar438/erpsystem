@@ -256,7 +256,7 @@ export default function ProductionOrdersPage() {
       <div key={index} style={{ marginBottom: '8px', padding: '4px 0', borderBottom: index < shortMaterials.length - 1 ? '1px solid #f0f0f0' : 'none' }}>
         <div style={{ fontWeight: 500, color: '#262626' }}>{mat.materialCode}</div>
         <div style={{ fontSize: '12px', color: '#8c8c8c', marginTop: '2px' }}>
-          Material Order: {mat.materialOrderId}
+          Material Requisition: {mat.materialOrderId}
         </div>
         <div style={{ fontSize: '12px', color: '#ff4d4f', marginTop: '2px' }}>
           Shortage Quantity: {mat.shortageQty.toLocaleString()}

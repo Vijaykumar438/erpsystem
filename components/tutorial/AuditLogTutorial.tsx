@@ -152,7 +152,7 @@ export default function AuditLogTutorial() {
                 'CustomerOrder: Changes to customer orders',
                 'SalesOrder: Changes to sales orders',
                 'ProductionOrder: Changes to production orders',
-                'MaterialOrder: Changes to material orders',
+                'MaterialOrder: Changes to material requisitions',
                 'Quality: Quality inspection records',
                 'Inventory: Inventory changes',
                 'User: User account changes',

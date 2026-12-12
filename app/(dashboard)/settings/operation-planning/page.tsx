@@ -12,7 +12,7 @@ const TABLE_OPTIONS = [
   { value: 'oee', label: 'OEE Records' },
   { value: 'bottle_traceability', label: 'Bottle Traceability' },
   { value: 'operations', label: 'Operations' },
-  { value: 'material_orders', label: 'Material Orders' },
+  { value: 'material_orders', label: 'Material Requisition' },
   { value: 'production_orders', label: 'Production Orders' },
   { value: 'sales_orders', label: 'Sales Orders' },
   { value: 'customer_orders', label: 'Customer Orders' },

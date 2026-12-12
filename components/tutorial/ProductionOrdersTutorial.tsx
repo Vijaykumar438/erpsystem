@@ -42,7 +42,7 @@ export default function ProductionOrdersTutorial() {
         </div>
         <Paragraph>
           Production Orders schedule what you'll manufacture. They're created automatically when you release Sales Orders,
-          or you can create them manually. Production Orders trigger Material Orders automatically.
+          or you can create them manually. Production Orders trigger Material Requisitions automatically.
         </Paragraph>
 
         <Alert
@@ -105,7 +105,7 @@ export default function ProductionOrdersTutorial() {
                 title: (
                   <div className="flex items-center gap-2">
                     <LinkOutlined className="text-lg" />
-                    <span>Material Orders</span>
+                    <span>Material Requisition</span>
                   </div>
                 ),
                 description: 'Auto-generated from BOM based on production orders',
@@ -143,7 +143,7 @@ export default function ProductionOrdersTutorial() {
 
         <Alert
           message="Step 3 of 6: Production Orders"
-          description="Production Orders schedule what you'll manufacture. When you release a Sales Order, Production Orders are automatically created. Material Orders are also auto-generated based on the product's BOM."
+          description="Production Orders schedule what you'll manufacture. When you release a Sales Order, Production Orders are automatically created. Material Requisitions are also auto-generated based on the product's BOM."
           type="info"
           showIcon
           className="mt-4"
@@ -169,7 +169,7 @@ export default function ProductionOrdersTutorial() {
             <div className="flex items-center gap-3">
               <LinkOutlined className="text-3xl text-green-600" />
               <div>
-                <Text strong className="text-lg">Material Orders</Text>
+                <Text strong className="text-lg">Material Requisition</Text>
                 <br />
                 <Text type="secondary" className="text-sm">Auto-generated from BOM - Check material availability</Text>
               </div>
@@ -183,7 +183,7 @@ export default function ProductionOrdersTutorial() {
                 router.push('/production/material-orders');
               }}
             >
-              Go to Material Orders
+              Go to Material Requisition
             </Button>
           </Card>
 
@@ -260,7 +260,7 @@ export default function ProductionOrdersTutorial() {
             'Track production progress in real-time (produced vs. planned quantities)',
             'Assign production to specific lines, shifts, and operators',
             'Monitor cycle times (TACT time vs. Actual cycle time)',
-            'Automatically generate Material Orders based on BOM requirements',
+            'Automatically generate Material Requisitions based on BOM requirements',
             'Block production if raw materials are insufficient',
             'Manage production status through the complete lifecycle',
           ]}
@@ -339,7 +339,7 @@ export default function ProductionOrdersTutorial() {
             },
             {
               title: 'Create Production Order',
-              description: 'Click "Create Production Order" to save. The system will automatically generate Material Orders based on the BOM.',
+              description: 'Click "Create Production Order" to save. The system will automatically generate Material Requisitions based on the BOM.',
             },
           ]}
         />
@@ -474,7 +474,7 @@ export default function ProductionOrdersTutorial() {
               children: (
                 <div>
                   <Tag color="blue">SCHEDULED</Tag>
-                  <Text className="ml-2">Production is scheduled and ready to start. Material orders are generated.</Text>
+                  <Text className="ml-2">Production is scheduled and ready to start. Material requisitions are generated.</Text>
                 </div>
               ),
             },
@@ -526,7 +526,7 @@ export default function ProductionOrdersTutorial() {
         </Title>
         
         <Alert
-          message="Material Orders Auto-Generation"
+          message="Material Requisition Auto-Generation"
           description="When you create a Production Order, the system automatically:"
           type="success"
           showIcon
@@ -536,9 +536,9 @@ export default function ProductionOrdersTutorial() {
           dataSource={[
             'Looks up the BOM (Bill of Materials) for the selected product',
             'Calculates required raw material quantities based on planned production quantity',
-            'Creates Material Orders for each required material',
+            'Creates Material Requisitions for each required material',
             'Checks inventory availability and flags shortages',
-            'Links Material Orders to the Production Order',
+            'Links Material Requisitions to the Production Order',
           ]}
           renderItem={(item) => (
             <List.Item>
@@ -563,7 +563,7 @@ export default function ProductionOrdersTutorial() {
         <List
           dataSource={[
             'Production status cannot be changed to IN PROGRESS',
-            'Material Orders are marked with shortage flags',
+            'Material Requisitions are marked with shortage flags',
             'You must resolve material shortages first (issue materials or create purchase orders)',
           ]}
           renderItem={(item) => (
@@ -703,9 +703,9 @@ export default function ProductionOrdersTutorial() {
               color: 'blue',
               children: (
                 <div>
-                  <Text strong>Material Orders Created</Text>
+                  <Text strong>Material Requisitions Created</Text>
                   <br />
-                  <Text type="secondary">System auto-generates material orders based on BOM. Check Material Orders page.</Text>
+                  <Text type="secondary">System auto-generates material requisitions based on BOM. Check the Material Requisition page.</Text>
                 </div>
               ),
             },
@@ -788,7 +788,7 @@ export default function ProductionOrdersTutorial() {
             },
             {
               issue: 'Cannot start production (status change blocked)',
-              solution: 'Check Material Orders for shortages. Production is blocked if raw materials are insufficient. Issue materials or create purchase orders first.',
+              solution: 'Check Material Requisition for shortages. Production is blocked if raw materials are insufficient. Issue materials or create purchase orders first.',
             },
             {
               issue: 'How to move production to quality check?',
@@ -807,7 +807,7 @@ export default function ProductionOrdersTutorial() {
               solution: 'Use the "Cancel Order" action from the three dots menu. Available for Draft, Scheduled, or In Progress orders. Cannot cancel Completed or Quality Check orders.',
             },
             {
-              issue: 'Material Orders not generated',
+              issue: 'Material Requisitions not generated',
               solution: 'Ensure BOM is configured for the selected product. Go to Products page and configure BOM.',
             },
             {

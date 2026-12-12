@@ -432,8 +432,8 @@ export default function TraceabilityPage() {
                             color="blue"
                             className="cursor-pointer"
                             onClick={() => {
-                              // Navigate to Material Orders page (can be implemented later)
-                              message.info(`Material Order: ${mo.material_order_id || mo}`);
+                              // Navigate to Material Requisition page (can be implemented later)
+                              message.info(`Material Requisition: ${mo.material_order_id || mo}`);
                             }}
                           >
                             {mo.material_order_id || mo}
@@ -452,10 +452,10 @@ export default function TraceabilityPage() {
                 type="link" 
                 className="mt-2"
                 onClick={() => {
-                  message.info('Navigate to Material Orders page to view details');
+                  message.info('Navigate to Material Requisition to view details');
                 }}
               >
-                View Material Orders →
+                View Material Requisition →
               </Button>
             </Card>
           )}

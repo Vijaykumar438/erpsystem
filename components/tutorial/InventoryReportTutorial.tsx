@@ -793,7 +793,7 @@ export default function InventoryReportTutorial() {
             'Plan reorders before items become critical',
             'Review inventory value to optimize capital allocation',
             'Export reports for management review and documentation',
-            'Correlate inventory data with production and material order reports',
+            'Correlate inventory data with production and material requisition reports',
             'Use category analysis to understand inventory distribution',
             'Monitor trends in low stock items over time',
             'Review and adjust reorder levels based on actual consumption',

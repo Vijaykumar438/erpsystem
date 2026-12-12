@@ -94,8 +94,8 @@ export const STAGES: Stage[] = [
   },
   {
     id: 'material_orders',
-    name: 'Material Orders',
-    description: 'Generate material orders from BOM',
+    name: 'Material Requisition',
+    description: 'Generate material requisitions from BOM',
     estimatedTime: 12,
     estimatedCount: { min: 90, max: 130 },
   },

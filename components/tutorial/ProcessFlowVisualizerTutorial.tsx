@@ -96,7 +96,7 @@ export default function ProcessFlowVisualizerTutorial() {
 
         <Alert
           message="Visualization & Tracking Module"
-          description={`Process Flow Visualizer shows the complete order-to-cash journey: Customer Order → Sales Order → Production Order → Material Orders → Quality Inspection → Shipping. Use this to track order progress, identify where orders are stuck, and understand process bottlenecks.`}
+          description={`Process Flow Visualizer shows the complete order-to-cash journey: Customer Order → Sales Order → Production Order → Material Requisition → Quality Inspection → Shipping. Use this to track order progress, identify where orders are stuck, and understand process bottlenecks.`}
           type="info"
           showIcon
           className="mt-4"
@@ -184,7 +184,7 @@ export default function ProcessFlowVisualizerTutorial() {
           size="small"
           dataSource={[
             'Orders created in the system (Customer Orders, Sales Orders, Production Orders)',
-            'Material orders, quality inspections, and shipping schedules recorded',
+            'Material requisitions, quality inspections, and shipping schedules recorded',
             'Access to order and process data',
           ]}
           renderItem={(item) => (
@@ -268,10 +268,10 @@ export default function ProcessFlowVisualizerTutorial() {
               purpose: 'Track production workload and capacity.',
             },
             {
-              stage: 'Material Orders',
+              stage: 'Material Requisition',
               icon: <InboxOutlined />,
               color: 'purple',
-              description: 'Material orders created to supply production. Shows total count of material orders.',
+              description: 'Material requisitions created to supply production. Shows the total requisition count.',
               purpose: 'Track material procurement and availability.',
             },
             {

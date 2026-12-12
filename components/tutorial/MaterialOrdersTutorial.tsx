@@ -22,8 +22,8 @@ export default function MaterialOrdersTutorial() {
         <div className="flex items-center gap-3 mb-4">
           <BookOutlined className="text-3xl text-purple-600" />
           <div>
-            <Title level={2} className="!mb-0">Material Orders - Tutorial Guide</Title>
-            <Text type="secondary">Complete guide to understanding and using the Material Orders module</Text>
+            <Title level={2} className="!mb-0">Material Requisition - Tutorial Guide</Title>
+            <Text type="secondary">Complete guide to understanding and using the Material Requisition module</Text>
           </div>
         </div>
       </Card>
@@ -40,7 +40,7 @@ export default function MaterialOrdersTutorial() {
           </Tag>
         </div>
         <Paragraph>
-          Material Orders are <strong>automatically generated</strong> when Production Orders are created. They calculate 
+          Material Requisitions are <strong>automatically generated</strong> when Production Orders are created. They calculate
           material requirements from the product's BOM (Bill of Materials) and check inventory availability.
         </Paragraph>
 
@@ -89,7 +89,7 @@ export default function MaterialOrdersTutorial() {
                 title: (
                   <div className="flex items-center gap-2">
                     <ThunderboltOutlined className="text-2xl text-purple-600" />
-                    <span className="text-lg font-bold text-purple-600">Material Orders</span>
+                    <span className="text-lg font-bold text-purple-600">Material Requisition</span>
                     <Tag color="purple" className="ml-2">CURRENT STEP</Tag>
                   </div>
                 ),
@@ -138,8 +138,8 @@ export default function MaterialOrdersTutorial() {
         </div>
 
         <Alert
-          message="Step 4 of 6: Material Orders"
-          description="Material Orders are automatically created when Production Orders are created. They calculate what materials you need based on the product's BOM. Check for shortages and resolve them before starting production!"
+          message="Step 4 of 6: Material Requisition"
+          description="Material Requisitions are automatically created when Production Orders are created. They calculate what materials you need based on the product's BOM. Check for shortages and resolve them before starting production!"
           type="info"
           showIcon
           className="mt-4"
@@ -150,7 +150,7 @@ export default function MaterialOrdersTutorial() {
       <Card className="bg-green-50 border-green-300">
         <Title level={3}>
           <ArrowRightOutlined className="mr-2 text-green-600" />
-          What's Next After Material Orders?
+          What's Next After Material Requisition?
         </Title>
         <Paragraph>
           After checking and resolving material shortages, here are your next steps:
@@ -218,7 +218,7 @@ export default function MaterialOrdersTutorial() {
           Prerequisites
         </Title>
         <Alert
-          message="Before working with Material Orders, ensure you have:"
+          message="Before working with Material Requisition, ensure you have:"
           type="info"
           showIcon
           className="mb-4"
@@ -244,21 +244,21 @@ export default function MaterialOrdersTutorial() {
       <Card>
         <Title level={3}>
           <InfoCircleOutlined className="mr-2 text-blue-500" />
-          What is Material Orders?
+          What is Material Requisition?
         </Title>
         <Paragraph>
-          The Material Orders module manages raw material requirements for production. It allows you to:
+          The Material Requisition module manages raw material requirements for production. It allows you to:
         </Paragraph>
         <List
           dataSource={[
-            'Automatically generate material orders from Production Orders based on BOM',
+            'Automatically generate material requisitions from Production Orders based on BOM',
             'Calculate required material quantities based on production quantity and BOM ratios',
             'Track material requirements vs. available inventory',
             'Identify material shortages before production starts',
             'Issue materials from inventory to production',
             'Automatically deduct inventory when materials are issued',
             'Monitor material consumption and reorder needs',
-            'Link material orders to specific production orders for traceability',
+            'Link material requisitions to specific production orders for traceability',
           ]}
           renderItem={(item) => (
             <List.Item>
@@ -277,8 +277,8 @@ export default function MaterialOrdersTutorial() {
         </Title>
         
         <Alert
-          message="How Material Orders are Created"
-          description="Material Orders are automatically generated when you create a Production Order, OR you can manually generate them using the Auto-Generate feature."
+          message="How Material Requisitions are Created"
+          description="Material Requisitions are automatically generated when you create a Production Order, OR you can manually generate them using the Auto-Generate feature."
           type="info"
           showIcon
           className="mb-4"
@@ -328,10 +328,10 @@ export default function MaterialOrdersTutorial() {
               description: 'The system checks if sufficient inventory is available for each material.',
             },
             {
-              title: 'Creates Material Orders',
+              title: 'Creates Material Requisitions',
               description: (
                 <div className="space-y-2">
-                  <Text>Creates a Material Order for each BOM item with:</Text>
+                  <Text>Creates a Material Requisition for each BOM item with:</Text>
                   <List
                     size="small"
                     dataSource={[
@@ -352,8 +352,8 @@ export default function MaterialOrdersTutorial() {
               ),
             },
             {
-              title: 'Material Orders Ready',
-              description: 'Material Orders are created and appear in the table. You can now issue materials when ready.',
+              title: 'Material Requisitions Ready',
+              description: 'Material Requisitions are created and appear in the table. You can now issue materials when ready.',
             },
           ]}
         />
@@ -369,12 +369,12 @@ export default function MaterialOrdersTutorial() {
         <List
           dataSource={[
             {
-              card: 'Total Orders',
-              description: 'Total number of material orders in the system (all statuses).',
+              card: 'Total Requisitions',
+              description: 'Total number of material requisitions in the system (all statuses).',
             },
             {
               card: 'Total Required',
-              description: 'Sum of all required quantities across all material orders. This is the total material needed for all production orders.',
+              description: 'Sum of all required quantities across all material requisitions. This is the total material needed for all production orders.',
             },
             {
               card: 'Total Issued',
@@ -400,19 +400,19 @@ export default function MaterialOrdersTutorial() {
         
         <Alert
           message="Automatic Shortage Detection"
-          description="The system automatically detects material shortages when creating material orders."
+          description="The system automatically detects material shortages when creating material requisitions."
           type="warning"
           showIcon
           className="mb-4"
         />
 
         <Paragraph>
-          When a Material Order is created, the system:
+          When a Material Requisition is created, the system:
         </Paragraph>
         <List
           dataSource={[
             'Compares required quantity with available inventory',
-            'Flags the Material Order with a SHORTAGE tag if inventory is insufficient',
+            'Flags the Material Requisition with a SHORTAGE tag if inventory is insufficient',
             'Highlights the row in red for easy identification',
             'Shows a warning banner at the top if any shortages are detected',
           ]}
@@ -453,10 +453,10 @@ export default function MaterialOrdersTutorial() {
       <Card>
         <Title level={3}>
           <ArrowRightOutlined className="mr-2 text-blue-500" />
-          Material Order Status Workflow
+          Material Requisition Status Workflow
         </Title>
         <Paragraph>
-          Material Orders follow a specific status workflow:
+          Material Requisitions follow a specific status workflow:
         </Paragraph>
 
         <Timeline
@@ -466,7 +466,7 @@ export default function MaterialOrdersTutorial() {
               children: (
                 <div>
                   <Tag color="default">DRAFT</Tag>
-                  <Text className="ml-2">Initial state when created. Material order is ready but materials not yet issued.</Text>
+                  <Text className="ml-2">Initial state when created. Material requisition is ready but materials not yet issued.</Text>
                 </div>
               ),
             },
@@ -493,7 +493,7 @@ export default function MaterialOrdersTutorial() {
               children: (
                 <div>
                   <Tag color="error">CANCELLED</Tag>
-                  <Text className="ml-2">Material order was cancelled. Cannot be issued.</Text>
+                  <Text className="ml-2">Material requisition was cancelled. Cannot be issued.</Text>
                 </div>
               ),
             },
@@ -517,8 +517,8 @@ export default function MaterialOrdersTutorial() {
           size="small"
           items={[
             {
-              title: 'Review Material Orders',
-              description: 'Check the Material Orders table to see which materials need to be issued. Look for Draft or Partial status.',
+              title: 'Review Material Requisitions',
+              description: 'Check the Material Requisitions table to see which materials need to be issued. Look for Draft or Partial status.',
             },
             {
               title: 'Verify Inventory Availability',
@@ -526,7 +526,7 @@ export default function MaterialOrdersTutorial() {
             },
             {
               title: 'Click "Issue" Action',
-              description: 'Click the "Issue" button in the Actions column for the material order you want to issue.',
+              description: 'Click the "Issue" button in the Actions column for the material requisition you want to issue.',
             },
             {
               title: 'System Issues Materials',
@@ -538,7 +538,7 @@ export default function MaterialOrdersTutorial() {
                     dataSource={[
                       'Issues the full required quantity',
                       'Deducts the quantity from inventory',
-                      'Updates Material Order status to ISSUED',
+                      'Updates Material Requisition status to ISSUED',
                       'Records Issue Date and Issued By (your email)',
                       'Recalculates inventory flags (low stock, shortage, suggested order quantity)',
                     ]}
@@ -570,12 +570,12 @@ export default function MaterialOrdersTutorial() {
         <List
           dataSource={[
             {
-              column: 'MO ID',
-              description: 'Unique material order identifier (e.g., MO-001, MO-002).',
+              column: 'MR ID',
+              description: 'Unique material requisition identifier (e.g., MR-001, MR-002).',
             },
             {
               column: 'PO ID',
-              description: 'The Production Order ID that this material order is linked to.',
+              description: 'The Production Order ID that this material requisition is linked to.',
             },
             {
               column: 'Material',
@@ -645,7 +645,7 @@ export default function MaterialOrdersTutorial() {
             'Low stock flag is recalculated based on new inventory level',
             'Shortage quantity is recalculated if inventory falls below required levels',
             'Suggested order quantity is updated based on consumption rate',
-            'Consumption rate is calculated from material order history',
+            'Consumption rate is calculated from material requisition history',
           ]}
           renderItem={(item) => (
             <List.Item>
@@ -663,7 +663,7 @@ export default function MaterialOrdersTutorial() {
           What Happens Next?
         </Title>
         <Paragraph>
-          After creating and issuing Material Orders, here's what typically happens:
+          After creating and issuing Material Requisitions, here's what typically happens:
         </Paragraph>
         <Timeline
           items={[
@@ -739,8 +739,8 @@ export default function MaterialOrdersTutorial() {
               solution: 'Configure BOM for the product in the Production Order. Go to Products page and add BOM items.',
             },
             {
-              issue: 'Material Orders not generated',
-              solution: 'Check that BOM is configured and materials exist in Inventory. The system needs both to generate material orders.',
+              issue: 'Material Requisitions not generated',
+              solution: 'Check that BOM is configured and materials exist in Inventory. The system needs both to generate material requisitions.',
             },
             {
               issue: 'Cannot issue materials (shortage)',

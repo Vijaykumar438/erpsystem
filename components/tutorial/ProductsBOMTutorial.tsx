@@ -111,7 +111,7 @@ export default function ProductsBOMTutorial() {
                 title: (
                   <div className="flex items-center gap-2">
                     <LinkOutlined className="text-lg" />
-                    <span>Material Orders</span>
+                    <span>Material Requisition</span>
                   </div>
                 ),
                 description: 'Auto-generated from BOM based on production quantity',
@@ -765,8 +765,8 @@ export default function ProductsBOMTutorial() {
               ),
             },
             {
-              title: 'Creates Material Orders',
-              description: 'Material Orders are automatically created for each material with calculated quantities.',
+              title: 'Creates Material Requisition',
+              description: 'Material Requisitions are automatically created for each material with calculated quantities.',
             },
             {
               title: 'Checks Inventory',
@@ -811,9 +811,9 @@ export default function ProductsBOMTutorial() {
               color: 'green',
               children: (
                 <div>
-                  <Text strong>Material Orders Generated</Text>
+                  <Text strong>Material Requisitions Generated</Text>
                   <br />
-                  <Text type="secondary">Material Orders are auto-generated based on BOM and production quantity.</Text>
+                  <Text type="secondary">Material Requisitions are auto-generated based on BOM and production quantity.</Text>
                 </div>
               ),
             },
@@ -863,7 +863,7 @@ export default function ProductsBOMTutorial() {
               solution: 'Review the existing BOM rows for the same product and material, then update or delete the conflicting row instead of creating a duplicate.',
             },
             {
-              issue: 'Material Orders not generated',
+              issue: 'Material Requisitions not generated',
               solution: 'Ensure BOM is configured for the product and that it has the required material rows.',
             },
             {

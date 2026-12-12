@@ -97,7 +97,7 @@ export default function Sidebar() {
           },
           {
             key: '/production/material-orders',
-            label: 'Material Orders',
+            label: 'Material Requisition',
           },
           {
             key: '/production/operations',

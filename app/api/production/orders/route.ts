@@ -448,7 +448,7 @@ export async function POST(request: NextRequest) {
       success: true,
       data: mapProductionOrderResponse(productionOrder),
       materialOrders: materialOrdersCreated,
-      message: `Production order created successfully${materialOrdersCreated.length > 0 ? ` with ${materialOrdersCreated.length} material order(s)` : ''}`,
+      message: `Production order created successfully${materialOrdersCreated.length > 0 ? ` with ${materialOrdersCreated.length} material requisition(s)` : ''}`,
     });
   } catch (error: any) {
     console.error('Create production order error:', error);

@@ -254,11 +254,11 @@ export default function DashboardTutorial() {
 
         <Divider orientation="left">Material Shortages (Red Banner)</Divider>
         <Alert
-          message="Material Order Shortages"
+          message="Material Requisition Shortages"
           description={
             <div>
-              <p>This alert appears when material orders have shortages - meaning required materials are not available.</p>
-              <p className="mt-2"><strong>What to do:</strong> Click "View Details" to go to Material Orders and resolve shortages.</p>
+              <p>This alert appears when material requisitions have shortages - meaning required materials are not available.</p>
+              <p className="mt-2"><strong>What to do:</strong> Click "View Details" to go to Material Requisition and resolve shortages.</p>
               <Button 
                 type="link" 
                 size="small" 
@@ -266,7 +266,7 @@ export default function DashboardTutorial() {
                 onClick={() => router.push('/production/material-orders')}
                 className="mt-2"
               >
-                Go to Material Orders
+                Go to Material Requisition
               </Button>
             </div>
           }
@@ -991,9 +991,9 @@ export default function DashboardTutorial() {
               color: 'purple',
               children: (
                 <div>
-                  <Text strong>Material Orders Data</Text>
+                  <Text strong>Material Requisition Data</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    {`Material Shortage Alerts - from Material Orders table`}
+                    {`Material Shortage Alerts - from material requisition records`}
                   </div>
                 </div>
               ),

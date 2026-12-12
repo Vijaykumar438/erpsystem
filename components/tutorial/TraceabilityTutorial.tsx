@@ -187,7 +187,7 @@ export default function TraceabilityTutorial() {
             'Production orders created and executed',
             'Quality inspection data recorded (if applicable)',
             'Shipping schedules created (if items have been shipped)',
-            'Material orders linked to items (for material traceability)',
+            'Material requisitions linked to items (for material traceability)',
           ]}
           renderItem={(item) => (
             <List.Item>
@@ -291,7 +291,7 @@ export default function TraceabilityTutorial() {
             },
             {
               title: 'View Materials Used',
-              description: 'If available, review the Materials Used section to see which material orders were used in producing this item.',
+              description: 'If available, review the Materials Used section to see which material requisitions were used in producing this item.',
             },
             {
               title: 'Export or Print',
@@ -556,7 +556,7 @@ export default function TraceabilityTutorial() {
         
         <Alert
           message="Material Traceability"
-          description="The Materials Used section shows which material orders were used in producing this item, enabling full material traceability."
+          description="The Materials Used section shows which material requisitions were used in producing this item, enabling full material traceability."
           type="info"
           showIcon
           className="mb-4"
@@ -565,16 +565,16 @@ export default function TraceabilityTutorial() {
         <List
           dataSource={[
             {
-              element: 'Material Order IDs',
-              description: 'Displays material order IDs as clickable tags. Each tag represents a material order that contributed to producing this item.',
+              element: 'Material Requisition IDs',
+              description: 'Displays material requisition IDs as clickable tags. Each tag represents a material requisition that contributed to producing this item.',
             },
             {
               element: 'Click to View Details',
-              description: 'Click on a material order tag to view details about that material order (navigation can be implemented to Material Orders page).',
+              description: 'Click on a material requisition tag to view its details (navigation can be implemented to the Material Requisition page).',
             },
             {
-              element: 'View Material Orders Button',
-              description: 'Click the "View Material Orders" button to navigate to the Material Orders page and see full details of all materials used.',
+              element: 'View Material Requisition Button',
+              description: 'Click the "View Material Requisition" button to navigate to the Material Requisition page and see full details of all materials used.',
             },
           ]}
           renderItem={(item) => (
@@ -715,7 +715,7 @@ export default function TraceabilityTutorial() {
             },
             {
               issue: 'Materials Used section empty',
-              solution: 'Materials Used is populated when material orders are linked to items during production. If empty, the item may have been produced before material linking was implemented, or material orders were not properly linked.',
+              solution: 'Materials Used is populated when material requisitions are linked to items during production. If empty, the item may have been produced before material linking was implemented, or material requisitions were not properly linked.',
             },
             {
               issue: 'Missing production details',

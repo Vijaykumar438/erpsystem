@@ -70,7 +70,7 @@ export default function InventoryManagementTutorial() {
               onClick={() => router.push('/production/material-orders')}
             >
               <LinkOutlined className="text-2xl text-blue-500 mb-2" />
-              <Text strong className="text-xs block">Material Orders</Text>
+              <Text strong className="text-xs block">Material Requisition</Text>
               <Text type="secondary" className="text-xs">Checks inventory availability</Text>
             </Card>
             <Card 
@@ -87,7 +87,7 @@ export default function InventoryManagementTutorial() {
 
         <Alert
           message="Foundation Module"
-          description="Inventory Management supports the entire manufacturing process. Materials are automatically deducted when issued from Material Orders. Set up materials here first before creating products and starting production."
+          description="Inventory Management supports the entire manufacturing process. Materials are automatically deducted when issued from Material Requisitions. Set up materials here first before creating products and starting production."
           type="info"
           showIcon
           className="mt-4"
@@ -253,12 +253,12 @@ export default function InventoryManagementTutorial() {
             'Track available stock quantities in real-time',
             'Set reorder levels to prevent stockouts',
             'Monitor stock status (Critical Low, Low Stock, Adequate)',
-            'Automatically calculate consumption rates from material order history',
+            'Automatically calculate consumption rates from material requisition history',
             'Auto-detect low stock situations and calculate shortage quantities',
             'Suggest order quantities based on max stock levels and current inventory',
             'Track supplier information and lead times',
             'Monitor material costs per unit',
-            'Support Material Orders by providing availability checks',
+            'Support Material Requisitions by providing availability checks',
             'Enable BOM configuration by providing material master data',
           ]}
           renderItem={(item) => (
@@ -292,7 +292,7 @@ export default function InventoryManagementTutorial() {
                   <Text>Enter a unique material code (e.g., MAT-001, RAW-PLASTIC-01).</Text>
                   <Alert
                     message="Important"
-                    description="Material codes must be unique. They are used in BOM configuration and Material Orders."
+                    description="Material codes must be unique. They are used in BOM configuration and Material Requisitions."
                     type="warning"
                     showIcon
                     className="mt-2"
@@ -366,7 +366,7 @@ export default function InventoryManagementTutorial() {
           dataSource={[
             {
               field: 'Material Code',
-              description: 'Unique identifier for the material. Used in BOM and Material Orders. Must be unique.',
+              description: 'Unique identifier for the material. Used in BOM and Material Requisitions. Must be unique.',
             },
             {
               field: 'Material Description',
@@ -432,7 +432,7 @@ export default function InventoryManagementTutorial() {
           dataSource={[
             {
               field: 'Consumption Rate',
-              description: 'Automatically calculated from material order history. Shows average consumption per day.',
+              description: 'Automatically calculated from material requisition history. Shows average consumption per day.',
             },
             {
               field: 'Low Stock Flag',
@@ -542,7 +542,7 @@ export default function InventoryManagementTutorial() {
           dataSource={[
             {
               metric: 'Consumption Rate',
-              calculation: 'Calculated from Material Order history. Shows average daily consumption based on past material orders.',
+              calculation: 'Calculated from Material Requisition history. Shows average daily consumption based on past material requisitions.',
               usage: 'Helps predict when stock will run out and plan reorders.',
             },
             {
@@ -624,7 +624,7 @@ export default function InventoryManagementTutorial() {
             },
             {
               column: 'Consumption Rate',
-              description: 'Auto-calculated average daily consumption based on material order history.',
+              description: 'Auto-calculated average daily consumption based on material requisition history.',
             },
             {
               column: 'Shortage Qty',
@@ -699,7 +699,7 @@ export default function InventoryManagementTutorial() {
 
         <Alert
           message="Automatic Inventory Deduction"
-          description="When materials are issued through Material Orders, inventory is automatically deducted. You don't need to manually update stock in that case."
+          description="When materials are issued through Material Requisitions, inventory is automatically deducted. You don't need to manually update stock in that case."
           type="info"
           showIcon
         />
@@ -719,12 +719,12 @@ export default function InventoryManagementTutorial() {
               relationship: 'Inventory items are used to configure BOM (Bill of Materials). Materials must exist in inventory before they can be added to BOM.',
             },
             {
-              module: 'Material Orders',
-              relationship: 'Material Orders check inventory availability and flag shortages. When materials are issued, inventory is automatically deducted.',
+              module: 'Material Requisition',
+              relationship: 'Material Requisitions check inventory availability and flag shortages. When materials are issued, inventory is automatically deducted.',
             },
             {
               module: 'Production Orders',
-              relationship: 'Production Orders generate Material Orders based on BOM, which then check inventory availability. Production can be blocked if materials are insufficient.',
+              relationship: 'Production Orders generate Material Requisitions based on BOM, which then check inventory availability. Production can be blocked if materials are insufficient.',
             },
             {
               module: 'Reorder Module',
@@ -768,7 +768,7 @@ export default function InventoryManagementTutorial() {
                 <div>
                   <Text strong>Create Production Orders</Text>
                   <br />
-                  <Text type="secondary">Production Orders will generate Material Orders based on BOM.</Text>
+                  <Text type="secondary">Production Orders will generate Material Requisitions based on BOM.</Text>
                 </div>
               ),
             },
@@ -821,7 +821,7 @@ export default function InventoryManagementTutorial() {
             },
             {
               issue: 'Consumption rate not calculating',
-              solution: 'Consumption rate is calculated from Material Order history. Create and issue Material Orders to generate consumption data.',
+              solution: 'Consumption rate is calculated from Material Requisition history. Create and issue Material Requisitions to generate consumption data.',
             },
             {
               issue: 'Suggested order quantity not showing',

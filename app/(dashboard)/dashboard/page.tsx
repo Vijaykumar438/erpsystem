@@ -367,7 +367,7 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <WarningOutlined className="text-red-600 text-lg" />
                 <span className="font-semibold text-red-800">
-                  {materialShortages} material order(s) have shortages
+                  {materialShortages} material requisition(s) have shortages
                 </span>
                 <Button 
                   type="link" 

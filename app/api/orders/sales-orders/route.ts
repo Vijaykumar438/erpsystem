@@ -189,7 +189,8 @@ export async function POST(request: NextRequest) {
     const productCode = body.productCode !== undefined ? body.productCode : null;
     const productDescription = body.productDescription !== undefined ? (body.productDescription || null) : null;
     const quantity = customerOrderQuantity;
-    const manufacturingPlant = body.manufacturingPlant !== undefined ? (body.manufacturingPlant || null) : null;
+    // Keep the legacy NOT NULL database column populated without exposing plant selection in Sales Orders.
+    const manufacturingPlant = body.manufacturingPlant || 'Not specified';
     const dueDate = body.dueDate !== undefined ? (body.dueDate || customerOrderDeliveryDate || null) : (customerOrderDeliveryDate || null);
     const dueDateValidationError = validateSalesOrderDueDate(dueDate);
     if (dueDateValidationError) {

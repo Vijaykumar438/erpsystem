@@ -46,7 +46,7 @@ export async function PUT(
 
     if (!current || current.length === 0) {
       return NextResponse.json(
-        { success: false, message: 'Material order not found' },
+        { success: false, message: 'Material requisition not found' },
         { status: 404 }
       );
     }
@@ -158,7 +158,7 @@ export async function PUT(
 
     if (!updated || updated.length === 0) {
       return NextResponse.json(
-        { success: false, message: 'Material order not found' },
+        { success: false, message: 'Material requisition not found' },
         { status: 404 }
       );
     }
@@ -166,12 +166,12 @@ export async function PUT(
     return NextResponse.json({
       success: true,
       data: mapMaterialOrderResponse(updated[0]),
-      message: 'Material order updated successfully',
+      message: 'Material requisition updated successfully',
     });
   } catch (error: any) {
     console.error('Update material order error:', error);
     return NextResponse.json(
-      { success: false, message: error.message || 'Failed to update material order' },
+      { success: false, message: error.message || 'Failed to update material requisition' },
       { status: 500 }
     );
   }
@@ -200,7 +200,7 @@ export async function DELETE(
     }
 
     if (!requireRole(user, ['tenant_admin', 'super_admin'])) {
-      return forbiddenResponse('Only tenant admins or super admins can delete material orders');
+      return forbiddenResponse('Only tenant admins or super admins can delete material requisitions');
     }
 
     if (!process.env.POSTGRES_URL) {
@@ -221,7 +221,7 @@ export async function DELETE(
 
     if (!current || current.length === 0) {
       return NextResponse.json(
-        { success: false, message: 'Material order not found' },
+        { success: false, message: 'Material requisition not found' },
         { status: 404 }
       );
     }
@@ -239,7 +239,7 @@ export async function DELETE(
         return NextResponse.json(
           {
             success: false,
-            message: `Inventory record not found for material ${currentOrder.material_code}. Cannot restore stock before deleting this material order.`,
+            message: `Inventory record not found for material ${currentOrder.material_code}. Cannot restore stock before deleting this material requisition.`,
           },
           { status: 400 }
         );
@@ -276,12 +276,12 @@ export async function DELETE(
 
     return NextResponse.json({
       success: true,
-      message: 'Material order deleted successfully',
+      message: 'Material requisition deleted successfully',
     });
   } catch (error: any) {
     console.error('Delete material order error:', error);
     return NextResponse.json(
-      { success: false, message: error.message || 'Failed to delete material order' },
+      { success: false, message: error.message || 'Failed to delete material requisition' },
       { status: 500 }
     );
   }

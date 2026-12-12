@@ -520,7 +520,7 @@ export default function ReorderModuleTutorial() {
             },
             {
               title: 'Monitor After Reorder',
-              description: 'After materials are received and inventory is updated, items will disappear from the Reorder Module when stock exceeds reorder level.',
+              description: 'After materials are received and inventory is updated, items will disappear from the Reorder Module when stock exceeds reorder level.'
             },
           ]}
         />
@@ -573,7 +573,7 @@ export default function ReorderModuleTutorial() {
             },
             {
               relationship: 'Current Stock',
-              description: 'Automatically updated when materials are issued through Material Orders. Reorder Module reflects real-time stock levels.',
+              description: 'Automatically updated when materials are issued through Material Requisition. Reorder Module reflects real-time stock levels.',
             },
             {
               relationship: 'Supplier Information',

@@ -103,7 +103,7 @@ export default function ShippingScheduleTutorial() {
                 title: (
                   <div className="flex items-center gap-2">
                     <LinkOutlined className="text-lg" />
-                    <span>Material Orders</span>
+                    <span>Material Requisition</span>
                   </div>
                 ),
                 description: 'Prepare materials for production',

@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
     console.error('Fetch material orders error:', error);
     return NextResponse.json({
       success: false,
-      message: error.message || 'Failed to fetch material orders',
+      message: error.message || 'Failed to fetch material requisitions',
     }, { status: 500 });
   }
 }
@@ -158,12 +158,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: mapMaterialOrderResponse(newOrder[0]),
-      message: 'Material order created successfully',
+      message: 'Material requisition created successfully',
     });
   } catch (error: any) {
     console.error('Create material order error:', error);
     return NextResponse.json(
-      { success: false, message: error.message || 'Failed to create material order' },
+      { success: false, message: error.message || 'Failed to create material requisition' },
       { status: 500 }
     );
   }

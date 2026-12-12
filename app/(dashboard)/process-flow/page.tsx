@@ -122,7 +122,7 @@ export default function ProcessFlowPage() {
     },
     {
       id: 'material-orders',
-      title: 'Material Orders',
+      title: 'Material Requisition',
       count: materialOrders.length,
       icon: <InboxOutlined className="text-4xl" />,
       color: '#722ed1',

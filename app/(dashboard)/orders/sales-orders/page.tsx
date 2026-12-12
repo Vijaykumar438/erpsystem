@@ -438,11 +438,6 @@ export default function SalesOrdersPage() {
       render: (qty) => qty.toLocaleString(),
     },
     {
-      title: 'Manufacturing Plant',
-      dataIndex: 'manufacturingPlant',
-      key: 'manufacturingPlant',
-    },
-    {
       title: 'Due Date',
       dataIndex: 'dueDate',
       key: 'dueDate',
@@ -626,21 +621,6 @@ export default function SalesOrdersPage() {
               />
             </Form.Item>
           </Space>
-
-          <Form.Item
-            name="manufacturingPlant"
-            label="Manufacturing Plant"
-            rules={[{ required: true, message: 'Manufacturing plant is required' }]}
-          >
-            <Select
-              placeholder="Select manufacturing plant"
-              options={[
-                { value: 'Plant 1 - Chennai', label: 'Plant 1 - Chennai' },
-                { value: 'Plant 2 - Bangalore', label: 'Plant 2 - Bangalore' },
-                { value: 'Plant 3 - Mumbai', label: 'Plant 3 - Mumbai' },
-              ]}
-            />
-          </Form.Item>
 
           <Space className="w-full" size="large">
             <Form.Item
@@ -849,10 +829,6 @@ export default function SalesOrdersPage() {
                 <div>
                   <label className="text-sm text-gray-500">Quantity</label>
                   <p className="font-medium">{viewingOrder.quantity.toLocaleString()}</p>
-                </div>
-                <div>
-                  <label className="text-sm text-gray-500">Manufacturing Plant</label>
-                  <p className="font-medium">{viewingOrder.manufacturingPlant}</p>
                 </div>
                 <div>
                   <label className="text-sm text-gray-500">Due Date</label>

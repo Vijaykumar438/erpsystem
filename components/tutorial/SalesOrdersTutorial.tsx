@@ -41,7 +41,7 @@ export default function SalesOrdersTutorial() {
         </div>
         <Paragraph>
           Sales Orders convert approved Customer Orders into orders that trigger production. When you "release" a Sales Order, 
-          the system automatically creates a Production Order and Material Orders.
+          the system automatically creates a Production Order and Material Requisition.
         </Paragraph>
 
         <div className="my-6 p-8 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border-2 border-blue-200">
@@ -99,7 +99,7 @@ export default function SalesOrdersTutorial() {
                 title: (
                   <div className="flex items-center gap-2">
                     <LinkOutlined className="text-lg" />
-                    <span>Material Orders</span>
+                    <span>Material Requisitions</span>
                   </div>
                 ),
                 description: 'Auto-generated material requirements',
@@ -137,7 +137,7 @@ export default function SalesOrdersTutorial() {
 
         <Alert
           message="Step 2 of 6: Sales Orders"
-          description="Sales Orders bridge customer orders and production. When you release a Sales Order, production automatically begins - the system creates Production Orders and Material Orders for you!"
+          description="Sales Orders bridge customer orders and production. When you release a Sales Order, production automatically begins - the system creates Production Orders and Material Requisitions for you!"
           type="info"
           showIcon
           className="mt-4"
@@ -189,7 +189,7 @@ export default function SalesOrdersTutorial() {
             <div className="flex items-center gap-3">
               <LinkOutlined className="text-3xl text-blue-600" />
               <div>
-                <Text strong className="text-lg">Material Orders</Text>
+                <Text strong className="text-lg">Material Requisitions</Text>
                 <br />
                 <Text type="secondary" className="text-sm">Auto-generated when Sales Order is released</Text>
               </div>
@@ -203,7 +203,7 @@ export default function SalesOrdersTutorial() {
                 router.push('/production/material-orders');
               }}
             >
-              Go to Material Orders
+              Go to Material Requisitions
             </Button>
           </Card>
         </div>
@@ -264,7 +264,7 @@ export default function SalesOrdersTutorial() {
         </Paragraph>
         <Alert
           message="Key Purpose"
-          description={`Sales Orders serve as the bridge between customer orders and production. When a sales order status changes to "Released", it automatically creates a Production Order and associated Material Orders based on the product's Bill of Materials (BOM).`}
+          description={`Sales Orders serve as the bridge between customer orders and production. When a sales order status changes to "Released", it automatically creates a Production Order and associated Material Requisitions based on the product's Bill of Materials (BOM).`}
           type="info"
           showIcon
           className="mt-4"
@@ -530,7 +530,7 @@ export default function SalesOrdersTutorial() {
                     <strong>When you change status to "Released":</strong>
                     <ul className="list-disc ml-4 mt-1">
                       <li>Production Order is automatically created</li>
-                      <li>Material Orders are auto-generated based on BOM</li>
+                      <li>Material Requisitions are auto-generated based on BOM</li>
                       <li>Approved By and Approval Date are set</li>
                       <li>Order cannot be deleted (only cancelled)</li>
                     </ul>
@@ -581,7 +581,7 @@ export default function SalesOrdersTutorial() {
               <p><strong>When you change a sales order status to "Released":</strong></p>
               <ul className="list-disc ml-4 mt-2">
                 <li>A Production Order is automatically created with the same product and quantity</li>
-                <li>Material Orders are auto-generated for all materials in the product's BOM</li>
+                <li>Material Requisitions are auto-generated for all materials in the product's BOM</li>
                 <li>Material shortages are automatically detected and flagged</li>
                 <li>You can view the created Production Order in the Production Orders page</li>
               </ul>
@@ -637,7 +637,7 @@ export default function SalesOrdersTutorial() {
                     When you change status to "Released", the system automatically:
                     <ul className="list-disc ml-4 mt-1">
                       <li>Creates a Production Order</li>
-                      <li>Generates Material Orders based on BOM</li>
+                      <li>Generates Material Requisitions based on BOM</li>
                       <li>Detects material shortages</li>
                     </ul>
                   </div>
@@ -918,7 +918,7 @@ export default function SalesOrdersTutorial() {
               link: '/inventory/products',
             },
             {
-              issue: 'Material Orders Not Generated',
+              issue: 'Material Requisitions Not Generated',
               cause: 'Product BOM is empty or has no active recipes within date range.',
               solution: 'Check the product BOM configuration. Ensure BOM items are marked as "Active Recipe" and dates are valid.',
               link: '/inventory/products',

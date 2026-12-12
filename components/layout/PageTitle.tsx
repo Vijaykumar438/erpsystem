@@ -9,7 +9,7 @@ const pathNameMap: Record<string, string> = {
   '/orders/sales-orders': 'Sales Orders',
   '/orders/shipping': 'Shipping Schedule',
   '/production/orders': 'Production Orders',
-  '/production/material-orders': 'Material Orders',
+  '/production/material-orders': 'Material Requisition',
   '/production/operations': 'Operations',
   '/inventory/management': 'Inventory Management',
   '/inventory/products': 'Product Master / BOM',

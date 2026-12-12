@@ -59,10 +59,10 @@ export default function MaterialOrdersPage() {
       if (data.success) {
         setOrders(data.data || []);
       } else {
-        message.error(data.message || 'Failed to load material orders');
+        message.error(data.message || 'Failed to load material requisitions');
       }
     } catch (error) {
-      message.error('Failed to load material orders');
+      message.error('Failed to load material requisitions');
     } finally {
       setLoading(false);
     }
@@ -140,7 +140,7 @@ export default function MaterialOrdersPage() {
 
     setLoading(true);
     try {
-      // Create material orders for each BOM item
+      // Create material requisitions for each BOM item
       for (const bomItem of productBOM) {
         const materialInfo = inventory.find(i => i.materialCode === bomItem.materialCode);
         const quantityRequired = po.plannedQty * bomItem.quantityPerUnit;
@@ -159,11 +159,11 @@ export default function MaterialOrdersPage() {
         });
       }
 
-      message.success(`Generated ${productBOM.length} material orders for ${productionOrderId}`);
+      message.success(`Generated ${productBOM.length} material requisitions for ${productionOrderId}`);
       setModalOpen(false);
       fetchOrders();
     } catch (error) {
-      message.error('Failed to generate material orders');
+      message.error('Failed to generate material requisitions');
     } finally {
       setLoading(false);
     }
@@ -238,10 +238,10 @@ export default function MaterialOrdersPage() {
     }
 
     Modal.confirm({
-      title: 'Delete Material Order',
+      title: 'Delete Material Requisition',
       content: (order.quantityIssued || 0) > 0
-        ? `Are you sure you want to delete material order ${order.materialOrderId}? The issued quantity will be added back to inventory.`
-        : `Are you sure you want to delete material order ${order.materialOrderId}?`,
+        ? `Are you sure you want to delete material requisition ${order.materialOrderId}? The issued quantity will be added back to inventory.`
+        : `Are you sure you want to delete material requisition ${order.materialOrderId}?`,
       okText: 'Yes, Delete',
       okType: 'danger',
       onOk: async () => {
@@ -255,13 +255,13 @@ export default function MaterialOrdersPage() {
           const data = await response.json();
 
           if (data.success) {
-            message.success('Material order deleted successfully');
+            message.success('Material requisition deleted successfully');
             fetchOrders();
           } else {
-            message.error(data.message || 'Failed to delete material order');
+            message.error(data.message || 'Failed to delete material requisition');
           }
         } catch (error) {
-          message.error('Failed to delete material order');
+          message.error('Failed to delete material requisition');
         }
       },
     });
@@ -287,7 +287,7 @@ export default function MaterialOrdersPage() {
 
   const columns: ColumnsType<MaterialOrder> = [
     {
-      title: 'MO ID',
+      title: 'Requisition ID',
       dataIndex: 'materialOrderId',
       key: 'materialOrderId',
       width: 100,
@@ -399,7 +399,7 @@ export default function MaterialOrdersPage() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-800">Material Orders</h1>
+        <h1 className="text-3xl font-bold text-gray-800">Material Requisition</h1>
         <Button
           type="primary"
           icon={<ThunderboltOutlined />}
@@ -439,7 +439,7 @@ export default function MaterialOrdersPage() {
       {orders.some(o => o.shortageFlag) && (
         <Alert
           message="Material Shortages Detected"
-          description={`${orders.filter(o => o.shortageFlag).length} material order(s) have insufficient inventory. Please review and restock.`}
+          description={`${orders.filter(o => o.shortageFlag).length} material requisition(s) have insufficient inventory. Please review and restock.`}
           type="warning"
           showIcon
           icon={<WarningOutlined />}
@@ -456,7 +456,7 @@ export default function MaterialOrdersPage() {
           loading={loading}
           pagination={{
             showSizeChanger: true,
-            showTotal: (total) => `Total ${total} material orders`,
+            showTotal: (total) => `Total ${total} material requisitions`,
             pageSizeOptions: ['10', '25', '50', '100'],
           }}
           rowClassName={(record) => record.shortageFlag ? 'bg-red-50' : ''}
@@ -465,7 +465,7 @@ export default function MaterialOrdersPage() {
 
       {/* Auto-Generate Modal */}
       <Modal
-        title="Auto-Generate Material Orders from BOM"
+        title="Auto-Generate Material Requisitions from BOM"
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         footer={null}
@@ -502,7 +502,7 @@ export default function MaterialOrdersPage() {
             <Space className="w-full justify-end">
               <Button onClick={() => setModalOpen(false)}>Cancel</Button>
               <Button type="primary" htmlType="submit" loading={loading} icon={<ThunderboltOutlined />}>
-                Generate Material Orders
+                Generate Material Requisitions
               </Button>
             </Space>
           </Form.Item>

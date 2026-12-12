@@ -119,7 +119,7 @@ export default function CustomerOrdersTutorial() {
                 title: (
                   <div className="flex items-center gap-2">
                     <LinkOutlined className="text-lg" />
-                    <span>Material Orders</span>
+                    <span>Material Requisitions</span>
                   </div>
                 ),
                 description: 'Auto-generated material requirements',
@@ -676,9 +676,9 @@ export default function CustomerOrdersTutorial() {
               color: 'purple',
               children: (
                 <div>
-                  <Text strong>Material Orders Auto-Generated</Text>
+                  <Text strong>Material Requisitions Auto-Generated</Text>
                   <div className="text-sm text-gray-600 mt-1">
-                    {`Production Order automatically generates Material Orders based on the product's Bill of Materials (BOM).`}
+                    {`Production Order automatically generates Material Requisitions based on the product's Bill of Materials (BOM).`}
                   </div>
                 </div>
               ),
@@ -790,7 +790,7 @@ export default function CustomerOrdersTutorial() {
             },
             {
               step: '4. Monitor Production',
-              description: 'Track the order through Production Orders, Material Orders, Quality, and Shipping',
+              description: 'Track the order through Production Orders, Material Requisitions, Quality, and Shipping',
             },
           ]}
           renderItem={(item: any) => (
