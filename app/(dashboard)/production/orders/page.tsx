@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, DatePicker, InputNumber, Select, message, Tag, Space, Dropdown, Progress, notification, Spin, Alert } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Select, message, Tag, Space, Dropdown, Progress, notification, Spin, Alert } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -28,24 +28,7 @@ dayjs.extend(timezone);
 dayjs.tz.setDefault('Asia/Kolkata');
 
 const { TextArea } = Input;
-const { RangePicker } = DatePicker;
 const IST_TIMEZONE = 'Asia/Kolkata';
-
-const validateProductionDateRange = (_: unknown, value: [dayjs.Dayjs, dayjs.Dayjs] | null | undefined) => {
-  if (!value || !Array.isArray(value) || value.length !== 2 || !value[0] || !value[1]) {
-    return Promise.resolve();
-  }
-
-  if (dayjs(value[0]).tz(IST_TIMEZONE).isBefore(dayjs.tz(new Date(), IST_TIMEZONE).startOf('day'))) {
-    return Promise.reject(new Error('Start date cannot be before today.'));
-  }
-
-  if (dayjs(value[1]).tz(IST_TIMEZONE).isBefore(dayjs(value[0]).tz(IST_TIMEZONE))) {
-    return Promise.reject(new Error('End date and time must be on or after the start date and time.'));
-  }
-
-  return Promise.resolve();
-};
 
 const formatIstDateTimeForDatabase = (value: dayjs.Dayjs | Date | string | null | undefined) => {
   if (!value) {
@@ -58,47 +41,6 @@ const formatIstDateTimeForDatabase = (value: dayjs.Dayjs | Date | string | null 
   }
 
   return parsed.tz(IST_TIMEZONE).format('YYYY-MM-DD HH:mm:ss');
-};
-
-const parseIstDate = (value: string | Date | dayjs.Dayjs | null | undefined) => {
-  if (!value) {
-    return null;
-  }
-
-  if (dayjs.isDayjs(value)) {
-    return value.tz(IST_TIMEZONE);
-  }
-
-  if (value instanceof Date) {
-    return dayjs(value).tz(IST_TIMEZONE);
-  }
-
-  const raw = String(value).trim();
-  if (!raw) {
-    return null;
-  }
-
-  const hasExplicitTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(raw);
-  if (!hasExplicitTimezone) {
-    const formats = [
-      'YYYY-MM-DD HH:mm:ss',
-      'YYYY-MM-DD HH:mm',
-      'YYYY-MM-DD',
-      'YYYY-MM-DDTHH:mm:ss',
-      'YYYY-MM-DDTHH:mm:ss.SSS',
-      'YYYY-MM-DDTHH:mm',
-    ];
-
-    for (const format of formats) {
-      const parsed = dayjs.tz(raw, format, IST_TIMEZONE);
-      if (parsed.isValid()) {
-        return parsed;
-      }
-    }
-  }
-
-  const parsed = dayjs(raw);
-  return parsed.isValid() ? parsed.tz(IST_TIMEZONE) : null;
 };
 
 export default function ProductionOrdersPage() {
@@ -122,28 +64,6 @@ export default function ProductionOrdersPage() {
       description: 'Only Tenant Admin or Super Admin can delete records.',
       placement: 'topRight',
     });
-  };
-
-  const getLockedScheduleStart = (order?: ProductionOrder | null) => {
-    if (order) {
-      const existingStart = parseIstDate(order.startDate);
-      if (existingStart) {
-        return existingStart;
-      }
-    }
-
-    return dayjs.tz(new Date(), IST_TIMEZONE);
-  };
-
-  const lockScheduleStart = (dates: [dayjs.Dayjs, dayjs.Dayjs] | null) => {
-    if (!dates || !dates[0]) {
-      return;
-    }
-
-    const lockedStart = getLockedScheduleStart(editingOrder);
-    const nextEnd = dates[1] ? dates[1] : lockedStart;
-    const safeEnd = nextEnd.isBefore(lockedStart) ? lockedStart : nextEnd;
-    form.setFieldValue('dateRange', [lockedStart, safeEnd]);
   };
 
   useEffect(() => {
@@ -286,11 +206,9 @@ export default function ProductionOrdersPage() {
   const handleAdd = () => {
     setEditingOrder(null);
     form.resetFields();
-    const now = dayjs.tz(new Date(), IST_TIMEZONE);
     form.setFieldsValue({
       tactTime: 10,
       priority: 'normal',
-      dateRange: [now, now.add(1, 'day')],
     });
     setModalOpen(true);
   };
@@ -300,7 +218,6 @@ export default function ProductionOrdersPage() {
     // Convert actualCycleTime from seconds to mm:ss format for display
     const formValues: any = {
       ...order,
-      dateRange: [parseIstDate(order.startDate), parseIstDate(order.endDate)],
     };
     if (order.actualCycleTime !== undefined && order.actualCycleTime !== null) {
       formValues.actualCycleTime = secondsToMmss(order.actualCycleTime);
@@ -350,35 +267,22 @@ export default function ProductionOrdersPage() {
 
     setLoading(true);
     try {
-      const selectedRange = values.dateRange;
-      if (!selectedRange || !Array.isArray(selectedRange) || selectedRange.length !== 2 || !selectedRange[0] || !selectedRange[1]) {
-        message.error('Production schedule range is required');
-        setLoading(false);
-        return;
-      }
-
-      if (dayjs(selectedRange[0]).tz(IST_TIMEZONE).isBefore(dayjs.tz(new Date(), IST_TIMEZONE).startOf('day'))) {
-        message.error('Start date cannot be before today.');
-        setLoading(false);
-        return;
-      }
-
-      if (dayjs(selectedRange[1]).tz(IST_TIMEZONE).isBefore(dayjs(selectedRange[0]).tz(IST_TIMEZONE))) {
-        message.error('End date and time must be on or after the start date and time.');
-        setLoading(false);
-        return;
-      }
-
       // Convert actualCycleTime from mm:ss to seconds for storage
       const orderData: any = {
         ...values,
         tenantId,
         tactTime: values.tactTime ?? editingOrder?.tactTime ?? 10,
-        startDate: formatIstDateTimeForDatabase(selectedRange[0]),
-        endDate: formatIstDateTimeForDatabase(selectedRange[1]),
         createdBy: session?.user?.email,
       };
-      delete orderData.dateRange;
+      if (editingOrder) {
+        // Existing schedule dates are maintained; editing other fields does not change them.
+        delete orderData.startDate;
+        delete orderData.endDate;
+      } else {
+        const scheduleStart = dayjs.tz(new Date(), IST_TIMEZONE);
+        orderData.startDate = formatIstDateTimeForDatabase(scheduleStart);
+        orderData.endDate = formatIstDateTimeForDatabase(scheduleStart.add(1, 'day'));
+      }
       
       // Convert mm:ss format to seconds
       if (orderData.actualCycleTime && typeof orderData.actualCycleTime === 'string') {
@@ -639,18 +543,6 @@ export default function ProductionOrdersPage() {
       },
     },
     {
-      title: 'Start Date',
-      dataIndex: 'startDate',
-      key: 'startDate',
-      render: (date) => parseIstDate(date)?.format('MMM DD, YYYY HH:mm') || '-',
-    },
-    {
-      title: 'End Date',
-      dataIndex: 'endDate',
-      key: 'endDate',
-      render: (date) => parseIstDate(date)?.format('MMM DD, YYYY HH:mm') || '-',
-    },
-    {
       title: 'Status',
       dataIndex: 'status',
       key: 'status',
@@ -816,63 +708,6 @@ export default function ProductionOrdersPage() {
               />
             </Form.Item>
           </Space>
-
-          <Form.Item
-            name="dateRange"
-            label="Production Schedule"
-            rules={[
-              { required: true, message: 'Date range is required' },
-              { validator: validateProductionDateRange },
-            ]}
-          >
-            <RangePicker
-              className="w-full"
-              showTime
-              allowClear={false}
-              onCalendarChange={(dates) => {
-                const nextDates = dates as [dayjs.Dayjs, dayjs.Dayjs] | null;
-                if (!nextDates || !nextDates[0]) {
-                  return;
-                }
-
-                lockScheduleStart(nextDates);
-              }}
-              disabledDate={(current) => {
-                const lockedStart = getLockedScheduleStart(editingOrder);
-                return !!current && current.isBefore(lockedStart, 'day');
-              }}
-              disabledTime={(current, type) => {
-                if (type === 'start') {
-                  return {};
-                }
-
-                const lockedStart = getLockedScheduleStart(editingOrder);
-                if (!current || !current.isSame(lockedStart, 'day')) {
-                  return {};
-                }
-
-                const startHour = lockedStart.hour();
-                const startMinute = lockedStart.minute();
-                const startSecond = lockedStart.second();
-
-                return {
-                  disabledHours: () => Array.from({ length: 24 }, (_, hour) => hour).filter((hour) => hour < startHour),
-                  disabledMinutes: (selectedHour) => {
-                    if (selectedHour !== startHour) {
-                      return [];
-                    }
-                    return Array.from({ length: 60 }, (_, minute) => minute).filter((minute) => minute < startMinute);
-                  },
-                  disabledSeconds: (selectedHour, selectedMinute) => {
-                    if (selectedHour !== startHour || selectedMinute !== startMinute) {
-                      return [];
-                    }
-                    return Array.from({ length: 60 }, (_, second) => second).filter((second) => second < startSecond);
-                  },
-                };
-              }}
-            />
-          </Form.Item>
 
           <Form.Item
             name="priority"
@@ -1071,26 +906,11 @@ export default function ProductionOrdersPage() {
               </div>
             </div>
 
-            {/* Schedule Information */}
             <div className="border-t pt-4">
-              <h3 className="text-lg font-semibold mb-4">Schedule Information</h3>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-sm text-gray-500">Start Date</label>
-                  <p className="font-medium">
-                    {parseIstDate(viewingOrder.startDate)?.format('MMM DD, YYYY HH:mm') || '-'}
-                  </p>
-                </div>
-                <div>
-                  <label className="text-sm text-gray-500">End Date</label>
-                  <p className="font-medium">
-                    {parseIstDate(viewingOrder.endDate)?.format('MMM DD, YYYY HH:mm') || '-'}
-                  </p>
-                </div>
-                <div>
-                  <label className="text-sm text-gray-500">Operator Name</label>
-                  <p className="font-medium">{viewingOrder.operatorName || '-'}</p>
-                </div>
+              <h3 className="text-lg font-semibold mb-4">Production Information</h3>
+              <div>
+                <label className="text-sm text-gray-500">Operator Name</label>
+                <p className="font-medium">{viewingOrder.operatorName || '-'}</p>
               </div>
             </div>
 
