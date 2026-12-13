@@ -373,7 +373,7 @@ export default function ProductionOrdersPage() {
       const orderData: any = {
         ...values,
         tenantId,
-        tactTime: values.tactTime ?? 0,
+        tactTime: values.tactTime ?? editingOrder?.tactTime ?? 10,
         startDate: formatIstDateTimeForDatabase(selectedRange[0]),
         endDate: formatIstDateTimeForDatabase(selectedRange[1]),
         createdBy: session?.user?.email,
@@ -874,32 +874,20 @@ export default function ProductionOrdersPage() {
             />
           </Form.Item>
 
-          <Space className="w-full" size="large">
-            <Form.Item
-              name="tactTime"
-              label="TACT Time (minutes)"
-              className="flex-1"
-              tooltip="Automatically set from the Planned Cycle Time of the operation when it completes"
-            >
-              <InputNumber className="w-full" placeholder="e.g., 0.5" min={0.01} step={0.01} disabled />
-            </Form.Item>
-
-            <Form.Item
-              name="priority"
-              label="Priority"
-              rules={[{ required: true, message: 'Priority is required' }]}
-              initialValue="normal"
-              className="flex-1"
-            >
-              <Select
-                options={[
-                  { value: 'low', label: 'Low' },
-                  { value: 'normal', label: 'Normal' },
-                  { value: 'high', label: 'High' },
-                ]}
-              />
-            </Form.Item>
-          </Space>
+          <Form.Item
+            name="priority"
+            label="Priority"
+            rules={[{ required: true, message: 'Priority is required' }]}
+            initialValue="normal"
+          >
+            <Select
+              options={[
+                { value: 'low', label: 'Low' },
+                { value: 'normal', label: 'Normal' },
+                { value: 'high', label: 'High' },
+              ]}
+            />
+          </Form.Item>
 
           <Form.Item
             name="operatorName"
@@ -1063,10 +1051,6 @@ export default function ProductionOrdersPage() {
                 <div>
                   <label className="text-sm text-gray-500">Reject Count</label>
                   <p className="font-medium">{viewingOrder.rejectCount.toLocaleString()}</p>
-                </div>
-                <div>
-                  <label className="text-sm text-gray-500">TACT Time</label>
-                  <p className="font-medium">{viewingOrder.tactTime} min</p>
                 </div>
                 <div>
                   <label className="text-sm text-gray-500">Actual Cycle Time</label>
