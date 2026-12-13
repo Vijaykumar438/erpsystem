@@ -21,7 +21,6 @@ import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import ProductionOrdersTutorial from '@/components/tutorial/ProductionOrdersTutorial';
-import { SHIFT_OPTIONS } from '@/lib/utils/shifts';
 import { mmssToSeconds, secondsToMmss, isValidMMSS } from '@/lib/utils/time-format';
 
 dayjs.extend(utc);
@@ -671,12 +670,6 @@ export default function ProductionOrdersPage() {
       onFilter: (value, record) => record.status === value,
     },
     {
-      title: 'Shift ID',
-      dataIndex: 'shiftId',
-      key: 'shiftId',
-      render: (shiftId) => shiftId || '-',
-    },
-    {
       title: 'Operator',
       dataIndex: 'operatorName',
       key: 'operatorName',
@@ -908,29 +901,13 @@ export default function ProductionOrdersPage() {
             </Form.Item>
           </Space>
 
-          <Space className="w-full" size="large">
-            <Form.Item
-              name="shiftId"
-              label="Shift"
-              className="flex-1"
-              rules={[{ required: true, message: 'Shift is required' }]}
-            >
-              <Select
-                placeholder="Select shift"
-                options={SHIFT_OPTIONS}
-                allowClear={false}
-              />
-            </Form.Item>
-
-            <Form.Item
-              name="operatorName"
-              label="Operator Name"
-              className="flex-1"
-              rules={[{ required: true, message: 'Operator name is required' }]}
-            >
-              <Input placeholder="Enter operator name" />
-            </Form.Item>
-          </Space>
+          <Form.Item
+            name="operatorName"
+            label="Operator Name"
+            rules={[{ required: true, message: 'Operator name is required' }]}
+          >
+            <Input placeholder="Enter operator name" />
+          </Form.Item>
 
           {editingOrder && (
             <Form.Item
@@ -1125,10 +1102,6 @@ export default function ProductionOrdersPage() {
                   <p className="font-medium">
                     {parseIstDate(viewingOrder.endDate)?.format('MMM DD, YYYY HH:mm') || '-'}
                   </p>
-                </div>
-                <div>
-                  <label className="text-sm text-gray-500">Shift</label>
-                  <p className="font-medium">{viewingOrder.shiftId ? `Shift ${viewingOrder.shiftId}` : '-'}</p>
                 </div>
                 <div>
                   <label className="text-sm text-gray-500">Operator Name</label>

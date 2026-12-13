@@ -18,7 +18,6 @@ import { useTenantId } from '@/lib/hooks/useTenantId';
 import { api } from '@/lib/utils/api-client';
 import { useTutorialStore } from '@/lib/store/tutorialStore';
 import OperationsTutorial from '@/components/tutorial/OperationsTutorial';
-import { SHIFT_OPTIONS } from '@/lib/utils/shifts';
 import { decimalMinutesToMMSS, mmssToDecimalMinutes } from '@/lib/utils/time-format';
 
 const { TextArea } = Input;
